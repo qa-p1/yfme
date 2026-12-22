@@ -10,6 +10,8 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../desk/drop_target.dart';
+import '../system/unlock.dart';
 import '../thing/thing_page.dart';
 import '../ui/pictures.dart';
 import '../ui/thing_pages.dart';
@@ -137,6 +139,13 @@ class _YfmeState extends ConsumerState<_Yfme> {
     super.dispose();
   }
 
+  double _beside(BuildContext context) =>
+      context.yfWide &&
+          isFramed(_router.routerDelegate.currentConfiguration.uri.path) &&
+          !ref.read(lockerProvider).covered
+      ? YfSize.sidebar + 32
+      : 0;
+
   @override
   Widget build(BuildContext context) {
     final (look, size, haptics) = ref.now(
@@ -163,7 +172,11 @@ class _YfmeState extends ConsumerState<_Yfme> {
             page: _page,
             child: CoreEvents(
               router: _router,
-              child: AppLock(router: _router, child: child!),
+              // Outside the lock, so that dropping works while yfme is locked.
+              child: DropArea(
+                beside: _beside,
+                child: AppLock(router: _router, child: child!),
+              ),
             ),
           ),
         ),

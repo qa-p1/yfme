@@ -7,25 +7,8 @@ import '../core/live.dart';
 import '../system/paste.dart';
 import '../system/phone_extras.dart';
 import '../ui/amounts.dart';
+import '../ui/copy_name.dart';
 import '../ui/pictures.dart';
-
-/// What a copy is called in a list.
-String copyName(Thing t) {
-  switch (t.text('clip')) {
-    case 'picture':
-      return t.title.isNotEmpty ? t.title : 'Picture';
-    case 'files':
-      final files = t.mains.toList();
-      if (files.isEmpty) return 'Files';
-      return files.length == 1
-          ? files.first.name
-          : '${files.first.name} and ${files.length - 1} more';
-    case 'link':
-      return t.words.trim().replaceFirst(RegExp(r'^https?://(www\.)?'), '');
-    default:
-      return t.words.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
-  }
-}
 
 /// Puts what `CopyThing` gave on this device's clipboard, when the core did not do it. Text goes the plain way, pictures and
 /// files over the phone's own channel.

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
+import '../chat/box.dart';
 import '../chat/chat.dart';
 import '../chat/drop.dart';
 import '../chat/first.dart';
@@ -42,6 +43,7 @@ import '../thing/scan.dart';
 import '../thing/share.dart';
 import '../thing/thing_page.dart';
 import '../thing/voice.dart';
+import '../ui/kind_chips.dart';
 import '../ui/night.dart';
 
 typedef _Make = Widget Function(Map<String, String> path, Map<String, String> query);
@@ -53,7 +55,10 @@ final _alone = <String, _Make>{
   '/pair': (_, q) => PairPage(tab: q['tab']),
   '/share': (_, _) => const Night(child: SharePage()),
   '/scan': (_, _) => const Night(child: ScanPage()),
-  '/popup': (_, _) => const PopupPage(),
+  '/popup': (_, _) => const PopupPage(
+    things: ChatThings(shelf: Shelf.all, short: true),
+    box: ChatBox(paste: false),
+  ),
   '/picker': (_, _) => const Night(child: PickerPage()),
 };
 
@@ -94,6 +99,9 @@ final _framed = <String, _Make>{
   '/backup': (_, q) => BackupPage(tab: q['tab']),
   '/extras': (_, _) => const ExtrasPage(),
 };
+
+/// Whether this page stands inside the computer's frame.
+bool isFramed(String path) => !_alone.containsKey(path);
 
 /// All paths, for the test that opens every one.
 Iterable<String> get allRoutes => [..._alone.keys, ..._framed.keys];
