@@ -178,9 +178,9 @@ void main() {
         .done)!;
     final i = await tools.probe(out);
     expect((i.w, i.h), (before.w ~/ 2, before.h));
-      // Never more than it says; a still picture needs less.
-      final said = VideoTools.shrunkSize(before, lines: before.lines, part: part, length: i.length);
-      expect(i.bytes, lessThan(said * 1.15));
+    // Never more than it says; a still picture needs less.
+    final said = VideoTools.shrunkSize(before, lines: before.lines, part: part, length: i.length);
+    expect(i.bytes, lessThan(said * 1.15));
     final shot = await tools.frame(out, const Duration(seconds: 1), widest: 64);
     final codec = await instantiateImageCodec(await File(shot).readAsBytes());
     final image = (await codec.getNextFrame()).image;

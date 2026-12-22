@@ -6,9 +6,11 @@ import 'package:flutter_map/flutter_map.dart' show TileCoordinates, TileLayer, T
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/system/camera_box.dart';
 import 'package:yfme/system/film.dart';
+import 'package:yfme/system/film_edits.dart';
 import 'package:yfme/system/open_file.dart';
 import 'package:yfme/system/passing.dart';
 import 'package:yfme/system/paste.dart';
+import 'package:yfme/system/pdf_book.dart';
 import 'package:yfme/system/pick.dart';
 import 'package:yfme/system/recorder.dart';
 import 'package:yfme/system/screen_recorder.dart';
@@ -223,8 +225,12 @@ class FakePassing implements Passing {
   }
 
   @override
-  Future<List<int>> read(Uri at) async =>
-      files[at.pathSegments.first.split('.').first] ?? (throw const AppFailure('no_copy'));
+  Future<List<int>> read(Uri at) async {
+    final id = at.pathSegments.first.split('.').first;
+    // What was dropped, and is no picture, is only called `file` in the story: the one that was written last.
+    final last = files.keys.where((k) => k.startsWith('file')).lastOrNull;
+    return files[id == 'file' ? last : id] ?? (throw const AppFailure('no_copy'));
+  }
 
   @override
   Future<String> write(List<int> bytes, String name) async {
@@ -278,4 +284,75 @@ class FakeFilm extends FilmPlayer {
     closed = true;
     super.close();
   }
+}
+
+/// Changes no video, and remembers what was wanted.
+class FakeEdits implements FilmEdits {
+  FakeEdits([this.info = lifting]);
+  static const lifting = VideoInfo(
+    length: Duration(seconds: 31),
+    w: 1080,
+    h: 1620,
+    bytes: 84 << 20,
+    fps: 30,
+    videoBits: 22000000,
+    soundBits: 128000,
+    codec: 'h264',
+    soundCodec: 'aac',
+  );
+  VideoInfo info;
+  AppFailure? fails;
+  final wishes = <FilmWish>[];
+  bool stopped = false;
+  int size = 9 << 20;
+
+  /// Set to keep it going until a test ends it.
+  Completer<(String, int)?>? holds;
+  StreamController<double> steps = StreamController.broadcast(sync: true);
+
+  @override
+  Future<VideoInfo> probe(String file) async => fails == null ? info : throw fails!;
+  @override
+  Future<List<String>> strip(String file, Duration length, int count) async => [
+    for (var i = 0; i < count; i++) 'fake:///lifting.made/$i.jpg',
+  ];
+  @override
+  EditWork make(String file, VideoInfo info, FilmWish wish) {
+    wishes.add(wish);
+    final ending = switch (wish.as) {
+      FilmAs.gif => 'gif',
+      FilmAs.sound => 'm4a',
+      FilmAs.video => 'mp4',
+    };
+    return EditWork(
+      steps: steps.stream,
+      done: holds?.future ?? Future.value(('fake:///lifting.made/new.$ending', size)),
+      stop: () async {
+        stopped = true;
+        if (!(holds?.isCompleted ?? true)) holds!.complete(null);
+      },
+    );
+  }
+}
+
+/// A PDF of blank pages with their numbers on them.
+class FakeBook implements PdfBook {
+  FakeBook([this.pages = 14]);
+  @override
+  final int pages;
+  bool closed = false;
+
+  @override
+  double shape(int page) => 210 / 297;
+  @override
+  Widget view(int page) => ColoredBox(
+    color: const Color(0xFFFFFFFF),
+    child: Center(
+      child: Text('$page', style: const TextStyle(color: Color(0xFF333333), fontSize: 20)),
+    ),
+  );
+  @override
+  Future<List<int>> picture(int page, {int width = 1654}) async => [page];
+  @override
+  void close() => closed = true;
 }

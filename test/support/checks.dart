@@ -18,7 +18,7 @@ class Pushed extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Navigator(
     onGenerateInitialRoutes: (_, _) => [
-      for (final w in [const Text('the page before'), page])
+      for (final w in [const Scaffold(body: Text('the page before')), page])
         PageRouteBuilder<void>(pageBuilder: (_, _, _) => w, transitionDuration: Duration.zero),
     ],
   );
