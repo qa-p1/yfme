@@ -77,26 +77,32 @@ videos. Its licence is shown in About. Phones and macOS use the system through `
 ```
 lib/
   main.dart
-  app/         app.dart, router.dart, boot.dart (picks RealCore or FakeCore), windows.dart (popup, picker)
-  core/        core_api.dart, models.dart, commands.dart, real_core.dart, fake_core.dart, failure.dart, log.dart
-  saver/       extractor.dart, resolver.dart, sign_ins.dart, saver.dart (from reference/saver/dart)
-  system/      share_in.dart, camera_roll.dart, notify.dart, places.dart, keyboard.dart, widgets.dart, unlock.dart,
-               clipboard_phone.dart, background.dart, nearby.dart (Bonjour on phones), video_tools.dart
+  app/         run.dart and boot.dart (the start; picks RealCore or FakeCore), app.dart, router.dart, services.dart (what runs beside
+               the pages), events.dart (what an event of the core does), ways_in.dart (links, shared things, a second start),
+               in_background.dart, lock.dart, ring_page.dart, pictures.dart, binding.dart, desk_shell.dart, windows.dart
+  core/        core_api.dart, models.dart, commands.dart, json.dart, live.dart (lists that read again), clock.dart, ticks.dart,
+               real_core.dart, fake_core.dart and fake/ (the story of the prototype), failure.dart, log.dart
+  saver/       saver.dart, engine.dart, extractor.dart, resolver.dart, options.dart, models.dart, sign_ins.dart, ffmpeg.dart, updates.dart
+  system/      what only the system can do, one file for each: share_in, share_out, camera_roll, albums, notify, bell, places, around
+               (battery and network), background, nearby (Bonjour on phones), unlock, paste, scanner, paper_camera, camera_box,
+               recorder, screen_recorder, screenshot, sound, film and films_* (players and editors of video), gif, pdf_book,
+               small_pictures, look_at (the saver's look at a link), site_keeper, links, open_file, pick, folders, computer, windows …
   ui/          parts shared by screens, listed in design.md
   chat/        Main, First, Chat, Kinds, Drop, Hold, Menu
   thing/       Share, Reel, Photo, Link, Voice, Note, File, Edit, Scan, and the drawing beside Tablet
   find/        Search, Library, Collections, Collection, Days
   more/        Clipboard, Remember, Remind, Transfers, Devices, Device, Pair, Storage, Friend, Rules, Hidden, History,
-               Settings, Sites, Backup, Extras
-  desk/        the computer frame, PCPopup, PCPicker, PCDrop, tray, and wide layouts of the pages above
+               Settings, Sites, Backup, Restore, Bring in, Take out, Extras, Plugins, Watched, Twice, Coming, Command line, About
+  desk/        the computer frame, PCPopup, PCPicker, PCDrop, PCShot, tray, the tablet's drawing, and wide layouts
 packages/yf_kit/        the look. Never edited here
 rust/
   Cargo.toml            workspace: core, bridge, saver, cli
   core/src/             lib.rs log.rs thing.rs query.rs files.rs folder.rs keep.rs moves.rs node.rs pair.rs near.rs lock.rs hidden.rs
                         engine.rs commands.rs
                         serve.rs seal.rs settings.rs time.rs facts.rs sums.rs remind.rs rules.rs versions.rs
-                        backup.rs bring.rs take_out.rs page.rs gift.rs image_tools.rs pdf_tools.rs
-                        clip/ (mod windows macos x11 wayland)  jobs/ (mod words speech meaning picture translate models)
+                        backup.rs bring.rs take_out.rs page.rs gift.rs web.rs image_tools.rs pdf_tools.rs
+                        tools.rs (what `ask` and `run` need beside the chat)  local.rs (the socket)
+                        clip/ (mod system)  jobs/ (mod words speech meaning translate models; `meaning` also has pictures)
                         plugins/ watch.rs api.rs
   bridge/src/           api.rs
   saver/                reference/saver/rust, as a library
@@ -106,7 +112,9 @@ rust_builder/           cargokit glue that builds `bridge` for all five systems
 android/app/src/main/kotlin/…/   MainActivity, ShareActivity, ClipActivity, YfmeKeyboard, Bubble, PasteTile, CodesReceiver, Places
 ios/                    Runner, ShareExtension, KeyboardExtension, WidgetExtension
 site/                   one page on GitHub Pages: download links, opened by a QR or a friend's link
-test/                   mirrors lib/; test/support/shots.dart makes screen pictures
+test/                   mirrors lib/; test/support/shots.dart makes screen pictures. test/fixtures/real holds what the real core
+                        answered, written by rust/core/tests/answers.rs, read by test/core/real_answers_test.dart
+integration_test/       the whole app with the real core
 tool/                   check_imports.dart, fetch_tools.dart (ffmpeg, words models), measure.dart
 assets/models/          text-detection.onnx, text-recognition.onnx (12 MB together), with LICENSE.md
 ```
@@ -135,10 +143,13 @@ field, value. An op sets one field of one item. Ops are never changed, only adde
 | Item | Fields |
 |---|---|
 | a thing: random id, 16 bytes, hex | below |
-| `device:<id>` | `name`, `kind`, `home`, `keep`, `gone`, `wants/<what>` |
+| `device:<id>` | `name`, `kind`, `home`, `keep`, `gone`, `clock` (minutes from UTC), `checked` (when it last read all its files again), `watches` (its watched folders, for the others), `wants/<what>` |
 | `coll:<id>` | `name`, `color`, `icon`, `order`, `auto`, `keep_here/<device>`, `removed` |
-| `rule:<id>` | `rule`, `on`, `ran` |
-| `set:<name>` | `v`: settings shared by all devices. Settings of one device stay in `settings.json` there. |
+| `rule:<id>` | `rule`, `on`, `ran`, `since` (older things are left alone), `problem` |
+| `set:<name>` | `v`: settings shared by all devices. Settings of one device stay in `settings.json` there. `set:key_id` is no setting: the fingerprint of the chat's key, with which a key from the system's safe is checked. |
+
+`wants/<what>`, on unless it is `false`: `clip` (what is copied elsewhere comes to its clipboard), `photos` and `files` (these come by
+themselves), `rings` (reminders ring there).
 
 **Fields of a thing**
 
@@ -154,6 +165,13 @@ field, value. An op sets one field of one item. Ops are never changed, only adde
 | `boxes` | file root of the places of those words |
 | `said` | `[{ms, text}]` |
 | `facts` | `[{f, v, ms?}]`: `date`, `total`, `shop`, `warranty`, `seat`, `code`, `ingredient`, `place`, `step` |
+| `say/<n>` | a note beside paragraph or page `n`. Found by Find, and written by "Take everything out" |
+| `clip`, `app`, `colour` | of a `clip`: its kind (`text`, `link`, `code`, `colour`, `picture`, `files`), the app it came from, a colour |
+| `contact`, `event`, `place` | what those kinds hold |
+| `quiet`, `signature`, `shopping`, `todo` | marks: rings nowhere; a kept signature; a shopping list; a list whose open lines stand in Remember |
+| `rule`, `brought`, `roll`, `old_day` | the rule it is there by; the batch of an import; it came from the camera roll; its day before an import |
+| `sealed` | a hidden thing: all other fields, sealed |
+| `job/<name>` | who does that job, or that it is done. See Jobs. |
 | `in/<collection>`, `tag/<tag>` | `true` or `null`. One field each, so two devices never undo each other. |
 | `pinned`, `starred`, `hidden`, `opened`, `to`, `until` | as named; `to` is a device; `until` is when it goes by itself |
 | `removed` | when, or `null` |
@@ -166,13 +184,20 @@ field, value. An op sets one field of one item. Ops are never changed, only adde
 its search words, and removes its files. The numbers stay, so syncing still works, and a blanked op arriving again stays blank.
 `ver/` fields follow the same 30 days, but the newest 20 versions of a thing stay.
 
-**Search** is SQLite's FTS5 over `text`, `title`, `note`, `read`, `said` and `caption`, without accents, from the start of
+**Tables beside `ops`, `fields` and `things`.** `heads` (newest number of each device), `arrived`, `marks` (what was done once: rules, reminders),
+`roots` (which thing speaks of which file), `files`, `pieces`, `trees` (files inside folders), `fresh`, `wants` (what a person asked for),
+`counted_on`, `peers`, `vectors`, `local`, `word_rows`. All but `ops` belong to this device.
+
+**Search** is SQLite's FTS5 over `text`, `title`, `note`, `say/`, `read`, `said` and `caption`, without accents, from the start of
 words. Hidden things are never put in it. Limits: `find` returns at most 200 at a time.
 
 ## Files
 
 `reference/core/src/files.rs` is the start of it.
 
+- While a file is taken in, it stands in the table `fresh` (`root, at, path`) until a thing speaks of it. So the sweep, which
+  removes files that belong to nothing, leaves it alone, and a file moved right before a stop is found again at the next start.
+- Once a week each device reads all its files again, a little at a time, and writes `checked`. A damaged piece is fetched again.
 - A file is pieces of 4 MiB. Each piece has a BLAKE3 hash; the hash of the list of hashes is the file's **root**, its name everywhere.
 - A piece is checked when it is sent and when it arrives, written at its place, flushed, and only then counted. So stopping at any
   moment loses at most the piece on its way.
@@ -247,9 +272,13 @@ then the joiner's hidden things are sealed again with the shower's key, both log
 | `who {roots}` | `has {roots: {root: pieces}}` |
 | `keep_ask {root}` | `yes` or `no {why}` |
 | `nudge {have, now}` | nothing. "I have something new": the other side syncs if it lacks it. Sent 50 ms after a change. |
-| `do {what}` | `ok` or `no {why}`. `what` is `open {thing, ms}`, `ring`, `print {thing}`, `run {rule, thing}`, `using`. |
+| `do {what}` | `ok` or `no {why}`. `what` is `open {thing, ms}`, `ring`, `done {thing}` (a reminder was answered), `print {thing}`, `get {thing}`, `run {rule, thing}`, `using`. |
 | `job_ask {thing, job}` | `yes` or `no`: "will you read this for me?" |
+| `gift {secret}` | `given {thing}`: a friend's yfme takes a thing by its link. ALPN `yfme/1/gift`; it may ask for that thing's files and nothing else. |
 | `key` | `key_is {key, wrapped}`: asked by a device whose copy of the chat's key is an old one, after two chats became one |
+
+`welcome` also holds `key_id`, so that a device whose person's safe holds another key is told so. `no {why: "paused"}`: the sending was paused
+there; the asker shows `held` and asks again later.
 
 `no {why: "gone"}` tells a removed device that it is out: it forgets the chat's key, removes its files and log, and starts at Main.
 Unknown questions get `no {why: "unknown"}`; unknown fields are ignored. A different major version says "Update yfme on Desk PC".
@@ -283,41 +312,105 @@ final stateProvider = StreamProvider<CoreState>((ref) => ref.watch(coreProvider)
 enum DeviceKind { android, iphone, ipad, windows, macos, linux }
 enum LinkWay { none, nearby, direct, relay }
 class CoreState { Device me; List<Device> devices; List<Nearby> nearby; PairOffer? offer; List<Transfer> transfers;
-  Counts counts; ClipNow? clip; Map<String, JobState> jobs; Map<String, Object?> settings; AppFailure? problem; }
+  bool paused; Counts counts; Map<String, List<int>> taking; ClipNow? clip; Map<String, JobState> jobs;
+  Map<String, Object?> settings; LockState lock; GiftNow? gift; Steps? backup; String? problem; }
 class Device { String id, name; DeviceKind kind; LinkWay way; bool home; DateTime? seen; Keep keep;
-  int things, bytes, waiting; }
-class Transfer { String id, thing, title; String? to, from; int done, size, speed; LinkWay way;
-  TransferState state; AppFailure? problem; }   // moving, waiting, paused, failed, done
+  int things, bytes, waiting, clock; Map<String, Object?> wants; DateTime? checked; }
+class Nearby { String id, name; DeviceKind kind; }
+class PairOffer { String code, link; DateTime until; }
+class Transfer { String id, thing, title; String? to, from; int done, size, speed, files; LinkWay way;
+  TransferState state; String? why; }   // moving, waiting, paused, failed, done
+class Counts { int things; Map<String, int> kinds; int collections, reminders, removed, hidden, versions; }
+class ClipNow { String thing; DateTime? at; String by, clip, text; String? colour, problem; int order; }
+class JobState { bool on; int size, here; bool getting, busy; String? problem; }
+class GiftNow { String thing; bool far; String url; int sent, size, done, seen; DateTime? until; }
+class LockState { bool pin, open; int wait; }
 class Thing { String id, kind; DateTime at; String by; Map<String, Object?> f; int devices; double here; }
-class Query { Set<String> kinds; String? collection, tag, from; DateTime? since, until; bool? pinned, opened;
-  bool hidden, removed; String sort; }
-class Found { List<Hit> words; List<Hit> meaning; Query understood; int ms; }
+class Query { Set<String> kinds; String? collection, tag, from, host, ext, fact; DateTime? since, until; bool? pinned, opened;
+  bool words, hidden, removed, clips; String sort; }
+class Found { List<Hit> words; List<Hit> meaning; Query understood; String text; int ms; }
 class Hit { Thing thing; String field; String before, match, after; int? ms; }
+class Drop { String kind; String? text, title, note, to; List<DropFile> files; List<String> collections; Remind? remind;
+  bool hidden; Duration? until; DateTime? at; Map<String, Object?> more; }   // more: other fields, like `link`
+class DropFile { String? path, uri, name; bool folder, take; String? role; }   // take: the file may be moved, not copied
+class Rule { String id; Map<String, Object?> when; List<Map<String, Object?>> then; bool on; int ran; }
+class Remind { DateTime? at; String? every; Place? place; String? on; String text; }
 ```
 
 All are immutable, with `copyWith`, `==`, `toJson`, `fromJson`. JSON names are the Dart names in snake_case.
 
-**Commands** (`sealed class Command`, JSON tag in brackets): `SetField(thing, field, value)` (`set`), `Remove(ids)` (`remove`),
-`BringBack(ids)` (`back`), `EmptyRemoved` (`empty`), `Get(thing, {path})` (`get`), `LetGo(thing)` (`let_go`), `FreeUp` (`free`),
-`PauseMove(id?, paused)` (`move.pause`), `RetryMove(id)` (`move.retry`), `SendAnyway(id)` (`move.anyway`),
-`ShowOffer` / `HideOffer` (`pair.show`, `pair.hide`), `Join(link)` (`pair.join`), `JoinCode(device, code)` (`pair.code`),
-`AnswerJoin(together)` (`pair.answer`), `RenameDevice`, `RemoveDevice`, `MakeHome`, `SetKeep`, `Wants` (`device.rename`, `.remove`,
-`.home`, `.keep`, `.wants`), `DoOn(device, what)` (`do`), `SaveCollection`, `RemoveCollection` (`coll.put`, `coll.remove`),
-`SaveRule`, `RemoveRule` (`rule.put`, `rule.remove`), `Restore(thing, version)` (`version.back`), `CopyThing(id, plain)`
-(`clip.copy`), `Backup(folder)` (`backup.run`), `Give(thing, far)` / `StopGiving` (`gift.start`, `gift.stop`), `JobOn(job)` (`job.on`),
-`Setting(name, value)` (`setting`), `Saved(thing, result)` (`saved`), `Near(list)` (`near`), `Resume` / `Pause` (`resume`, `pause`), `Quit` (`quit`).
+- `taking` is how far files being taken in are: thing, then done and of. `counts.reminders` is how many come up. `lock.wait` is how many seconds
+  a new try has to wait, and the state with it comes right after the wrong one.
+- `Transfer.id` is `<thing>` for what comes here, `<thing>/<path>` for one file of a folder that was asked for alone, `<thing>><device>` for
+  what goes there, and `save/<thing>` for a link being saved. One line for each thing; `files` says how many are on their way. Pause, retry and
+  "send it anyway" take these ids. A saving has no pause. `why` (`problem` in JSON) is a failure code, or why it waits: `asleep`, `relay`
+  (too large for this way), `wifi`, `battery`, `held` (paused on the other device).
+- `Query.words`: only things that have words. `clips`: copies too.
+- **Rule**, `when` (all must fit): `kind` (one or several), `ext`, `device`, `name`, `larger`, `collection`, `site`, `fact`, `shot`. `then`, by
+  `do`: `folder {device, path}`, `collection {id}`, `tag {tag}`, `pin`, `remove {ms}`, `remind {ms, text}`, `smaller {most, device}`,
+  `print {device}`, `plugin {plugin, step}`.
+
+**Commands** (`sealed class Command`, JSON tag in brackets):
+
+- Things: `SetField(thing, field, value)` (`set`), `SetFields(thing, fields)` (`put`), `Remove(ids)` (`remove`), `BringBack(ids)` (`back`),
+  `EmptyRemoved` (`empty`), `Hide(ids)`, `Show(ids)` (`hide`, `show`), `Restore(thing, version)` (`version.back`), `EditKeep` (`edit.keep`),
+  `Attach(thing, files)` (`attach`: gives `{files}` as they now stand in the thing), `Print(thing)` (`print`)
+- Files: `Get(thing, {path})` (`get`), `LetGo(thing)` (`let_go`), `FreeUp` (`free`: gives `{files, bytes, kept}`), `PauseMove(id?, paused)`
+  (`move.pause`), `RetryMove(id)` (`move.retry`), `SendAnyway(id)` (`move.anyway`)
+- Devices: `ShowOffer`, `HideOffer` (`pair.show`, `pair.hide`), `Join(link)` (`pair.join`), `JoinCode(device, code)` (`pair.code`),
+  `AnswerJoin(together)` (`pair.answer`), `RenameDevice`, `RemoveDevice`, `MakeHome`, `SetKeep`, `Wants` (`device.rename`, `.remove`,
+  `.home`, `.keep`, `.wants`), `DoOn(device, what)` (`do`)
+- Collections and rules: `SaveCollection`, `RemoveCollection` (`coll.put`, `coll.remove`), `SaveRule`, `RemoveRule` (`rule.put`, `rule.remove`)
+- Clipboard: `CopyThing(id, plain)` (`clip.copy`), `PasteInOrder(ids)` (`clip.order`), `PasteThing(id, plain)` (`clip.paste`), `TakeCopy(copied)`
+  (`clip.take`: from a phone), `NextCopy` (`clip.next`), `SetShortcuts` (`clip.keys`: gives `{works, bad}`)
+- Reminders and hidden things: `RemindDone(thing)`, `RemindLater(thing, at)` (`remind.done`, `remind.later`), `SetPin(pin)`,
+  `Unlock({pin, key})`, `LockNow` (`lock.pin`, `lock.open`, `lock.close`)
+- Long work: `Backup(folder, {password})`, `BackupSet`, `RestoreBackup` (`backup.run`, `.set`, `.restore`), `Bring(path)`, `UndoBring(batch)`
+  (`bring`, `bring.undo`), `TakeOut(to, {hidden})` (`take_out`), `StopLong` (`long.stop`)
+- A friend: `Give(thing, far)`, `StopGiving`, `TakeGift(link)` (`gift.start`, `gift.stop`, `gift.take`)
+- Understanding: `JobOn(job, on)` (`job.on`), `ReadLines(thing, lines)` (`read`: the system's own reader), `Frames(thing, paths)` (`frames`)
+- Plugins: `plugin.add {path}`, `plugin.allow {id, permissions}`, `plugin.on`, `plugin.remove`, `plugin.secret {id, name, value}` (kept in
+  memory only), `plugin.run {id, button, thing}`
+- Links: `Saved(thing, result)` (`saved`: `{state: saving, done, size}` while it goes on, `{state: done, files, title, link}` or
+  `{state: failed, code}`), `PageSave(thing, url)` (`page.save`)
+- The app itself: `Setting(name, value)` (`setting`), `Near(list)` (`near`), `Around` (`around`: `wifi`, `battery`, `charging`),
+  `Playing(on)`, `Using`, `Resume`, `Pause`, `Quit` (`playing`, `using`, `resume`, `pause`, `quit`)
+
+**Questions** (`Ask(name, args)`) and what comes back. What the real core answers to each stands in `test/fixtures/real`.
+
+| About | Questions |
+|---|---|
+| the chat | `state`; `days {since, until}`: `{days: {day: n}}`; `collections`: `{collections: [{id, name, color, icon, order, auto, count, kinds, bytes, newest}], sorted}`; `tags`; `old`; `twice`; `id {start}`: a whole id from its first letters |
+| one thing | `versions {thing}`; `versioned`: `{things: [{thing, count, last}]}`, all that have older ones; `compare {a, b}`; `where {thing}`; `blocks {thing}`: a saved page; `boxes {thing}`; `folder {thing, at, limit}`; `file {thing, path}`: where one file of a folder lies here; `copy {thing, plain}`; `wave {thing, bars}`; `suits {thing}`: a collection that fits; `days_left {removed}` |
+| room | `storage`: `{used, files, chat, kinds, could_go, twice, disk_free, keep, all, all_kinds}`, the last two for all devices together; `free`: what "Free up" would remove |
+| text | `when {text, now}`, `facts {text}`, `code {text}`, `sum {text}`, `warranty {bought, months}`, `languages`, `translate {text, from, to}` |
+| reminders | `reminders`: `{coming, later, todo}`; `plan`: `{rings, places, on}`, what this device rings by itself |
+| rules, folders, plugins | `rules`, `rules_try {rule}`, `watched`: also those of the other devices, with `device`; `may_watch {path}`, `plugins` |
+| coming and going | `backup`, `restore_look {folder, password, words}`, `check_words {words}`, `bring_look {path}`: `{from, things, left_out}`; `near`: `{port, words}`, what a phone announces; `key`: the chat's key for the system's safe, while open |
+| tools | `edit_picture {thing or path, steps, type, quality}`, `picture_size {path}`, `pdf {do, things or paths, …}`, where `do` is `count`, `order`, `join`, `stamp` or `from_pictures`, `paper {path}`, `scan_page {path, corners, look}` (`clean` when none is given), `scan_pdf {pages}`, `hear {path, from}`: `{said}`, the words in a sound that is still being recorded, empty without the model |
+
+**Events:** `do_open {thing, ms, from}`, `do_ring {from}`, `do_done {thing}`, `do_print {thing, from, problem}`, `pair_ask {name, theirs, ours}`, `paired {device}`,
+`offer`, `save_wanted {thing, url}`, `thumb_wanted {thing}`, `frames_wanted {thing}`, `open_window {window}` (`chat`, `picker`, `popup`, `shot`),
+`open_link {link}` and `open_files {paths}` (a second start handed them over), `sat_down`, `reminder_due {thing}`, `rates`,
+`backed_up {problem}`, `toast {text}`; and the steps of long work, `{done, of}`: `bringing`, `taking_out`, `restoring`, `gift_coming`,
+`moving_files`, `translating {part}`.
+
+**Over the socket** (`local.rs`): the same questions as from Dart, one line of JSON each, and `open {what, paths}`, with which a second start shows a
+window, or hands over an address (`yfme:…`) or files.
 
 **Failure codes:** `wrong_code`, `old_code`, `not_ours`, `not_found`, `refused`, `gone`, `no_link`, `disk_full`, `no_copy`, `changed`, `damaged`,
 `needs_sign_in`, `cannot_save`, `no_permission`, `not_supported`, `no_model`, `wrong_password`, `locked`, `unknown`. Messages live in
 `lib/core/failure.dart`.
 
-**`bridge`** has four functions. JSON goes both ways, and the fixtures in `test/fixtures` are read by both languages.
+**`bridge`** has these functions. What the core says comes through the sink as `{e: started, port, token, state}`, then `state`, `changed {ids}`,
+`lists`, `event {event}`, `gone`, `failed`. JSON goes both ways, and the fixtures in `test/fixtures` are read by both languages.
 
 ```rust
-pub fn start(config: String, sink: StreamSink<String>) -> Result<String, String>; // {dir, key, name, kind} → {port, token, state}
-pub async fn call(json: String) -> Result<String, String>;                        // things, find, ask, drop, run
+pub fn start(config: String, sink: StreamSink<String>) -> Result<(), String>;     // {dir, key, name, kind}
+pub async fn call(json: String) -> Result<String, String>;                        // things, thing, find, ask, drop, run
 pub fn saver_call(json: String, sink: StreamSink<String>) -> Result<(), String>;  // reference/saver/rust/src/api
 pub fn stop();
+pub fn version() -> String;
 ```
 
 ## Saving from links
@@ -352,6 +445,8 @@ one listed, unpack it to `saver/<version>`, start the extractor with it, and go 
 | `translate` | `rten`, sentence by sentence, through English when there is no direct pair | `opus-mt`, about 100 MB for each direction |
 
 - Models download from Hugging Face at a fixed revision with a fixed SHA-256 in `jobs/models.rs`, resumable, only when switched on.
+- When a thing's main file changes, by an edit or an older version, `job/words`, `job/speech`, `job/picture`, `read`, `boxes` and `said`
+  are set back and made anew.
 - A job runs once per thing. `job/<name>` = `{dev, until}` is set first; another device takes it over when `until` has passed.
 - A phone does it itself when the file is under 3 minutes or it is charging. Else it asks a connected computer or the Home device with `job_ask`.
 - One job at a time, at low priority, paused while something plays or the battery is under 20%.
