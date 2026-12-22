@@ -379,7 +379,7 @@ impl Engine {
     }
 
     /// Paths with the names the files had: a pasted file should not be called by its hash.
-    fn named(&self, paths: &[(std::path::PathBuf, FileRef)]) -> Result<Vec<String>> {
+    pub(crate) fn named(&self, paths: &[(std::path::PathBuf, FileRef)]) -> Result<Vec<String>> {
         let mut out = vec![];
         for (p, f) in paths {
             let good = p.file_name().is_some_and(|n| n.to_string_lossy() == f.name);

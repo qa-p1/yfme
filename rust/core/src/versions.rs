@@ -6,6 +6,17 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+/// What was read, seen and heard in a thing's file. With another file it is worth nothing and is done again.
+pub(crate) const OF_THE_FILE: &[&str] = &[
+    "job/words",
+    "job/speech",
+    "job/picture",
+    "boxes",
+    "read",
+    "said",
+    "vec/picture",
+];
+
 /// Changes to a note this close together, made on one device, are one version.
 const SITTING: u64 = 5 * 60 * 1000;
 
@@ -124,6 +135,32 @@ impl Log {
         Ok(out)
     }
 
+    /// All things that have older versions, the one that changed last first: how many, and when the last was made.
+    pub fn versioned(&self) -> Result<Vec<Value>> {
+        let ids: Vec<String> = {
+            let db = self.lock();
+            // Of the notes only those whose words were written on more than one occasion.
+            let mut q = db.prepare_cached(
+                "SELECT m.item FROM marks m JOIN things t ON t.id=m.item WHERE m.mark='versions' AND t.removed=0 AND t.hidden=0
+                 UNION
+                 SELECT t.id FROM things t WHERE t.kind IN ('note','text','list') AND t.removed=0 AND t.hidden=0 AND t.opens<=?1 AND (
+                   SELECT COUNT(DISTINCT o.dev)>1 OR (MAX(o.hlc)>>16)-(MIN(o.hlc)>>16)>?2 FROM ops o
+                     WHERE o.item=t.id AND (o.field IN ('text','title') OR (o.field>='p/' AND o.field<'p0')))",
+            )?;
+            let rows = q.query_map(params![self.now(), SITTING], |r| r.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let mut out = vec![];
+        for id in ids {
+            let v = self.versions(&id)?;
+            if let Some(last) = v.first() {
+                out.push(json!({ "thing": id, "count": v.len(), "last": last.at }));
+            }
+        }
+        out.sort_by_key(|v| std::cmp::Reverse(v["last"].as_u64()));
+        Ok(out)
+    }
+
     /// Makes an older version the present one. What is there now becomes a version itself.
     pub fn restore(&self, id: &str, version: &str) -> Result<()> {
         let hlc: u64 = version.parse().map_err(|_| CoreError::Missing)?;
@@ -140,6 +177,13 @@ impl Log {
                 if !v[f].is_null() {
                     set.push((id.into(), f.into(), v[f].clone()));
                 }
+            }
+            if !v["files"].is_null() {
+                set.extend(
+                    OF_THE_FILE
+                        .iter()
+                        .map(|f| (id.to_string(), f.to_string(), Value::Null)),
+                );
             }
         } else {
             let then: BTreeMap<String, Value> = {

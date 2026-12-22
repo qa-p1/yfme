@@ -200,7 +200,8 @@ impl Engine {
                     | "page"
             ) || k.starts_with("tag/")
                 || k.starts_with("tick/")
-                || k.starts_with("p/");
+                || k.starts_with("p/")
+                || k.starts_with("say/");
             if mine {
                 f.insert(k.clone(), v.clone());
             }

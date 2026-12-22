@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,5 +184,32 @@ void main() {
     await core.run(Setting('blur', was));
     await settle(t);
     expect(phone.did.last, 'secure $was');
+  });
+
+  testWidgets('a second start hands over a link, or files to be kept', (t) async {
+    await open(t);
+    core.raise(const OpenLink('yfme://search?q=basil'));
+    await settle(t);
+    expect(find.text('basil'), findsWidgets);
+    core.raise(const OpenFiles(['/tmp/Rent contract.pdf']));
+    await settle(t);
+    expect(find.text('Keep it'), findsOneWidget);
+    expect(find.textContaining('Rent contract.pdf'), findsWidgets);
+  });
+
+  test('what yfme was started with', () {
+    final dir = Directory.systemTemp.createTempSync('yfme given');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/a b.pdf')..writeAsStringSync('x');
+    final g = Given.of([
+      '--hidden',
+      file.path,
+      file.uri.toString(),
+      'gone.txt',
+      'yfme://chat',
+      'https://a.example',
+    ]);
+    expect(g.link, Uri.parse('yfme://chat'));
+    expect(g.paths, [file.path, file.path]);
   });
 }

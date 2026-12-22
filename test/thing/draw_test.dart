@@ -82,7 +82,7 @@ void main() {
     expect(core.last<KeepEdit>().version, isTrue);
     expect(core.last<Attach>().files.single.name, 'lines.json');
     // The words are read again from the new picture.
-    expect(core.last<SetFields>().fields.keys, contains('job/words'));
+    expect((await core.thing(made.id))!.f['job/words'], isNull);
     await show(t, made.id);
     expect(sheet(t).lines.length, 2);
   });

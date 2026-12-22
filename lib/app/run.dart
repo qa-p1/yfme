@@ -8,6 +8,7 @@ import '../system/links.dart';
 import '../system/windows.dart';
 import 'app.dart';
 import 'binding.dart';
+import 'boot.dart';
 import 'services.dart';
 import 'windows.dart';
 
@@ -28,15 +29,15 @@ Future<void> runYfme(List<String> words) async {
     );
   }
   final windows = desk ? SystemDeskWindows() : null;
-  // The other systems hand it to the plugin themselves.
-  final link = !Platform.isLinux
-      ? null
-      : words.map(Uri.tryParse).nonNulls.where((u) => WayIn.of(u) != null).firstOrNull;
+  final given = Given.of(words);
   runApp(
     Start(
       services: AppServices.system,
+      showRunning: () => askRunning(given),
       overrides: [
-        linksInProvider.overrideWithValue(SystemLinks(first: link)),
+        // The other systems hand a link to the plugin themselves.
+        linksInProvider.overrideWithValue(SystemLinks(first: Platform.isLinux ? given.link : null)),
+        givenProvider.overrideWithValue(given.paths),
         ..._own(windows),
       ],
     ),

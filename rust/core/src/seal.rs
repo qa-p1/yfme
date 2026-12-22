@@ -168,7 +168,14 @@ impl Seal {
             return Err(CoreError::Refused("too short"));
         }
         let k = self.key()?;
-        log.set("set:lock", "v", serde_json::to_value(wrap(&k, pin)?)?)?;
+        log.set_all(&[
+            (
+                "set:lock".into(),
+                "v".into(),
+                serde_json::to_value(wrap(&k, pin)?)?,
+            ),
+            ("set:key_id".into(), "v".into(), json!(crate::node::key_id(&k))),
+        ])?;
         match std::fs::remove_file(&self.file) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
             _ => Ok(()),
@@ -202,10 +209,19 @@ impl Seal {
     }
 
     /// With the key from the system's safe, after a fingerprint or a face.
-    pub fn open_key(&self, key: &str) -> Result<()> {
-        let k = unhex(key)
+    pub fn open_key(&self, log: &Log, key: &str) -> Result<()> {
+        let k: [u8; 32] = unhex(key)
             .and_then(|k| k.try_into().ok())
-            .ok_or(CoreError::Damaged)?;
+            .ok_or(CoreError::WrongPassword)?;
+        // Of another chat, or from before two chats became one: it would open nothing, and seal what nobody can read.
+        let right = match (self.key(), log.shared("key_id")?) {
+            (Ok(open), _) => open == k,
+            (_, Some(id)) => id == json!(crate::node::key_id(&k)),
+            _ => true,
+        };
+        if !right {
+            return Err(CoreError::WrongPassword);
+        }
         self.put(Some(k));
         Ok(())
     }

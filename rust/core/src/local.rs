@@ -89,7 +89,14 @@ async fn talk(core: Engine, c: Stream) -> Result<()> {
         let out = if let Some(x) = v["open"].as_str() {
             #[cfg(feature = "desk")]
             crate::clip::system::remember_front();
-            core.event(json!({ "t": "open_window", "window": x }));
+            // The name of a window, or what a second start was opened with: an address, or files to be kept.
+            core.event(if v["paths"].as_array().is_some_and(|p| !p.is_empty()) {
+                json!({ "t": "open_files", "paths": v["paths"] })
+            } else if x.contains(':') {
+                json!({ "t": "open_link", "link": x })
+            } else {
+                json!({ "t": "open_window", "window": x })
+            });
             Ok(Value::Null)
         } else {
             match serde_json::from_value::<Call>(v) {

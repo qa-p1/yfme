@@ -1,7 +1,7 @@
 //! Folders on a computer that send themselves: what appears in them appears in the chat. A folder can also be
 //! kept with its older versions.
 use crate::bring::left_alone;
-use crate::engine::Engine;
+use crate::engine::{phone, Engine};
 use crate::files::{How, COPY_UP_TO};
 use crate::thing::{kind_of_file, mime_of, Drop, DropFile, FileRef};
 use crate::{hex, CoreError, Result};
@@ -270,7 +270,64 @@ impl Engine {
             v["sent"] = json!(n);
             out.push(v);
         }
+        if phone(self.node.kind()) {
+            let on = self
+                .settings
+                .get(&self.log, "albums")
+                .as_array()
+                .is_some_and(|a| !a.is_empty());
+            let n = self.log.local("roll_sent")?.and_then(|v| v.as_u64()).unwrap_or(0);
+            if on || n > 0 {
+                out.push(json!({ "path": "Camera", "on": on, "to": null, "versions": false, "there": true, "sent": n }));
+            }
+        }
+        // Those of the other devices, as they told.
+        for d in self.log.others()? {
+            let theirs = self.log.get(&format!("device:{d}"), "watches")?;
+            for w in theirs.iter().filter_map(Value::as_array).flatten() {
+                let mut w = w.clone();
+                w["device"] = json!(d);
+                out.push(w);
+            }
+        }
         Ok(json!({ "folders": out }))
+    }
+
+    /// Tells the other devices which folders are watched here. How many files came is told once an hour at most.
+    pub(crate) fn tell_watched(&self) -> Result<()> {
+        let all = self.watch_state()?;
+        let mine: Vec<Value> = all["folders"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|w| w["device"].is_null())
+            .cloned()
+            .collect();
+        let item = format!("device:{}", self.log.me);
+        let was = self.log.get(&item, "watches")?.unwrap_or_else(|| json!([]));
+        if was == json!(mine) {
+            return Ok(());
+        }
+        let plain = |v: &Value| -> Vec<Value> {
+            let mut v: Vec<Value> = v.as_array().cloned().unwrap_or_default();
+            for w in &mut v {
+                w["sent"] = Value::Null;
+            }
+            v
+        };
+        let now = self.log.now();
+        let last = self
+            .log
+            .local("watches_at")?
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        if plain(&was) == plain(&json!(mine)) && now.saturating_sub(last) < 3_600_000 {
+            return Ok(());
+        }
+        self.log.set(&item, "watches", json!(mine))?;
+        self.log.set_local("watches_at", &json!(now))?;
+        self.lists();
+        Ok(())
     }
 
     /// Forgets what was seen in folders that are not watched any more.

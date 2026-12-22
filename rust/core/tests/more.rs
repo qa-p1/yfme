@@ -133,7 +133,7 @@ async fn reminders_and_what_is_for_later() {
     a.drop(json!({ "kind": "event", "text": "Tax", "remind": { "text": "Tax", "on": a.core.log.me } }))
         .await;
     let list = a
-        .drop(json!({ "kind": "list", "title": "Cabin", "text": "Firewood\nTickets" }))
+        .drop(json!({ "kind": "list", "title": "Cabin", "text": "Firewood\nTickets", "more": { "todo": true } }))
         .await;
     let secret = a
         .drop(json!({ "kind": "note", "text": "surprise wombat", "more": { "opens": now + DAY } }))

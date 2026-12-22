@@ -30,37 +30,6 @@ class CollectionPage extends StatelessWidget {
   };
 }
 
-/// How many of each kind are in a collection, and how large they are together.
-typedef CollectionSum = ({Map<String, int> kinds, int bytes});
-
-/// Counted here, because the core gives only the number of things. Counted again when that number changes.
-final collectionSumProvider = FutureProvider.autoDispose.family<CollectionSum, String>((
-  ref,
-  id,
-) async {
-  final core = ref.watch(coreProvider);
-  ref.watch(
-    askProvider(const Ask('collections')).select(
-      (a) => listOf(
-        a.value?['collections'],
-        object,
-      ).where((c) => c['id'] == id).map((c) => c['count']).firstOrNull,
-    ),
-  );
-  final kinds = <String, int>{};
-  var bytes = 0;
-  String? before;
-  do {
-    final page = await core.things(Query(collection: id), before: before, limit: 500);
-    for (final t in page.things) {
-      kinds.update(t.kind, (n) => n + 1, ifAbsent: () => 1);
-      bytes += t.size;
-    }
-    before = page.before;
-  } while (before != null && ref.mounted);
-  return (kinds: kinds, bytes: bytes);
-}, retry: (_, _) => null);
-
 enum _Only { all, fresh, pinned }
 
 class _Own extends ConsumerStatefulWidget {
@@ -192,7 +161,6 @@ class _Head extends ConsumerWidget {
     final t = first == null ? null : ref.watch(thingProvider(first)).value;
     final file = t == null ? null : pictureOf(t);
     final swatch = collectionSwatch(str(c['color']));
-    final sum = ref.watch(collectionSumProvider(str(c['id']))).value;
     final night = YfBrand.yfme.dark;
     final ink = file == null ? swatch.on : night.ink;
     return ClipRRect(
@@ -236,9 +204,8 @@ class _Head extends ConsumerWidget {
                     '${sayCount(whole(c['count']), 'thing')}${_for[c['icon']] ?? ''}',
                     style: YfType.headline.copyWith(color: ink),
                   ),
-                  // The line is there from the start, so nothing moves when the kinds are counted.
                   Text(
-                    sum == null ? '' : sayKinds(sum.kinds),
+                    sayKinds(mapOf(c['kinds'], whole)),
                     style: YfType.caption.copyWith(color: ink),
                   ),
                 ],
@@ -285,7 +252,6 @@ class CollectionSwitches extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final id = str(c['id']);
     final me = ref.now((s) => s.me);
-    final bytes = ref.watch(collectionSumProvider(id)).value?.bytes;
     final keep = 'keep_here/${me.id}';
     final here = sayHere(me);
     final name = str(c['name']);
@@ -320,7 +286,7 @@ class CollectionSwitches extends ConsumerWidget {
           YfSwitchRow(
             icon: Ph.downloadSimple,
             title: 'Keep all of it on $here',
-            detail: bytes == null ? '' : sayBytes(bytes),
+            detail: sayBytes(whole(c['bytes'])),
             value: yes(c[keep]),
             onChanged: (on) => ref.run(SaveCollection({keep: on ? true : null}, id: id)).ignore(),
           ),

@@ -2,6 +2,17 @@ part of '../fake_core.dart';
 
 const _nothing = <String, Object?>{};
 
+/// What was read, seen and heard in a file. `OF_THE_FILE` in `versions.rs`.
+const _ofTheFile = <String, Object?>{
+  'job/words': null,
+  'job/speech': null,
+  'job/picture': null,
+  'boxes': null,
+  'read': null,
+  'said': null,
+  'vec/picture': null,
+};
+
 /// Commands, as `run` and `do_now` in `engine.rs` do them.
 extension _Runs on FakeCore {
   Map<String, Object?> _run(Command c) {
@@ -236,18 +247,18 @@ extension _Runs on FakeCore {
         _put(thing, {'read': lines.map((l) => str(l['text'])).join('\n')});
       case Attach(:final thing, :final files):
         final t = _need(thing);
+        final added = [
+          for (final f in files)
+            fileRef(_scene(f.path ?? ''), f.name ?? 'thumb.jpg', 60 * kb, role: f.role ?? 'thumb'),
+        ];
         _put(thing, {
           'files': [
-            ...listOf(t.f['files'], object),
-            for (final f in files)
-              fileRef(
-                _scene(f.path ?? ''),
-                f.name ?? 'thumb.jpg',
-                60 * kb,
-                role: f.role ?? 'thumb',
-              ),
+            for (final f in listOf(t.f['files'], object))
+              if (!added.any((a) => a['role'] == f['role'] && a['name'] == f['name'])) f,
+            ...added,
           ],
         });
+        return {'files': added};
       case PrintThing(:final thing):
         _need(thing);
         if (!now.me.computer) throw const AppFailure('not_supported', why: 'printer');
@@ -465,7 +476,7 @@ extension _Runs on FakeCore {
           if (k == 'text' || k == 'title' || k == 'files' || k.startsWith('p/')) k: before[k],
       });
     } else if (v['files'] != null) {
-      _put(t.id, {'files': v['files']});
+      _put(t.id, {'files': v['files'], ..._ofTheFile});
     } else {
       _put(t.id, {
         for (final k in t.f.keys)
@@ -817,6 +828,7 @@ extension _Runs on FakeCore {
     }
     _put(t.id, {
       'files': _taken([DropFile(path: path, name: name)]),
+      ..._ofTheFile,
     });
     return t.id;
   }

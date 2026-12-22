@@ -1,15 +1,20 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' show basename;
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/camera_roll.dart';
 import '../system/links.dart';
+import '../system/nearby.dart';
 import '../system/notify.dart';
 import '../system/phone_extras.dart';
+import '../system/share_in.dart';
 import '../system/unlock.dart';
 import '../system/windows.dart';
 
@@ -26,6 +31,7 @@ class WaysIn extends ConsumerStatefulWidget {
 
 class _WaysInState extends ConsumerState<WaysIn> {
   final _subs = <StreamSubscription<Object?>>[];
+  AppLifecycleListener? _front;
   late final CoreApi _core = ref.read(coreProvider);
 
   @override
@@ -55,13 +61,60 @@ class _WaysInState extends ConsumerState<WaysIn> {
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _blur(_core.now.on('blur'));
+      if (!mounted) return;
+      _blur(_core.now.on('blur'));
+      _shared();
+      // Phones only: finding other devices, and new photos of the albums that were chosen.
+      ref.read(nearbyProvider)?.start();
+      ref.read(cameraRollProvider)?.start();
     });
+    _subs.add(_core.events.listen(_on));
     _subs.add(_core.states.map((s) => s.on('blur')).distinct().skip(1).listen(_blur));
+  }
+
+  /// What other apps share, and the files yfme was started with, open the page that asks where they should go.
+  void _shared() {
+    final share = ref.read(shareInProvider);
+    void show([Shared? _]) {
+      if (mounted && share.now.value != null && _core.now.setUp) _open('/share');
+    }
+
+    _subs
+      ..add(share.came.listen(show))
+      // Shared before yfme was set up: it waits until it is.
+      ..add(_core.states.map((s) => s.setUp).distinct().skip(1).listen((on) => on ? show() : null));
+    _front = AppLifecycleListener(onResume: () => share.look().ignore());
+    show();
+    _take(ref.read(givenProvider));
+  }
+
+  void _take(List<String> paths) {
+    if (paths.isEmpty) return;
+    ref
+        .read(shareInProvider)
+        .offer(
+          Shared([
+            for (final p in paths)
+              SharedItem(path: p, name: basename(p), folder: FileSystemEntity.isDirectorySync(p)),
+          ]),
+        );
+  }
+
+  /// A second start handed over what it was given.
+  void _on(CoreEvent e) {
+    switch (e) {
+      case OpenLink(:final link):
+        if (Uri.tryParse(link) case final to?) _link(to).ignore();
+      case OpenFiles(:final paths):
+        _take(paths);
+      default:
+        break;
+    }
   }
 
   @override
   void dispose() {
+    _front?.dispose();
     for (final s in _subs) {
       s.cancel().ignore();
     }

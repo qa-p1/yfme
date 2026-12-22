@@ -69,6 +69,9 @@ pub enum Msg {
         /// Or, when it is locked, the key as the PIN opens it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         wrapped: Option<Wrapped>,
+        /// Which key it is, without saying the key.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key_id: Option<String>,
     },
     /// The person agreed on the joining device, or not.
     Joined {
@@ -176,6 +179,7 @@ async fn hear_for(r: &mut RecvStream, wait: Duration) -> Result<Msg> {
             "old" => CoreError::OldCode,
             "version" => CoreError::Refused("version"),
             "refused" => CoreError::Refused("refused"),
+            "paused" => CoreError::Refused("paused"),
             _ => CoreError::Missing,
         }),
         m => Ok(m),
@@ -281,6 +285,8 @@ pub struct Inner {
     /// Pieces sent, for tests and for the speed on screen.
     pub sent: AtomicU64,
     pub sending: Mutex<HashMap<(String, String), Sent>>,
+    /// What the person paused on its way to another device, as `<thing>><device>`.
+    held_back: RwLock<HashSet<String>>,
     /// The questions this device has open about letting go of its own files.
     pub asking: crate::keep::Asking,
     keepers: Mutex<HashSet<String>>,
@@ -401,6 +407,7 @@ impl Node {
             gift_hook: RwLock::new(None),
             sent: AtomicU64::new(0),
             sending: Mutex::default(),
+            held_back: RwLock::default(),
             asking: Default::default(),
             keepers: Mutex::default(),
             wake: Notify::new(),
@@ -457,6 +464,21 @@ impl Node {
 
     pub fn kind(&self) -> &str {
         &self.kind
+    }
+
+    /// These go to nobody until the person says so. Only those with a device in them count here.
+    pub fn hold_back(&self, all: &HashSet<String>) {
+        *self.held_back.write().unwrap_or_else(|e| e.into_inner()) =
+            all.iter().filter(|x| x.contains('>')).cloned().collect();
+    }
+
+    fn holds_back(&self, root: &str, them: &str) -> bool {
+        let all = self.held_back.read().unwrap_or_else(|e| e.into_inner());
+        !all.is_empty()
+            && self
+                .log
+                .things_of(root)
+                .is_ok_and(|t| t.iter().any(|t| all.contains(&format!("{t}>{them}"))))
     }
 
     pub fn on(&self, h: Hook) {
@@ -661,6 +683,7 @@ impl Node {
             proof: p,
             key: chat,
             wrapped,
+            key_id: which,
         } = hear(r).await?
         else {
             return Err(CoreError::Refused("out of turn"));
@@ -694,7 +717,7 @@ impl Node {
             None => None,
         };
         // Before anything is said to be done: a locked chat of ours cannot be sealed again.
-        self.take_key(new, wrapped)?;
+        self.take_key(new, wrapped, which)?;
         say(s, &Msg::Joined { yes: true }).await?;
         hear(r).await?;
         self.add(&them, &name, &kind)?;
@@ -791,6 +814,10 @@ impl Node {
                 proof: p,
                 key: chat,
                 wrapped: self.seal.wrapped(&self.log)?,
+                key_id: self
+                    .log
+                    .shared("key_id")?
+                    .and_then(|v| v.as_str().map(str::to_string)),
             };
             say(&mut s, &hello).await?;
             match hear_for(&mut r, PATIENCE).await? {
@@ -820,7 +847,7 @@ impl Node {
     }
 
     /// From now on hidden things are sealed with another key: that of the chat this device joined.
-    fn take_key(&self, new: Option<[u8; 32]>, wrapped: Option<Wrapped>) -> Result<()> {
+    fn take_key(&self, new: Option<[u8; 32]>, wrapped: Option<Wrapped>, which: Option<String>) -> Result<()> {
         let hidden = self.log.sealed()?;
         if hidden.is_empty() && new.is_none() && wrapped.is_none() {
             return Ok(());
@@ -840,6 +867,9 @@ impl Node {
         if let Some(k) = new {
             set.push(("set:key_id".into(), "v".into(), json!(key_id(&k))));
             self.seal.take(k, wrapped.is_none())?;
+        } else if wrapped.is_some() {
+            // Locked over there. What this chat said of its own old key must not stand against it.
+            set.push(("set:key_id".into(), "v".into(), json!(which)));
         }
         self.log.set_all(&set)?;
         if wrapped.is_some() {
@@ -1097,6 +1127,9 @@ impl Node {
             }
             Msg::List { root } => self.give_list(s, &root).await,
             Msg::Piece { root, i, have } => {
+                if self.holds_back(&root, them) {
+                    return Err(CoreError::Refused("paused"));
+                }
                 self.give_piece(s, &root, i).await?;
                 self.sent.fetch_add(1, Ordering::Relaxed);
                 if let Some(k) = self.files.known(&root)? {
@@ -1118,6 +1151,9 @@ impl Node {
             Msg::Who { roots } => {
                 let mut out = BTreeMap::new();
                 for root in roots.into_iter().filter(|r| valid_root(r)).take(500) {
+                    if self.holds_back(&root, them) {
+                        continue;
+                    }
                     let (n, of) = self.files.progress(&root)?;
                     if n > 0 || (of == 0 && self.files.whole(&root)?) {
                         out.insert(root, n);

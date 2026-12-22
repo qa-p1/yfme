@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as path;
 import 'package:quick_actions/quick_actions.dart';
 
 import '../core/core_api.dart';
@@ -82,6 +84,44 @@ final class GiftWay extends WayIn {
   const GiftWay(this.link);
   final String link;
 }
+
+/// What yfme was started with on a computer: a link, or files and folders that "Send to yfme" hands over.
+class Given {
+  const Given({this.link, this.paths = const []});
+
+  /// Reads the words behind the program's name. What is neither a link into yfme nor a file that is there is left out.
+  factory Given.of(List<String> words) => Given(
+    link: words
+        .where((w) => w.contains(':'))
+        .map(Uri.tryParse)
+        .nonNulls
+        .where((u) => WayIn.of(u) != null)
+        .firstOrNull,
+    paths: [
+      for (final w in words)
+        if (!w.startsWith('--'))
+          if (_file(w) case final f?
+              when FileSystemEntity.typeSync(f) != FileSystemEntityType.notFound)
+            path.absolute(f),
+    ],
+  );
+
+  /// File managers give a path, or a `file:` address.
+  static String? _file(String word) {
+    if (!word.startsWith('file:')) return word;
+    try {
+      return Uri.parse(word).toFilePath();
+    } on Object {
+      return null;
+    }
+  }
+
+  final Uri? link;
+  final List<String> paths;
+}
+
+/// The files that yfme was started with.
+final givenProvider = Provider<List<String>>((ref) => const []);
 
 /// Links that the system hands to yfme, the one that started it first; and the actions behind a long press on its icon.
 abstract interface class LinksIn {

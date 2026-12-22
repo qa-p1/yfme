@@ -95,10 +95,10 @@ class NoteKeeper {
       final name = f.name ?? (f.path ?? '').split(RegExp(r'[/\\]')).last;
       // Two pictures with one name are two pictures: the core keeps one file for each name.
       final own = '${DateTime.now().microsecondsSinceEpoch}-$name';
-      await core.run(Attach(to, [mine.copyWith(name: own, role: 'part')]));
-      final got = (await core.thing(to))?.files.where((x) => x.name == own).firstOrNull;
-      if (got == null) throw const AppFailure('unknown', why: 'attach');
-      out.add(got.copyWith(name: name, mime: mimeOfName(name)).toJson());
+      final got = await core.run(Attach(to, [mine.copyWith(name: own, role: 'part')]));
+      final it = listOf(got['files'], object).firstOrNull;
+      if (it == null) throw const AppFailure('unknown', why: 'attach');
+      out.add({...it, 'name': name});
     }
     return out;
   }

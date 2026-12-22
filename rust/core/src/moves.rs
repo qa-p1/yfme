@@ -62,6 +62,26 @@ pub struct Transfer {
     /// Why it waits or failed: `asleep`, `relay`, `wifi`, `battery`, or a failure code.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
+    /// How many files it is.
+    pub files: u64,
+}
+
+impl Transfer {
+    /// Another file of the same line.
+    fn join(&mut self, o: Transfer) {
+        const FIRST: [&str; 5] = ["moving", "failed", "waiting", "paused", "done"];
+        let place = |s: &str| FIRST.iter().position(|x| *x == s).unwrap_or(FIRST.len());
+        self.done += o.done;
+        self.size += o.size;
+        self.speed += o.speed;
+        self.files += o.files;
+        if place(&o.state) < place(&self.state) {
+            self.state = o.state;
+            self.problem = o.problem;
+            self.way = o.way;
+            self.from = o.from.or(self.from.take());
+        }
+    }
 }
 
 struct Move {
@@ -78,6 +98,8 @@ struct Move {
     problem: Option<&'static str>,
     not_before: Option<Instant>,
     done: Option<Instant>,
+    /// The other device has it and holds it back: its person paused it there.
+    held: bool,
 }
 
 #[derive(Default)]
@@ -95,6 +117,16 @@ struct State {
     worked: HashSet<usize>,
     dirty: BTreeMap<String, Instant>,
     counted: HashMap<String, Instant>,
+}
+
+impl State {
+    fn is_paused(&self, w: &Want) -> bool {
+        self.all_paused
+            || !self.paused.is_empty()
+                && (self.paused.contains(&w.thing)
+                    || self.paused.contains(&w.root)
+                    || self.paused.contains(&w.line()))
+    }
 }
 
 pub struct Inner {
@@ -142,12 +174,14 @@ pub struct Freed {
 impl Mover {
     pub fn start(node: Node, settings: Arc<Settings>) -> Mover {
         let paused = node.log.local("paused").ok().flatten().unwrap_or_default();
+        let roots: HashSet<String> = serde_json::from_value(paused["roots"].clone()).unwrap_or_default();
+        node.hold_back(&roots);
         let m = Mover(Arc::new(Inner {
             node,
             settings,
             state: Mutex::new(State {
                 all_paused: paused["all"].as_bool().unwrap_or(false),
-                paused: serde_json::from_value(paused["roots"].clone()).unwrap_or_default(),
+                paused: roots,
                 ..Default::default()
             }),
             wake: Notify::new(),
@@ -226,6 +260,7 @@ impl Mover {
                     s.paused.remove(id);
                 }
             }
+            self.node.hold_back(&s.paused);
             serde_json::json!({ "all": s.all_paused, "roots": s.paused })
         };
         self.node.log.set_local("paused", &v)?;
@@ -237,22 +272,27 @@ impl Mover {
     /// Tries again at once.
     pub fn retry(&self, id: &str) {
         let mut s = held(&self.state);
-        if let Some(m) = s.moves.get_mut(id) {
-            m.problem = None;
-            m.not_before = None;
-            m.holders.clear();
+        let mut roots: HashSet<String> = HashSet::new();
+        for (r, m) in s.moves.iter_mut() {
+            if r == id || m.want.thing == id || m.want.line() == id {
+                m.problem = None;
+                m.not_before = None;
+                m.holders.clear();
+                roots.insert(r.clone());
+            }
         }
-        s.asked.retain(|(_, r), _| r != id);
+        s.asked.retain(|(_, r), _| !roots.contains(r));
         drop(s);
         self.poke();
     }
 
     /// Also over a relay.
     pub fn anyway(&self, id: &str) -> Result<()> {
-        self.node.log.lock().execute(
-            "INSERT INTO wants VALUES(?1,?2,1) ON CONFLICT(root) DO UPDATE SET anyway=1",
-            rusqlite::params![id, self.node.log.now()],
-        )?;
+        let (thing, path) = match id.split_once('/') {
+            Some((t, p)) => (t, Some(p)),
+            None => (id, None),
+        };
+        keep::tap(&self.node.files, thing, path, true)?;
         self.poke();
         Ok(())
     }
@@ -430,6 +470,7 @@ impl Mover {
                             let mut s = held(&me.state);
                             for (r, n) in roots {
                                 if let Some(m) = s.moves.get_mut(&r) {
+                                    m.held = false;
                                     m.holders.insert(dev.clone(), n);
                                 }
                             }
@@ -452,7 +493,7 @@ impl Mover {
     fn stopped(&self, s: &State, m: &Move, way: Way) -> Option<&'static str> {
         let a = s.around;
         let log = &self.node.log;
-        if s.all_paused || s.paused.contains(&m.want.root) {
+        if s.is_paused(&m.want) {
             return Some("paused");
         }
         let low = self.settings.get(log, "low_battery").as_u64().unwrap_or(20);
@@ -657,6 +698,10 @@ impl Mover {
                         m.done = Some(Instant::now());
                     }
                 }
+                Some(CoreError::Refused("paused")) => {
+                    m.holders.remove(dev);
+                    m.held = true;
+                }
                 // It is not there, or not what it was: another device may have it.
                 Some(
                     CoreError::Missing | CoreError::Damaged | CoreError::Changed | CoreError::Refused(_),
@@ -739,7 +784,8 @@ impl Mover {
         Ok(true)
     }
 
-    /// Everything that moves or waits, for the Transfers page and the cards.
+    /// Everything that moves or waits, for the Transfers page and the cards. All files of a thing are one line; a
+    /// file that was asked for alone out of a folder is a line of its own.
     pub fn transfers(&self) -> Vec<Transfer> {
         let linked: HashSet<String> = self.node.linked().into_iter().map(|x| x.0).collect();
         let files = &self.node.files;
@@ -752,10 +798,11 @@ impl Mover {
                 .map(|t| if t.yes("sealed") { String::new() } else { t.name() })
                 .unwrap_or_default()
         };
-        let mut out = vec![];
+        let mut out: Vec<Transfer> = vec![];
+        // How many files of a line are on their way, and whether they are only a part of the thing.
+        let mut lines: HashMap<String, (usize, usize)> = HashMap::new();
         let mut s = held(&self.state);
-        let order = s.order.clone();
-        let mut roots: Vec<String> = order;
+        let mut roots: Vec<String> = s.order.clone();
         roots.extend(
             s.moves
                 .iter()
@@ -763,12 +810,18 @@ impl Mover {
                 .map(|(r, _)| r.clone()),
         );
         let mut seen = HashSet::new();
+        let now = Instant::now();
         for root in roots {
-            if !seen.insert(root.clone()) || out.len() > 200 {
+            if !seen.insert(root.clone()) {
                 continue;
             }
             let Some(m) = s.moves.get(&root) else { continue };
             if m.want.role == "thumb" || (m.want.tree && m.want.size < SMALL_FILE) {
+                continue;
+            }
+            let id = m.want.line();
+            let at = lines.get(&id).map(|x| x.0);
+            if at.is_none() && out.len() >= 200 {
                 continue;
             }
             let way = m.from.as_ref().map(|d| self.node.way(d)).unwrap_or_default();
@@ -783,47 +836,31 @@ impl Mover {
                 };
                 self.stopped(&s, m, best)
             };
-            let paused = s.all_paused || s.paused.contains(&root);
             let (n, _) = files.progress(&root).unwrap_or_default();
             let (state, problem) = if m.done.is_some() {
                 ("done", None)
-            } else if paused {
+            } else if s.is_paused(&m.want) {
                 ("paused", None)
             } else if let Some(p) = m.problem {
                 ("failed", Some(p))
             } else if let Some(p) = stop {
                 ("waiting", Some(p))
             } else if m.holders.is_empty() {
-                ("waiting", Some("asleep"))
+                ("waiting", Some(if m.held { "held" } else { "asleep" }))
             } else {
                 ("moving", None)
             };
-            out.push(Transfer {
-                id: root.clone(),
-                thing: m.want.thing.clone(),
-                title: if m.want.role == "in" {
-                    m.want.name.clone()
-                } else {
-                    title(&m.want.thing)
-                },
-                from: m.from.clone().or_else(|| self.likely(&m.want.thing)),
-                done: if m.done.is_some() {
-                    m.want.size
-                } else {
-                    (n * PIECE as u64).min(m.want.size)
-                },
-                size: m.want.size,
-                way,
-                state: state.into(),
-                problem: problem.map(str::to_string),
-                speed: 0,
-                to: None,
-            });
-        }
-        // The speed is the bytes that came since the last look, smoothed over a few seconds.
-        let now = Instant::now();
-        for t in out.iter_mut() {
-            if let Some(m) = s.moves.get_mut(&t.id) {
+            let (thing, name, alone, size) = (
+                m.want.thing.clone(),
+                m.want.name.clone(),
+                m.want.alone,
+                m.want.size,
+            );
+            let whole = m.done.is_some();
+            let from = m.from.clone().or_else(|| self.likely(&thing));
+            // The speed is the bytes that came since the last look, smoothed over a few seconds.
+            let mut speed = 0;
+            if let Some(m) = s.moves.get_mut(&root) {
                 let (at, was, v) = m.speed;
                 let dt = now.duration_since(at).as_secs_f64();
                 if dt > 0.4 {
@@ -832,14 +869,61 @@ impl Mover {
                     let v = if v == 0.0 { new } else { v * 0.6 + new * 0.4 };
                     m.speed = (now, n, v);
                 }
-                if t.state == "moving" {
-                    t.speed = m.speed.2 as u64;
+                if state == "moving" {
+                    speed = m.speed.2 as u64;
+                }
+            }
+            let one = Transfer {
+                title: if alone {
+                    name.rsplit('/').next().unwrap_or("").to_string()
+                } else if at.is_none() {
+                    title(&thing)
+                } else {
+                    String::new()
+                },
+                id: id.clone(),
+                thing,
+                from,
+                done: if whole { size } else { (n * PIECE as u64).min(size) },
+                size,
+                way,
+                state: state.into(),
+                problem: problem.map(str::to_string),
+                speed,
+                to: None,
+                files: 1,
+            };
+            match at {
+                Some(i) => {
+                    out[i].join(one);
+                    lines.entry(id).and_modify(|x| x.1 += 1);
+                }
+                None => {
+                    lines.insert(id, (out.len(), 1));
+                    out.push(one);
                 }
             }
         }
+        let paused = s.paused.clone();
         drop(s);
+        // What came already counts too: a folder of 1,204 files is not done after the first.
+        for t in out.iter_mut().filter(|t| !t.id.contains('/')) {
+            if let Ok(all) = keep::sum(files, &t.thing) {
+                if all.files > t.files {
+                    (t.files, t.size) = (all.files, all.size);
+                    t.done = if t.state == "done" {
+                        all.size
+                    } else {
+                        all.bytes.max(t.done)
+                    };
+                }
+            }
+        }
         let mut sending = held(&self.node.sending);
-        sending.retain(|_, x| x.at.elapsed() < Duration::from_secs(20));
+        sending.retain(|(dev, _), x| {
+            x.at.elapsed() < Duration::from_secs(20) || (paused.iter().any(|p| p.ends_with(dev)) && !x.over())
+        });
+        let mut there: BTreeMap<(String, String), Transfer> = BTreeMap::new();
         for ((dev, root), x) in sending.iter() {
             let Some(thing) = files.log.things_of(root).ok().and_then(|t| t.into_iter().next()) else {
                 continue;
@@ -847,31 +931,68 @@ impl Mover {
             let Some(k) = files.known(root).ok().flatten() else {
                 continue;
             };
-            if k.size <= SMALL_FILE {
-                continue;
-            }
+            let id = format!("{thing}>{dev}");
+            let held_back = paused.contains(&id);
             let quiet = x.at.elapsed() > Duration::from_secs(5);
-            let done = x.done >= x.of;
-            if quiet && !done {
+            let done = x.over();
+            if quiet && !done && !held_back {
                 continue; // it went another way, or the other side stopped
             }
-            out.push(Transfer {
-                id: format!("{root}>{dev}"),
-                title: title(&thing),
-                thing,
+            let one = Transfer {
+                title: String::new(),
+                thing: thing.clone(),
                 to: Some(dev.clone()),
                 from: None,
                 done: (x.done * PIECE as u64).min(k.size),
                 size: k.size,
-                speed: if done { 0 } else { x.speed() },
+                speed: if done || held_back { 0 } else { x.speed() },
                 way: if linked.contains(dev) {
                     self.node.way(dev)
                 } else {
                     Way::None
                 },
-                state: if done { "done" } else { "moving" }.into(),
+                state: if done {
+                    "done"
+                } else if held_back {
+                    "paused"
+                } else {
+                    "moving"
+                }
+                .into(),
                 problem: None,
-            });
+                files: 1,
+                id,
+            };
+            match there.get_mut(&(thing.clone(), dev.clone())) {
+                Some(t) => t.join(one),
+                None => {
+                    there.insert((thing, dev.clone()), one);
+                }
+            }
+        }
+        drop(sending);
+        for ((thing, dev), mut t) in there {
+            let on = files
+                .log
+                .get(&thing, &format!("on/{dev}"))
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            if let Ok(all) = keep::sum(files, &thing) {
+                if all.files > t.files {
+                    let had = on["bytes"].as_u64().unwrap_or(0);
+                    let left = on["all"].as_bool() != Some(true);
+                    (t.files, t.size) = (all.files, all.size);
+                    t.done = had.max(t.done).min(all.size);
+                    if t.state == "done" && left && t.done < t.size {
+                        t.state = "moving".into(); // the next of its files is about to go
+                    }
+                }
+            }
+            if t.size > SMALL_FILE {
+                t.title = title(&thing);
+                out.push(t);
+            }
         }
         out
     }
@@ -996,11 +1117,15 @@ impl Move {
             problem: None,
             not_before: None,
             done: None,
+            held: false,
         }
     }
 }
 
 impl crate::node::Sent {
+    fn over(&self) -> bool {
+        self.done >= self.of
+    }
     fn speed(&self) -> u64 {
         (self.bytes as f64 / self.since.elapsed().as_secs_f64().max(0.5)) as u64
     }

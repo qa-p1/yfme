@@ -4,7 +4,7 @@ use crate::files::{pieces, Files, How, COPY_UP_TO};
 use crate::keep::{self, keep_of};
 use crate::lock::Lock;
 use crate::log::{is_thing, new_id, stays_plain, Log, DAY};
-use crate::moves::Mover;
+use crate::moves::{Mover, Transfer};
 use crate::near::{self, Heard};
 use crate::node::{Event, Msg, Node, Setup, Way, Ways};
 use crate::query::Context;
@@ -67,6 +67,10 @@ pub struct Inner {
     last: Mutex<String>,
     /// Things whose files are being taken in: how many files of how many.
     pub(crate) taking: Mutex<BTreeMap<String, (u64, u64)>>,
+    /// Links that were saved a short while ago, with their sizes, for the page Transfers.
+    just_saved: Mutex<Vec<(String, u64, std::time::Instant)>>,
+    /// How many reminders come up, and when that was counted.
+    coming: Mutex<Option<(std::time::Instant, u64)>>,
     numbers: Mutex<Option<(std::time::Instant, HashMap<String, Numbers>)>>,
     problem: Mutex<Option<String>>,
     pub jobs: jobs::Jobs,
@@ -186,6 +190,8 @@ impl Engine {
             dirty: Notify::new(),
             last: Mutex::default(),
             taking: Mutex::default(),
+            just_saved: Mutex::default(),
+            coming: Mutex::default(),
             numbers: Mutex::default(),
             problem: Mutex::default(),
             stopping: AtomicBool::new(false),
@@ -241,6 +247,7 @@ impl Engine {
     /// These things are not what they were. Lists read them again.
     pub fn changed(&self, ids: Vec<String>) {
         let ids: Vec<String> = ids.into_iter().collect::<HashSet<_>>().into_iter().collect();
+        *held(&self.coming) = None;
         if !ids.is_empty() {
             self.emit(json!({ "e": "changed", "ids": ids }));
         }
@@ -295,19 +302,115 @@ impl Engine {
 
     /// Everything that changes by itself, for the screens.
     pub fn state(&self) -> Value {
-        let counts = self.log.counts().unwrap_or_default();
+        let mut counts = self.log.counts().unwrap_or_default();
+        counts.reminders = self.coming_up();
+        let mut settings = self.settings.all(&self.log);
+        settings.insert("files_dir".into(), json!(self.files.dir()));
+        let mut transfers = self.mover.transfers();
+        transfers.extend(self.saves().unwrap_or_default());
         let offer = held(&self.node.offer).clone().filter(|o| o.good()).map(|o| {
             json!({ "code": o.code, "link": self.node.offer_link(&o), "until": self.log.now() + o.left().as_millis() as u64 })
         });
         let (devices, me) = self.devices().unwrap_or_default();
         json!({
             "me": me, "devices": devices, "nearby": *held(&self.node.nearby), "offer": offer,
-            "transfers": self.mover.transfers(), "paused": self.mover.all_paused(), "counts": counts,
-            "taking": *held(&self.taking), "settings": self.settings.all(&self.log),
+            "transfers": transfers, "paused": self.mover.all_paused(), "counts": counts,
+            "taking": *held(&self.taking), "settings": settings,
             "lock": { "pin": self.seal.has_pin(&self.log), "open": self.seal.is_open(), "wait": self.seal.wait(&self.log).unwrap_or(0) },
             "problem": *held(&self.problem), "clip": self.clip_state(), "jobs": self.jobs.state(self), "gift": self.gifts.state(),
             "backup": held(&self.backup.now).map(|(a, b)| json!({ "done": a, "of": b })),
         })
+    }
+
+    /// How many reminders come up. It goes through all of them, so it is done again only after a change or a minute.
+    fn coming_up(&self) -> u64 {
+        if let Some((at, n)) = *held(&self.coming) {
+            if at.elapsed() < Duration::from_secs(60) {
+                return n;
+            }
+        }
+        let n = self
+            .reminders()
+            .ok()
+            .and_then(|r| r["coming"].as_array().map(|a| a.len() as u64))
+            .unwrap_or(0);
+        *held(&self.coming) = Some((std::time::Instant::now(), n));
+        n
+    }
+
+    /// Links that are being saved, that failed, and that were saved lately, as lines of the page Transfers.
+    fn saves(&self) -> Result<Vec<Transfer>> {
+        let ids: Vec<String> = {
+            let db = self.log.lock();
+            let mut q = db.prepare_cached(
+                "SELECT m.item FROM marks m JOIN things t ON t.id=m.item WHERE m.mark IN ('save/wait','save/saving','save/failed')
+                   AND t.removed=0 AND t.hidden=0 AND (t.to_ IS NULL OR t.to_=?1 OR t.by=?1) ORDER BY t.at DESC LIMIT 50",
+            )?;
+            let rows = q.query_map([&self.log.me], |r| r.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let mut out = vec![];
+        for t in ids.iter().filter_map(|i| self.log.thing(i).ok().flatten()) {
+            let s = &t.f["save"];
+            let size = s["size"].as_u64().unwrap_or(0);
+            out.push(Transfer {
+                id: format!("save/{}", t.id),
+                title: t.name(),
+                done: (s["part"].as_f64().unwrap_or(0.0) * size as f64) as u64,
+                size,
+                state: match s["state"].as_str() {
+                    Some("wait") => "waiting",
+                    Some("failed") => "failed",
+                    _ => "moving",
+                }
+                .into(),
+                problem: s["code"].as_str().map(str::to_string),
+                thing: t.id,
+                ..Default::default()
+            });
+        }
+        let lately: Vec<(String, u64)> = {
+            let mut l = held(&self.just_saved);
+            l.retain(|x| x.2.elapsed() < Duration::from_secs(1800) && !ids.contains(&x.0));
+            l.iter().rev().take(20).map(|x| (x.0.clone(), x.1)).collect()
+        };
+        for (id, size) in lately {
+            let Some(t) = self
+                .log
+                .thing(&id)?
+                .filter(|t| !t.yes("removed") && !t.yes("sealed"))
+            else {
+                continue;
+            };
+            out.push(Transfer {
+                id: format!("save/{id}"),
+                title: t.name(),
+                thing: id,
+                done: size,
+                size,
+                state: "done".into(),
+                ..Default::default()
+            });
+        }
+        Ok(out)
+    }
+
+    /// The person taps "Try again" on a link that was not saved.
+    fn save_again(&self, id: &str) -> Result<()> {
+        let t = self.log.thing(id)?.ok_or(CoreError::Missing)?;
+        let url = t.f.get("link").and_then(|l| l["url"].as_str()).unwrap_or("");
+        if url.is_empty() {
+            // A dropped file that could not be taken in is tried again by itself, as long as it is there.
+            return if self.log.local(&format!("taking/{id}"))?.is_some() {
+                Ok(())
+            } else {
+                Err(CoreError::Missing)
+            };
+        }
+        self.log.set(id, "save", json!({ "state": "wait" }))?;
+        self.event(json!({ "t": "save_wanted", "thing": id, "url": url }));
+        self.told(id);
+        Ok(())
     }
 
     pub fn is_stopping(&self) -> bool {
@@ -343,7 +446,7 @@ impl Engine {
                 "way": if own { Way::None } else { self.node.way(&id) },
                 "home": truthy(f.get("home")), "seen": peers.get(&id).map(|p| p.1),
                 "keep": keep_of(&self.log, &id)?, "things": n.things, "bytes": n.bytes, "waiting": behind,
-                "wants": wants, "clock": self.node.ahead(&id),
+                "wants": wants, "clock": self.node.ahead(&id), "checked": f.get("checked"),
             });
             if own {
                 me = v;
@@ -456,6 +559,14 @@ impl Engine {
             "print" => {
                 let (me, id) = (self.clone(), what["thing"].as_str().unwrap_or("").to_string());
                 tokio::spawn(async move { me.print_when_here(&id, name).await });
+            }
+            // Something is sent to this device: it is fetched, whatever this one keeps by itself.
+            "get" => {
+                let id = what["thing"].as_str().unwrap_or("");
+                match keep::tap(&self.files, id, what["path"].as_str(), false) {
+                    Ok(()) => self.mover.poke(),
+                    Err(e) => log::warn!("core: get: {}", e.code()),
+                }
             }
             "open" | "ring" | "done" => {
                 let mut v = what;
@@ -579,6 +690,12 @@ impl Engine {
         if n % 10 == 3 {
             self.backup_nightly()?;
         }
+        if n % 10 == 7 {
+            self.check_files(Duration::from_secs(60))?;
+        }
+        if n % 10 == 1 {
+            self.tell_watched()?;
+        }
         self.rules_waiting()?;
         let mut ids = opened;
         ids.extend(gone);
@@ -586,6 +703,40 @@ impl Engine {
             self.changed(ids);
         }
         Ok(())
+    }
+
+    /// Reads files again that nobody looked at for a week, a minute at a time. When all are right, it is written down.
+    pub fn check_files(&self, most: Duration) -> Result<bool> {
+        let a = self.mover.around();
+        if (phone(self.node.kind()) && !a.charging) || self.jobs.playing.load(Ordering::Relaxed) {
+            return Ok(false);
+        }
+        let start = std::time::Instant::now();
+        for root in keep::to_check(&self.files)? {
+            if start.elapsed() > most || self.is_stopping() {
+                return Ok(false);
+            }
+            if !self.files.verify(&root)? {
+                // The disk lost it. It comes again from another device, and the cards say so.
+                log::warn!("core: a file on this disk was damaged");
+                for t in self.log.things_of(&root)? {
+                    keep::count(&self.files, &t)?;
+                    self.told(&t);
+                }
+                self.mover.poke();
+            }
+        }
+        let (item, now) = (format!("device:{}", self.log.me), self.log.now());
+        let last = self
+            .log
+            .get(&item, "checked")?
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        if now.saturating_sub(last) > 20 * 3_600_000 {
+            self.log.set(&item, "checked", json!(now))?;
+            self.lists();
+        }
+        Ok(true)
     }
 
     // ---- questions ----
@@ -817,8 +968,29 @@ impl Engine {
         if let Some(r) = &d.remind {
             f.push(("remind".into(), serde_json::to_value(r)?));
         }
-        if let Some(ms) = d.until {
+        // A code from a text message goes when the person said that codes go.
+        let code = kind == "clip"
+            && d.more
+                .get("facts")
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.iter().any(|f| f["f"] == "code"));
+        let until = match d.until {
+            Some(_) if code => Some(
+                self.settings
+                    .get(&self.log, "codes_after")
+                    .as_u64()
+                    .unwrap_or(60)
+                    .max(1)
+                    * 60_000,
+            ),
+            x => x,
+        };
+        if let Some(ms) = until {
             f.push(("until".into(), json!(now + ms)));
+        }
+        if d.more.get("roll") == Some(&json!(true)) {
+            let n = self.log.local("roll_sent")?.and_then(|v| v.as_u64()).unwrap_or(0);
+            self.log.set_local("roll_sent", &json!(n + 1))?;
         }
         for (k, v) in d.more.iter().filter(|(k, _)| *k != "link" && !stays_plain(k)) {
             f.push((k.clone(), v.clone()));
@@ -960,10 +1132,7 @@ impl Engine {
         let mut list: Vec<FileRef> = files_of(self.log.get(id, "files")?.as_ref());
         let of = d.files.len() as u64;
         for (n, x) in d.files.iter().enumerate() {
-            let role = x
-                .role
-                .clone()
-                .unwrap_or_else(|| if n == 0 { "main" } else { "part" }.into());
+            let role = x.role.clone().unwrap_or_else(|| "main".into());
             let path = PathBuf::from(x.path.as_deref().ok_or(CoreError::Refused("no path"))?);
             let name = x
                 .name
@@ -1093,6 +1262,13 @@ impl Engine {
                 let c = self.node.conn(&device).ok_or(CoreError::Link("asleep".into()))?;
                 self.node.ask(&c, &Msg::Do { what }).await?;
             }
+            Command::LockOpen { .. } => {
+                let me = self.clone();
+                let out = blocking(move || me.do_now(c)).await;
+                // Also after a wrong one: the page shows how long to wait now.
+                self.tell();
+                return out;
+            }
             Command::Resume => {
                 self.node.resume().await;
                 self.mover.poke();
@@ -1181,7 +1357,10 @@ impl Engine {
                 self.mover.poke();
             }
             Command::MovePause { id, paused } => self.mover.pause(id.as_deref(), paused)?,
-            Command::MoveRetry { id } => self.mover.retry(&id),
+            Command::MoveRetry { id } => match id.strip_prefix("save/") {
+                Some(thing) => self.save_again(thing)?,
+                None => self.mover.retry(&id),
+            },
             Command::MoveAnyway { id } => self.mover.anyway(&id)?,
             Command::PairShow => {
                 self.node.show_offer();
@@ -1262,6 +1441,7 @@ impl Engine {
             }
             Command::VersionBack { thing, version } => {
                 log.restore(&thing, &version)?;
+                self.jobs.again(&thing);
                 self.many(vec![thing]);
             }
             Command::LockPin { pin } => {
@@ -1271,7 +1451,7 @@ impl Engine {
             Command::LockOpen { pin, key } => {
                 match (pin, key) {
                     (Some(p), _) => self.seal.open_pin(log, &p)?,
-                    (_, Some(k)) => self.seal.open_key(&k)?,
+                    (_, Some(k)) => self.seal.open_key(log, &k)?,
                     _ => return Err(CoreError::WrongPassword),
                 }
                 self.emit(json!({ "e": "lists" }));
@@ -1338,7 +1518,7 @@ impl Engine {
             Command::Using => self.using(),
             Command::ReadLines { thing, lines } => self.jobs.read_by_system(self, &thing, &lines)?,
             Command::Frames { thing, paths } => self.jobs.frames(self, &thing, &paths)?,
-            Command::Attach { thing, files } => self.attach(&thing, files)?,
+            Command::Attach { thing, files } => return self.attach(&thing, files),
             Command::EditKeep {
                 thing,
                 path,
@@ -1413,6 +1593,13 @@ impl Engine {
                 log.get(id, "files")?.filter(|v| !v.is_null()),
             ) {
                 if main_root(new) != main_root(&old) {
+                    all.extend(
+                        versions::OF_THE_FILE
+                            .iter()
+                            .filter(|f| !set.iter().any(|(k, _)| k == *f))
+                            .map(|f| (id.to_string(), f.to_string(), Value::Null)),
+                    );
+                    self.jobs.again(id);
                     let hlc = log.now() << 16;
                     all.push((
                         id.into(),
@@ -1459,6 +1646,9 @@ impl Engine {
                 if matches!(name, "away" | "relay") {
                     self.node.set_ways(&ways(&self.settings, &self.log)).await?;
                 }
+                if name == "watched" || name == "albums" {
+                    self.tell_watched()?;
+                }
                 self.node.nudge();
                 self.mover.poke();
             }
@@ -1480,6 +1670,9 @@ impl Engine {
         }
         if let Some(p) = r["part"].as_f64() {
             save["part"] = json!((p * 100.0).round() / 100.0);
+        }
+        if let Some(n) = r["size"].as_u64() {
+            save["size"] = json!(n);
         }
         set.push(("save".into(), if state == "done" { Value::Null } else { save }));
         let mut l = t.f.get("link").cloned().unwrap_or_else(|| json!({}));
@@ -1569,6 +1762,31 @@ impl Engine {
             }
             set.push(("files".into(), serde_json::to_value(all)?));
         }
+        // Saved again: what was read in the file before is not what this one says.
+        let old = main_root(t.f.get("files").unwrap_or(&Value::Null));
+        let new = set
+            .iter()
+            .rev()
+            .find(|(k, _)| k == "files")
+            .and_then(|(_, v)| main_root(v));
+        if old.is_some() && new.is_some() && old != new {
+            set.extend(["job/words", "job/speech", "job/picture"].map(|j| (j.to_string(), Value::Null)));
+            self.jobs.again(id);
+        }
+        if state == "done" {
+            let size = set
+                .iter()
+                .rev()
+                .find(|(k, _)| k == "files")
+                .map(|(_, v)| files_of(Some(v)))
+                .unwrap_or_else(|| t.files())
+                .iter()
+                .map(|f| f.size)
+                .sum();
+            let mut l = held(&self.just_saved);
+            l.retain(|x| x.0 != id);
+            l.push((id.to_string(), size, std::time::Instant::now()));
+        }
         let sealed = t.yes("sealed");
         if sealed {
             hidden::change(&self.files, &self.seal, id, &set)?;
@@ -1581,6 +1799,15 @@ impl Engine {
         }
         keep::count(&self.files, id)?;
         self.told(id);
+        if state == "done" && !sealed {
+            // Pictures and PDFs from a site get their small pictures as dropped ones do.
+            let (me, id) = (self.clone(), id.to_string());
+            std::thread::spawn(move || {
+                if let Err(e) = me.small_pictures(&id) {
+                    log::warn!("core: small picture: {}", e.code());
+                }
+            });
+        }
         Ok(())
     }
 
@@ -1611,6 +1838,8 @@ impl Engine {
             "tags" => json!({ "tags": log.tags()? }),
             "storage" => keep::storage(&self.files, &keep_of(log, &log.me)?)?,
             "versions" => json!({ "versions": log.versions(&s("thing"))? }),
+            "versioned" => json!({ "things": log.versioned()? }),
+            "file" => json!({ "path": self.inside(&s("thing"), &s("path"))? }),
             "compare" => {
                 json!({ "lines": versions::compare(&s("a"), &s("b")).into_iter().map(|(c, t)| json!([c.to_string(), t])).collect::<Vec<_>>() })
             }
@@ -1697,6 +1926,45 @@ impl Engine {
         Ok(
             json!({ "here": true, "list": list, "count": count, "files": tree.files.len(), "size": tree.size(), "skipped": tree.skipped }),
         )
+    }
+
+    /// Where one file of a folder lies on this device, under its own name. It is fetched first when it is not here.
+    fn inside(&self, id: &str, path: &str) -> Result<PathBuf> {
+        let t = self.thing(id)?.ok_or(CoreError::Missing)?;
+        let f = t.files().into_iter().find(|f| f.tree).ok_or(CoreError::Missing)?;
+        let tree = if f.sealed {
+            hidden::tree(&self.files, &self.seal, &f.root)?
+        } else {
+            folder::read(&self.files, &f.root)?
+        };
+        let e = tree
+            .files
+            .iter()
+            .find(|e| e.p == path)
+            .ok_or(CoreError::Missing)?;
+        let name = path.rsplit('/').next().unwrap_or("file").to_string();
+        let one = FileRef {
+            name: name.clone(),
+            root: e.root.clone(),
+            size: e.size,
+            sealed: f.sealed,
+            ..Default::default()
+        };
+        match jobs::unlock_path(self, &one) {
+            Ok(p) if f.sealed => Ok(p),
+            Ok(p) => Ok(self
+                .named(&[(p, one)])?
+                .into_iter()
+                .next()
+                .map(PathBuf::from)
+                .ok_or(CoreError::Missing)?),
+            Err(CoreError::Missing) => {
+                keep::tap(&self.files, id, Some(path), false)?;
+                self.mover.poke();
+                Err(CoreError::Missing)
+            }
+            Err(e) => Err(e),
+        }
     }
 
     /// Which device has how much of a thing.

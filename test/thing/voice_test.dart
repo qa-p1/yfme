@@ -58,6 +58,15 @@ void main() {
       expect(find.text('the page before'), findsOneWidget);
     });
 
+    testWidgets('its words come while it goes on, when the model is there', (t) async {
+      await show(t, page);
+      expect(find.text('Listening'), findsOneWidget);
+      await t.pump(const Duration(seconds: 4));
+      await t.pump();
+      expect(find.text('Call the dentist on Friday.'), findsOneWidget);
+      await tap(t, round('Throw away'));
+    });
+
     testWidgets('a microphone that is not allowed yet is explained first', (t) async {
       mic.may = false;
       await show(t, page);

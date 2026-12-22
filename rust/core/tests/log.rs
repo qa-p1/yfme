@@ -520,3 +520,72 @@ fn versions_of_a_note_and_going_back() {
     let diff = yfme_core::versions::compare("a\nb\nc", "a\nc\nd");
     assert_eq!(diff.iter().map(|d| d.0).collect::<String>(), "=-=+");
 }
+
+#[test]
+fn a_file_that_is_being_taken_in_is_never_swept() {
+    let d = tempfile::tempdir().unwrap();
+    let l = Arc::new(Log::open(&d.path().join("yfme.db"), "a").unwrap());
+    let f = Files::new(l.clone(), d.path().join("files")).unwrap();
+    // A folder is packed, and its thing is told of it only afterwards. Somebody sweeps in between.
+    let top = d.path().join("Studio");
+    std::fs::create_dir(&top).unwrap();
+    std::fs::write(top.join("a.txt"), "one").unwrap();
+    std::fs::write(top.join("b.txt"), "two").unwrap();
+    let (tree, got) = yfme_core::folder::pack(&f, &top, "Studio", None, |_, _| {}).unwrap();
+    yfme_core::keep::sweep(&f).unwrap();
+    let t = drop_text(&l, "the folder", 1);
+    let files =
+        json!([{ "role": "main", "name": "Studio", "root": got.root, "size": got.size, "tree": true }]);
+    l.set(&t, "files", files).unwrap();
+    yfme_core::keep::sweep(&f).unwrap();
+    assert_eq!(yfme_core::keep::sum(&f, &t).unwrap().files, 2);
+    for e in &tree.files {
+        assert_eq!(f.piece(&e.root, 0).unwrap().len(), 3);
+    }
+    // Once nothing speaks of them they go at once.
+    l.set(&t, "files", json!(null)).unwrap();
+    yfme_core::keep::sweep(&f).unwrap();
+    assert!(tree.files.iter().all(|e| !f.whole(&e.root).unwrap()));
+}
+
+#[test]
+fn a_recording_taken_right_before_a_stop_is_not_lost() {
+    let d = tempfile::tempdir().unwrap();
+    let from = d.path().join("Voice.wav");
+    std::fs::write(&from, "what I said").unwrap();
+    let first = {
+        let l = Arc::new(Log::open(&d.path().join("yfme.db"), "a").unwrap());
+        let f = Files::new(l, d.path().join("files")).unwrap();
+        f.keep(&from, "Voice.wav", How::Take).unwrap()
+    };
+    assert!(!from.exists());
+    // yfme was stopped before the thing heard of the file. It takes it in once more.
+    let l = Arc::new(Log::open(&d.path().join("yfme.db"), "a").unwrap());
+    let f = Files::new(l, d.path().join("files")).unwrap();
+    f.mend().unwrap();
+    assert_eq!(f.keep(&from, "Voice.wav", How::Take).unwrap(), first);
+    assert_eq!(f.piece(&first.root, 0).unwrap(), b"what I said");
+}
+
+#[test]
+fn two_files_of_one_name_at_the_same_moment_stay_two() {
+    let d = tempfile::tempdir().unwrap();
+    let l = Arc::new(Log::open(&d.path().join("yfme.db"), "a").unwrap());
+    let f = Files::new(l, d.path().join("files")).unwrap();
+    let all: Vec<String> = std::thread::scope(|s| {
+        let jobs: Vec<_> = (0..40)
+            .map(|n| {
+                let f = &f;
+                s.spawn(move || {
+                    f.keep_bytes(format!("picture {n}").as_bytes(), "image.png")
+                        .unwrap()
+                        .root
+                })
+            })
+            .collect();
+        jobs.into_iter().map(|j| j.join().unwrap()).collect()
+    });
+    for (n, root) in all.iter().enumerate() {
+        assert_eq!(f.piece(root, 0).unwrap(), format!("picture {n}").as_bytes());
+    }
+}

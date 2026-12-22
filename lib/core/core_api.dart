@@ -62,6 +62,8 @@ sealed class CoreEvent extends Json {
     'thumb_wanted' => ThumbWanted(str(j['thing'])),
     'frames_wanted' => FramesWanted(str(j['thing'])),
     'open_window' => OpenWindow(str(j['window'])),
+    'open_link' => OpenLink(str(j['link'])),
+    'open_files' => OpenFiles(listOf(j['paths'], str)),
     'sat_down' => const SatDown(),
     'reminder_due' => ReminderDue(str(j['thing'])),
     'rates' => const RatesCame(),
@@ -170,6 +172,22 @@ final class FramesWanted extends CoreEvent {
   final String thing;
   @override
   Map<String, Object?> toJson() => {'t': 'frames_wanted', 'thing': thing};
+}
+
+/// yfme was started a second time with this address.
+final class OpenLink extends CoreEvent {
+  const OpenLink(this.link);
+  final String link;
+  @override
+  Map<String, Object?> toJson() => {'t': 'open_link', 'link': link};
+}
+
+/// yfme was started a second time with these files, as "Send to yfme" does it.
+final class OpenFiles extends CoreEvent {
+  const OpenFiles(this.paths);
+  final List<String> paths;
+  @override
+  Map<String, Object?> toJson() => {'t': 'open_files', 'paths': paths};
 }
 
 /// `chat`, `picker`, `popup` or `shot`: a shortcut, or a second start of yfme.

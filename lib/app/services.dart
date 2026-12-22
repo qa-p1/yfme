@@ -14,6 +14,7 @@ import '../saver/saver.dart';
 import '../system/around.dart';
 import '../system/background.dart';
 import '../system/film_pictures.dart';
+import '../system/look_at.dart';
 import '../system/notify.dart';
 import '../system/pick.dart';
 import '../system/plugin_keys.dart';
@@ -117,6 +118,7 @@ class AppServices {
       ],
       overrides: [
         siteKeeperProvider.overrideWithValue(SaverSites(saver)),
+        lookAtProvider.overrideWithValue(saver.looks),
         saveAgainProvider.overrideWithValue(saver.save),
         notifyProvider.overrideWithValue(notify),
       ],

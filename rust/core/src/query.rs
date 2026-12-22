@@ -68,6 +68,9 @@ fn filter(q: &Query, me: &str) -> Where {
             format!("fact/{c}"),
         );
     }
+    if q.words {
+        w.sql.push("EXISTS(SELECT 1 FROM fields f WHERE f.item=t.id AND f.field IN ('read','said') AND f.value NOT IN ('null','\"\"','[]'))".into());
+    }
     if let Some(d) = &q.from {
         w.add("t.by=?", d.clone());
     }
@@ -248,7 +251,17 @@ impl Log {
             let ids: Vec<String> = q
                 .query_map([&mark], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
-            let mut v = json!({ "id": id, "count": n, "newest": ids });
+            let mut q = db.prepare_cached(
+                "SELECT t.kind, COUNT(*), SUM(t.size) FROM marks m JOIN things t ON t.id=m.item
+                   WHERE m.mark=?1 AND t.removed=0 AND t.hidden=0 GROUP BY 1",
+            )?;
+            let mut rows = q.query([&mark])?;
+            let (mut kinds, mut bytes) = (BTreeMap::<String, u64>::new(), 0u64);
+            while let Some(r) = rows.next()? {
+                kinds.insert(r.get(0)?, r.get(1)?);
+                bytes += r.get::<_, u64>(2)?;
+            }
+            let mut v = json!({ "id": id, "count": n, "newest": ids, "kinds": kinds, "bytes": bytes });
             for (k, x) in f {
                 v[k] = x;
             }

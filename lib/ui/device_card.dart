@@ -103,6 +103,9 @@ class DeviceCard extends StatelessWidget {
   String get _bytes {
     final d = device;
     final here = sizeText(d.bytes);
+    // A Home device is what the others count on, so it says when it last looked at its files.
+    final at = d.checked;
+    if (d.home && at != null && d.bytes > 0) return '$here is here, checked ${_when(at)}';
     if (d.bytes == 0) return 'Nothing is kept here yet';
     if (all > 0 && d.bytes >= all) return '$here is here, all of it';
     if (mine && all > 0) return '$here of your ${sizeText(all)} is here';
@@ -128,6 +131,13 @@ class DeviceCard extends StatelessWidget {
     };
   }
 }
+
+/// `last night`, `today`, `yesterday`, `3 days ago`.
+String _when(DateTime at) => switch (daysAgo(at)) {
+  0 => at.hour < 7 ? 'last night' : 'today',
+  1 when at.hour >= 20 => 'last night',
+  _ => agoText(at),
+};
 
 /// This one is a Home device.
 class HomePill extends StatelessWidget {

@@ -98,6 +98,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       since: _only.contains(_Only.month) ? DateTime(now.year, now.month) : null,
       from: _only.contains(_Only.phone) ? phone : null,
       opened: _only.contains(_Only.fresh) ? false : null,
+      words: _only.contains(_Only.words),
     );
     final sort = YfIconButton(
       icon: sorts[_sort]!.$2,
@@ -113,13 +114,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     if (text.isNotEmpty) return _search(context, text, q);
 
     final list = ref.watch(pageProvider(q));
-    // Which ones have words is not something the core is asked for, so it is looked at here.
-    final things = _only.contains(_Only.words)
-        ? [
-            for (final t in list.things)
-              if (t.said.isNotEmpty || t.text('read').isNotEmpty) t,
-          ]
-        : list.things;
+    final things = list.things;
     return LongPage(
       title: wide ? null : 'Library',
       actions: [

@@ -95,6 +95,7 @@ class Device extends Json {
     this.waiting = 0,
     this.wants = const {},
     this.clock = 0,
+    this.checked,
   });
   factory Device.fromJson(Map<String, Object?> j) => Device(
     id: str(j['id']),
@@ -109,6 +110,7 @@ class Device extends Json {
     waiting: whole(j['waiting']),
     wants: mapOf(j['wants'], (x) => x),
     clock: whole(j['clock']),
+    checked: momentOr(j['checked']),
   );
   final String id;
   final String name;
@@ -122,6 +124,9 @@ class Device extends Json {
   final int waiting;
   final Map<String, Object?> wants;
   final int clock;
+
+  /// When it last read all its files again and found them right.
+  final DateTime? checked;
   bool get connected => way != LinkWay.none;
   bool get phone => kind == DeviceKind.android || kind == DeviceKind.iphone;
   bool get computer => !phone && kind != DeviceKind.ipad;
@@ -142,6 +147,7 @@ class Device extends Json {
     'waiting': waiting,
     'wants': wants,
     'clock': clock,
+    if (checked != null) 'checked': checked?.millisecondsSinceEpoch,
   };
   Device copyWith({
     String? id,
@@ -156,6 +162,7 @@ class Device extends Json {
     int? waiting,
     Map<String, Object?>? wants,
     int? clock,
+    Object? checked = _same,
   }) => Device(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -169,6 +176,7 @@ class Device extends Json {
     waiting: waiting ?? this.waiting,
     wants: wants ?? this.wants,
     clock: clock ?? this.clock,
+    checked: identical(checked, _same) ? this.checked : checked as DateTime?,
   );
 }
 
@@ -1266,6 +1274,7 @@ class Query extends Json {
     this.host,
     this.ext,
     this.fact,
+    this.words = false,
     this.hidden = false,
     this.removed = false,
     this.clips = false,
@@ -1283,6 +1292,7 @@ class Query extends Json {
     host: j['host'] as String?,
     ext: j['ext'] as String?,
     fact: j['fact'] as String?,
+    words: yes(j['words']),
     hidden: yes(j['hidden']),
     removed: yes(j['removed']),
     clips: yes(j['clips']),
@@ -1299,6 +1309,9 @@ class Query extends Json {
   final String? host;
   final String? ext;
   final String? fact;
+
+  /// Only things with words that were read or heard.
+  final bool words;
   final bool hidden;
   final bool removed;
   final bool clips;
@@ -1317,6 +1330,7 @@ class Query extends Json {
     if (host != null) 'host': host,
     if (ext != null) 'ext': ext,
     if (fact != null) 'fact': fact,
+    if (words) 'words': words,
     if (hidden) 'hidden': hidden,
     if (removed) 'removed': removed,
     if (clips) 'clips': clips,
@@ -1334,6 +1348,7 @@ class Query extends Json {
     Object? host = _same,
     Object? ext = _same,
     Object? fact = _same,
+    bool? words,
     bool? hidden,
     bool? removed,
     bool? clips,
@@ -1350,6 +1365,7 @@ class Query extends Json {
     host: identical(host, _same) ? this.host : host as String?,
     ext: identical(ext, _same) ? this.ext : ext as String?,
     fact: identical(fact, _same) ? this.fact : fact as String?,
+    words: words ?? this.words,
     hidden: hidden ?? this.hidden,
     removed: removed ?? this.removed,
     clips: clips ?? this.clips,

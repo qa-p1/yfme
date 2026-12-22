@@ -652,6 +652,17 @@ fn unzip(from: &Path, to: &Path) -> Result<()> {
 impl Engine {
     /// Brings in what lies at `path`. Gives how many came, how many were there already, and what was left out.
     pub fn bring(&self, path: &Path) -> Result<Value> {
+        self.with_export(path, |f, zip| self.bring_all(f, zip))
+    }
+
+    /// What an export holds, before it is brought in.
+    pub(crate) fn bring_look(&self, path: &Path) -> Result<Value> {
+        self.with_export(path, |f, _| {
+            Ok(json!({ "from": f.from, "things": f.items.len(), "left_out": f.left_out }))
+        })
+    }
+
+    fn with_export(&self, path: &Path, what: impl FnOnce(Found, bool) -> Result<Value>) -> Result<Value> {
         let (h, z) = self.habits.read().unwrap_or_else(|e| e.into_inner()).clone();
         let tmp = self.files.scratch();
         let zip = path.is_file() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip"));
@@ -667,7 +678,7 @@ impl Engine {
             } else {
                 path.to_path_buf()
             };
-            self.bring_all(look(&at, &z, h.month_first)?, zip)
+            what(look(&at, &z, h.month_first)?, zip)
         })();
         if zip {
             let _ = std::fs::remove_dir_all(&tmp);
