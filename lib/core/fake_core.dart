@@ -57,6 +57,7 @@ class FakeCore implements CoreApi {
   int _listeners = 0;
   int _wrongCodes = 0;
   int _wrongPins = 0;
+  DateTime? _pinNext;
   int _new = 0;
   List<String> _order = [];
 

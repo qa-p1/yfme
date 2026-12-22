@@ -687,10 +687,13 @@ extension _Runs on FakeCore {
   }
 
   void _unlock(String? pin, String? key) {
-    if (now.lock.wait > 0) throw const AppFailure('refused', why: 'wait');
+    if (_pinNext != null && Clock.now().isBefore(_pinNext!)) {
+      throw const AppFailure('refused', why: 'wait');
+    }
     if (pin == null && key == null) throw const AppFailure('wrong_password');
     if (pin != null && pin != story.pin) {
       final wait = ++_wrongPins >= 5 ? 30000 << (_wrongPins - 5) : 0;
+      _pinNext = Clock.now().add(Duration(milliseconds: wait));
       _tell(
         state: now.copyWith(lock: now.lock.copyWith(wait: wait)),
       );

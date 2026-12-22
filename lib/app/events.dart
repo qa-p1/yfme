@@ -8,6 +8,7 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/night.dart';
+import 'lock.dart';
 import 'ring_page.dart';
 
 /// Does what the core asks for on any page: a short message, a thing that another device opens here, a ring, the question
@@ -65,6 +66,7 @@ class _CoreEventsState extends ConsumerState<CoreEvents> {
   Future<void> _ring(BuildContext page, String from) async {
     if (_ringing) return;
     _ringing = true;
+    final loud = ref.read(loudProvider.notifier)..set(true);
     await Navigator.of(page, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
@@ -72,6 +74,7 @@ class _CoreEventsState extends ConsumerState<CoreEvents> {
       ),
     );
     _ringing = false;
+    if (mounted) loud.set(false);
   }
 
   Future<void> _ask(BuildContext page, PairAsk e) async {

@@ -3,6 +3,7 @@ import 'dart:ui' show AppExitType;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
@@ -15,6 +16,7 @@ import '../ui/thing_pages.dart';
 import 'binding.dart';
 import 'boot.dart';
 import 'events.dart';
+import 'lock.dart';
 import 'pictures.dart';
 import 'router.dart';
 
@@ -97,16 +99,19 @@ class _StartState extends State<Start> {
 
 /// The app on a core that runs.
 class Yfme extends StatelessWidget {
-  const Yfme({super.key, required this.core, this.first});
+  const Yfme({super.key, required this.core, this.first, this.overrides = const []});
 
   final CoreApi core;
 
   /// The address to begin at, for tests and for small windows.
   final String? first;
 
+  /// What this app has that no screen can make itself, like the saver; and the stand-ins of tests.
+  final List<Override> overrides;
+
   @override
   Widget build(BuildContext context) => ProviderScope(
-    overrides: [coreProvider.overrideWithValue(core)],
+    overrides: [coreProvider.overrideWithValue(core), ...overrides],
     retry: (_, _) => null,
     child: _Yfme(first: first),
   );
@@ -156,7 +161,10 @@ class _YfmeState extends ConsumerState<_Yfme> {
           source: CorePictures(_core),
           child: ThingPages(
             page: _page,
-            child: CoreEvents(router: _router, child: child!),
+            child: CoreEvents(
+              router: _router,
+              child: AppLock(router: _router, child: child!),
+            ),
           ),
         ),
       ),
