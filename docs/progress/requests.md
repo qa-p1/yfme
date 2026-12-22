@@ -72,6 +72,7 @@ For the core:
 For the app's start:
 
 - `ref.read(nearbyProvider)?.start()` once the core runs. It is null on computers.
+- `ref.read(cameraRollProvider)?.start()` once the core runs. Null on computers too.
 - `lookAtProvider.overrideWithValue(saver.looks)`.
 - `shareInProvider`: listen to `came` and open `/share`; `look()` when the app comes to the front; `offer` for the files of the command line
   and of "Send to".
