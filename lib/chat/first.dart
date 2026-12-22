@@ -2,11 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/live.dart';
 import '../core/models.dart';
+import '../system/share_out.dart';
 import 'chat.dart';
 
 /// The empty chat. It is the chat itself: with the first thing in it, that is what it shows.
@@ -127,7 +127,7 @@ class _Ways {
 }
 
 /// How sharing from another app works, with the phone's own share sheet to try it on.
-class _HowToShare extends StatelessWidget {
+class _HowToShare extends ConsumerWidget {
   const _HowToShare();
 
   static const _steps = [
@@ -137,7 +137,7 @@ class _HowToShare extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.yf;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -164,7 +164,7 @@ class _HowToShare extends StatelessWidget {
           icon: Ph.shareNetwork,
           onTap: () {
             Navigator.of(context).pop();
-            SharePlus.instance.share(ShareParams(text: 'My first thing in yfme')).ignore();
+            ref.read(shareOutProvider).share(text: 'My first thing in yfme').ignore();
           },
         ),
       ],

@@ -14,6 +14,7 @@ class SearchBar extends StatelessWidget {
     this.onSubmitted,
     this.onClear,
     this.icon = false,
+    this.autofocus = true,
   });
 
   final String hint;
@@ -30,6 +31,7 @@ class SearchBar extends StatelessWidget {
 
   /// Whether the field begins with a magnifying glass. The button always does.
   final bool icon;
+  final bool autofocus;
 
   static const _height = 52.0;
 
@@ -67,7 +69,7 @@ class SearchBar extends StatelessWidget {
     }
     return Container(
       constraints: const BoxConstraints(minHeight: _height),
-      padding: const EdgeInsetsDirectional.only(start: YfSpace.blocks, end: 4),
+      padding: const EdgeInsetsDirectional.only(start: YfSpace.blocks, end: YfSpace.xs),
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(YfRadii.primary),
@@ -81,7 +83,7 @@ class SearchBar extends StatelessWidget {
             child: TextField(
               controller: field,
               focusNode: focus,
-              autofocus: true,
+              autofocus: autofocus,
               onChanged: onChanged,
               onSubmitted: onSubmitted,
               textInputAction: TextInputAction.search,
@@ -90,6 +92,7 @@ class SearchBar extends StatelessWidget {
               cursorColor: p.accent,
               decoration: InputDecoration(
                 isCollapsed: true,
+                contentPadding: EdgeInsets.zero,
                 filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,

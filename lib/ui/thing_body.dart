@@ -105,7 +105,7 @@ class ThingBody extends StatelessWidget {
     return [
       ThingPicture.of(
         t,
-        height: card.short ? 170 : 230,
+        height: card.pictureHeight ?? (card.short ? 170 : 230),
         color: context.yf.raised,
         play: t.mains.isNotEmpty,
         pills: [
@@ -127,7 +127,9 @@ class ThingBody extends StatelessWidget {
       ThingPicture.of(
         t,
         // A receipt is read, not looked at. A group shows one of its pictures, a picture alone its own shape.
-        height: total != null
+        height: card.pictureHeight != null
+            ? card.pictureHeight!
+            : total != null
             ? 130
             : n > 1
             ? 190
@@ -159,7 +161,8 @@ class ThingBody extends StatelessWidget {
     final page = t.f['page'] is Map || t.files.any((f) => f.role == 'page');
     final name = t.title.trim();
     return [
-      if (picture != null) ThingPicture.of(t, height: 120, color: context.yf.raised),
+      if (picture != null)
+        ThingPicture.of(t, height: card.pictureHeight ?? 120, color: context.yf.raised),
       if (name.isEmpty && picture == null)
         _Tile(
           leading: _badge(context, Ph.link),

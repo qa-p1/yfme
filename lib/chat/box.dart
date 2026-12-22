@@ -1,17 +1,16 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/next_drop.dart';
 import '../system/paste.dart';
+import '../system/pick.dart';
 import '../system/recorder.dart';
 import '../ui/drop_box.dart';
 import '../ui/explain.dart';
@@ -64,7 +63,7 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
     super.dispose();
   }
 
-  Future<bool> _drop(String text) async => await ref.drop(Drop(text: text)) != null;
+  Future<bool> _drop(String text) async => await ref.dropNext(Drop(text: text)) != null;
 
   Future<void> _paste() async {
     final Pasted got;
@@ -76,7 +75,7 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
     }
     if (!mounted) return;
     if (got.files.isNotEmpty) {
-      await ref.drop(Drop(files: got.files));
+      await ref.dropNext(Drop(files: got.files));
     } else if (got.isEmpty) {
       showYfToast(context, 'Nothing is copied on this device');
     } else {
@@ -95,13 +94,10 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
     final data = c.data;
     var file = DropFile(uri: c.uri, name: name);
     if (data != null) {
-      final folder = Directory(path.join((await getTemporaryDirectory()).path, 'yfme'));
-      await folder.create(recursive: true);
-      final to = path.join(folder.path, '${Clock.now().microsecondsSinceEpoch}.$ext');
-      await File(to).writeAsBytes(data, flush: true);
+      final to = await ref.read(pickerProvider).write(data, ext);
       file = DropFile(path: to, name: name, take: true);
     }
-    if (mounted) await ref.drop(Drop(files: [file]));
+    if (mounted) await ref.dropNext(Drop(files: [file]));
   }
 
   Future<void> _hold() async {
@@ -172,7 +168,7 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
     }
     final file = await _recorder.stop();
     if (file == null || !mounted) return;
-    await ref.drop(
+    await ref.dropNext(
       Drop(
         kind: 'voice',
         at: _since,

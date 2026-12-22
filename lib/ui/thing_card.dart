@@ -94,6 +94,7 @@ class ThingCard extends StatelessWidget {
     this.played = 0,
     this.playing = false,
     this.short = false,
+    this.pictureHeight,
     this.line = true,
     this.selected,
   });
@@ -116,6 +117,9 @@ class ThingCard extends StatelessWidget {
 
   /// Lower pictures, for the wide layouts.
   final bool short;
+
+  /// The height of its picture, where another one than usual fits better.
+  final double? pictureHeight;
 
   /// The line below with the time and the number of devices.
   final bool line;
