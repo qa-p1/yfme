@@ -12,6 +12,7 @@ class FindFrame extends StatelessWidget {
     this.head = const [],
     required this.slivers,
     this.foot = const [],
+    this.gap = YfSpace.m,
     this.onMore,
   });
 
@@ -26,6 +27,9 @@ class FindFrame extends StatelessWidget {
 
   /// Blocks below the list, once all of it is there.
   final List<Widget> foot;
+
+  /// Between two blocks above the list.
+  final double gap;
   final VoidCallback? onMore;
 
   /// How far everything stands from the edges.
@@ -71,10 +75,10 @@ class FindFrame extends StatelessWidget {
                     sliver: SliverList.list(
                       children: [
                         for (final (i, w) in head.indexed) ...[
-                          if (i > 0) const SizedBox(height: YfSpace.m),
+                          if (i > 0) SizedBox(height: gap),
                           block(w),
                         ],
-                        const SizedBox(height: YfSpace.m),
+                        SizedBox(height: gap),
                       ],
                     ),
                   ),

@@ -7,9 +7,9 @@ import '../core/live.dart';
 import '../system/paste.dart';
 import '../ui/collection_look.dart';
 import '../ui/kind.dart';
+import '../ui/plain_field.dart';
 import '../ui/say.dart';
 import '../ui/where_it_is.dart';
-import 'field.dart';
 
 // The sheets behind the rows of Hold.
 

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_map/flutter_map.dart' show TileCoordinates, TileLayer, TileProvider;
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/system/camera_box.dart';
 import 'package:yfme/system/open_file.dart';
@@ -193,4 +195,16 @@ class FakeOpener implements FileOpener {
   Future<void> show(String file) async => did.add('show $file');
   @override
   Future<void> link(Uri to) async => did.add('link $to');
+}
+
+/// A map whose pictures are all the same square, so no test asks a server.
+class FakeTiles extends TileProvider {
+  static final _square = MemoryImage(
+    base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    ),
+  );
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) => _square;
 }

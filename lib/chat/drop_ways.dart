@@ -13,9 +13,9 @@ import '../system/pick.dart';
 import '../system/screen_recorder.dart';
 import '../ui/explain.dart';
 import '../ui/night.dart';
+import '../ui/plain_field.dart';
 import '../ui/say.dart';
 import 'camera.dart';
-import 'field.dart';
 
 /// The ways in on Drop, in the order of the picture. The name is what `/drop?way=` takes.
 enum DropWay {
