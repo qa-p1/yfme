@@ -16,6 +16,18 @@ From F3 to `rust/core`. The story already gives these, because a picture shows t
 - `device.wants`: the pages also write `photos`, `files` and `rings`. The core heeds only `clip`.
 - `move.retry` for `save/<thing>`: raise `SaveWanted` again.
 - When a device last checked its files, for "checked last night" on PCDevices.
+- `ask versioned`, without arguments: `{things: [{thing, count, last}]}`, all things that have older versions. History needs it.
+- `codes_after` and `albums` are in the settings and nothing in the core heeds them, so Settings shows neither. `save_captions` is
+  heeded by the saver and is missing in `Settings::all`; the app takes "missing" as on.
+- `files_dir` when nobody set one: Settings then says "In yfme’s own folder" and cannot say where that is.
+
+For the app's start and frame:
+
+- `pubspec.yaml`: `- assets/about/` under `assets`. Without it Licences shows only the Dart packages, and the log says so.
+- `siteKeeperProvider.overrideWithValue(SaverSites(saver))` once the saver runs. Until then Sites says that the saver does not run.
+- `SetShortcuts()` once at each start on a computer. Settings calls it only after a change.
+- `followPhone(phone, core, open:, next:)`, and `PhoneExtras.secure(on:)` whenever `blur` changes.
+- `lock` and `lock_after` are only set by Settings. Locking after that time, and the lock over the app, belong to the frame.
 
 ## From B (S1 to S4)
 

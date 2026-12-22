@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
@@ -8,6 +6,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/amounts.dart';
 import '../ui/say.dart';
+import '../ui/space_bar.dart';
 import 'space.dart';
 import 'twice.dart';
 
@@ -118,24 +117,10 @@ class _Used extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.yf;
-    final kinds = object(answer['kinds']);
-    int of(List<String> names) => names.fold(0, (n, k) => n + whole(object(kinds[k])['bytes']));
     final used = whole(answer['used']);
-    final films = of(['reel', 'video']);
-    final photos = of(['photo', 'scan']);
-    final files = of(['file', 'folder']);
-    final parts = [
-      ('Videos and reels', films, p.accent),
-      ('Photos', photos, Color.lerp(p.accent, YfSwatch.apricot.color, .55)!),
-      ('Files', files, YfSwatch.plum.color),
-      // Voice, pages, words and the chat itself.
-      ('The rest', max(0, used - films - photos - files), YfSwatch.apricot.color),
-    ];
+    final parts = spaceParts(answer, p);
     final says = partsText([for (final (_, n, _) in parts) n]);
-    final free = whole(answer['disk_free']);
     final all = whole(answer['all']);
-    // The empty end of the bar is what is free, but never so long that the parts cannot be told apart.
-    final rest = min(free, used ~/ 3);
     return YfCard(
       padding: const EdgeInsets.all(YfSpace.xl),
       child: Column(
@@ -147,29 +132,7 @@ class _Used extends StatelessWidget {
             'used on this $here${all > used ? ', of ${sizeText(all)} in your chat' : ''}',
             style: YfType.body.copyWith(color: p.inkSoft),
           ),
-          ExcludeSemantics(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(11),
-              child: SizedBox(
-                height: 22,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 3,
-                  children: [
-                    for (final (n, colour) in [
-                      for (final (_, n, c) in parts) (n, c),
-                      (rest, p.line),
-                    ])
-                      if (n > 0)
-                        Expanded(
-                          flex: max(20, n * 1000 ~/ max(1, used)),
-                          child: ColoredBox(color: colour),
-                        ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          SpaceBar(storage: answer),
           for (final (i, (name, _, colour)) in parts.indexed)
             MergeSemantics(
               child: Row(
