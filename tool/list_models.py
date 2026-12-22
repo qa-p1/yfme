@@ -15,7 +15,21 @@ def get(url):
         return r.read()
 
 
+FIXED = [("ggerganov/whisper.cpp", "5359861c739e955e79d9a303bcbc70fb988958b1", ["ggml-base-q5_1.bin"]),
+         ("Xenova/multilingual-e5-small", "761b726dd34fb83930e26aab4e9ac3899aa1fa78", ["onnx/model_int8.onnx"]),
+         ("intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3", ["tokenizer.json"]),
+         ("Xenova/clip-vit-base-patch32", "6b7c523703ae26e39be4b03774966f8571c7f523",
+          ["onnx/text_model_int8.onnx", "onnx/vision_model_int8.onnx", "tokenizer.json"])]
+
+
 def main():
+    for repo, rev, paths in FIXED:
+        for p in paths:
+            folder = "/" + p.rsplit("/", 1)[0] if "/" in p else ""
+            for f in json.loads(get(f"https://huggingface.co/api/models/{repo}/tree/{rev}{folder}")):
+                if f["path"] == p:
+                    sha = f.get("lfs", {}).get("oid") or hashlib.sha256(get(f"https://huggingface.co/{repo}/resolve/{rev}/{p}")).hexdigest()
+                    print("FIXED", repo, p, f["size"], sha)
     for pair in PAIRS:
         for owner in ("Xenova", "onnx-community"):
             repo = f"{owner}/opus-mt-{pair}"
