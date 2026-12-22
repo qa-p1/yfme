@@ -1,3 +1,10 @@
 # Requests
 
-None yet.
+From F3 to `rust/core`. The story already gives these, because a picture shows them:
+
+- `transfers()`: also links being saved and links that failed (id `save/<thing>`), and how many `files` a transfer has.
+- `ask('versioned')`: which things have earlier versions, for History.
+- `ask('storage')`: `all` and `all_kinds`, what lies on all devices together.
+- Watched folders of the other devices, with `device`.
+- The number of pages of a PDF, in the file's `count`.
+- `counts.reminders`: what comes up, instead of the number of marks. To do: only lists that are marked `todo`.
