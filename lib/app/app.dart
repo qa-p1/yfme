@@ -22,6 +22,8 @@ import 'events.dart';
 import 'lock.dart';
 import 'pictures.dart';
 import 'router.dart';
+import 'services.dart';
+import 'ways_in.dart';
 
 final _light = yfTheme(YfBrand.yfme.light);
 final _dark = yfTheme(YfBrand.yfme.dark);
@@ -33,11 +35,15 @@ class Start extends StatefulWidget {
     this.boot = bootCore,
     this.showRunning = askRunning,
     this.quit = _quit,
+    this.services,
     this.first,
     this.overrides = const [],
   });
 
   final Future<CoreApi> Function() boot;
+
+  /// What runs beside the screens. Null in small windows, which leave that to yfme's own.
+  final Future<AppServices> Function(CoreApi core)? services;
 
   /// Asks the yfme that runs already to show itself.
   final Future<bool> Function() showRunning;
@@ -55,6 +61,7 @@ Future<void> _quit() => ServicesBinding.instance.exitApplication(AppExitType.req
 
 class _StartState extends State<Start> {
   CoreApi? _core;
+  AppServices? _services;
   AppFailure? _failure;
   StreamSubscription<CoreState>? _gone;
 
@@ -67,11 +74,17 @@ class _StartState extends State<Start> {
   Future<void> _start() async {
     try {
       final core = await widget.boot();
+      final services = await widget.services?.call(core);
       if (!mounted) return core.dispose().ignore();
       setState(() {
         _core = core;
+        _services = services;
         _failure = null;
       });
+      // The first page comes first.
+      if (services != null) {
+        unawaited(WidgetsBinding.instance.endOfFrame.then((_) => services.start()));
+      }
       _gone = core.states.listen((s) {
         if (s.problem == 'gone') _again().ignore();
       });
@@ -86,7 +99,9 @@ class _StartState extends State<Start> {
   Future<void> _again() async {
     _gone?.cancel().ignore();
     final old = _core;
-    setState(() => _core = _failure = null);
+    final services = _services;
+    setState(() => _core = _services = _failure = null);
+    await services?.dispose();
     await old?.dispose();
     await _start();
   }
@@ -94,6 +109,7 @@ class _StartState extends State<Start> {
   @override
   void dispose() {
     _gone?.cancel().ignore();
+    _services?.dispose().ignore();
     super.dispose();
   }
 
@@ -105,7 +121,7 @@ class _StartState extends State<Start> {
         key: ObjectKey(core),
         core: core,
         first: widget.first,
-        overrides: widget.overrides,
+        overrides: [...widget.overrides, ...?_services?.overrides],
       );
     }
     return MaterialApp(
@@ -191,12 +207,15 @@ class _YfmeState extends ConsumerState<_Yfme> {
             page: _page,
             child: CoreEvents(
               router: _router,
-              child: DeskShell(
+              child: WaysIn(
                 router: _router,
-                // Outside the lock, so that dropping works while yfme is locked.
-                child: DropArea(
-                  beside: _beside,
-                  child: AppLock(router: _router, child: child!),
+                child: DeskShell(
+                  router: _router,
+                  // Outside the lock, so that dropping works while yfme is locked.
+                  child: DropArea(
+                    beside: _beside,
+                    child: AppLock(router: _router, child: child!),
+                  ),
                 ),
               ),
             ),

@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
 import '../desk/tray.dart';
+import '../system/links.dart';
 import '../system/windows.dart';
 import 'app.dart';
 import 'binding.dart';
+import 'services.dart';
 import 'windows.dart';
 
 /// Starts yfme, or the page of one of its small windows, which has an engine of its own and comes here too.
@@ -26,7 +28,19 @@ Future<void> runYfme(List<String> words) async {
     );
   }
   final windows = desk ? SystemDeskWindows() : null;
-  runApp(Start(overrides: _own(windows)));
+  // The other systems hand it to the plugin themselves.
+  final link = !Platform.isLinux
+      ? null
+      : words.map(Uri.tryParse).nonNulls.where((u) => WayIn.of(u) != null).firstOrNull;
+  runApp(
+    Start(
+      services: AppServices.system,
+      overrides: [
+        linksInProvider.overrideWithValue(SystemLinks(first: link)),
+        ..._own(windows),
+      ],
+    ),
+  );
   // Started with the computer: only the tray.
   if (words.contains('--hidden')) {
     await WidgetsBinding.instance.endOfFrame;
