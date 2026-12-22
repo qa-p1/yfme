@@ -14,6 +14,7 @@ import '../saver/saver.dart';
 import '../system/around.dart';
 import '../system/background.dart';
 import '../system/film_pictures.dart';
+import '../system/notify.dart';
 import '../system/pick.dart';
 import '../system/plugin_keys.dart';
 import '../system/save_again.dart';
@@ -83,6 +84,7 @@ class AppServices {
     final films = FilmPictures(core, tools, others: small.call);
     final watching = Watching(core, SystemSenses(), onBack: saver.tryAgain);
     final activity = Activity(core);
+    final notify = await systemNotify(core);
     final life = phone
         ? PhoneLife(
             core,
@@ -94,6 +96,9 @@ class AppServices {
       [
         Service('activity', start: activity.start, stop: activity.dispose),
         if (!phone) Service('shortcuts', start: () => core.run(const SetShortcuts())),
+        Service('reminders', start: notify.start, stop: notify.dispose),
+        // A computer says itself when somebody sits down. A phone was taken in the hand when yfme comes to the front.
+        if (phone) atFront('reminders here', () => notify.satDown()),
         Service('around', start: watching.start, stop: watching.dispose),
         if (life != null) following(life),
         Service(
@@ -113,7 +118,21 @@ class AppServices {
       overrides: [
         siteKeeperProvider.overrideWithValue(SaverSites(saver)),
         saveAgainProvider.overrideWithValue(saver.save),
+        notifyProvider.overrideWithValue(notify),
       ],
+    );
+  }
+
+  /// Does it now and each time the app comes to the front.
+  static Service atFront(String name, Future<void> Function() what) {
+    AppLifecycleListener? listener;
+    return Service(
+      name,
+      start: () {
+        listener = AppLifecycleListener(onResume: () => what().ignore());
+        return what();
+      },
+      stop: () => listener?.dispose(),
     );
   }
 

@@ -8,6 +8,7 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/links.dart';
+import '../system/notify.dart';
 import '../system/phone_extras.dart';
 import '../system/unlock.dart';
 import '../system/windows.dart';
@@ -42,6 +43,7 @@ class _WaysInState extends ConsumerState<WaysIn> {
         ),
       );
     }
+    ref.read(notifyProvider)?.onOpen = (thing) => _open('/thing/$thing');
     final links = ref.read(linksInProvider);
     if (links != null) {
       // After the first page is there, which a sheet needs below it.

@@ -8,6 +8,7 @@ import '../core/live.dart';
 import '../ui/pictures.dart';
 import '../ui/say.dart';
 import '../ui/wide_page.dart';
+import 'bell_card.dart';
 import 'coming.dart';
 import 'later_sheet.dart';
 
@@ -70,6 +71,7 @@ class RememberPage extends ConsumerWidget {
           )
         else
           Text(headline, style: YfType.headline.copyWith(color: context.yf.ink)),
+        if (n > 0 && BellCard.has(ref)) const BellCard(),
         ...comingCards(coming),
         if (todo.isNotEmpty) ...[
           YfSection('To do', note: _done(todo)),
@@ -81,6 +83,7 @@ class RememberPage extends ConsumerWidget {
     }
     return page(headline, [
       if (empty) _Empty(add: add),
+      if (n > 0 && BellCard.has(ref)) const BellCard(),
       CardGrid(
         least: 330,
         most: 2,

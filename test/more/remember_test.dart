@@ -10,9 +10,11 @@ import 'package:yfme/more/coming.dart';
 import 'package:yfme/more/remember.dart';
 import 'package:yfme/more/remind.dart';
 import 'package:yfme/system/open_file.dart';
+import 'package:yfme/system/notify.dart';
 import 'package:yfme/system/places.dart';
 import 'package:yfme/ui/when_text.dart';
 
+import '../support/fake_bell.dart';
 import '../support/pump.dart';
 import '../support/checks.dart';
 import '../support/shots.dart';
@@ -477,5 +479,62 @@ void main() {
     await t.drag(find.byType(PlaceMap), const Offset(100, 0));
     await settle(t);
     expect(to!.lon, lessThan(-1.61));
+  });
+
+  group('ringing', () {
+    late ToldCore core;
+    late FakeBell bell;
+    setUp(() {
+      core = ToldCore();
+      bell = FakeBell(may: BellRight.none);
+    });
+    Future<void> open(WidgetTester t, Widget page) => pumpScreen(
+      t,
+      behind(page),
+      core: core,
+      overrides: [
+        notifyProvider.overrideWithValue(Notify(core, bell, FakeMemory(), where: FakeWhere())),
+      ],
+    );
+
+    testWidgets('Remember says when nothing can ring, and asks', (t) async {
+      await open(t, const RememberPage());
+      expect(find.text('Reminders cannot ring here'), findsOneWidget);
+      bell.afterAsking = BellRight.late;
+      await t.tap(find.text('Allow'));
+      await settle(t);
+      expect((bell.asked, bell.opened), (1, 0));
+      expect(find.text('Reminders may ring some minutes late'), findsOneWidget);
+      // Refused again: only the settings help.
+      await t.tap(find.text('Allow'));
+      await settle(t);
+      expect((bell.asked, bell.opened), (2, 1));
+      bell.afterAsking = BellRight.exact;
+      await t.tap(find.text('Allow'));
+      await settle(t);
+      expect(find.text('Allow'), findsNothing);
+    });
+
+    testWidgets('the first reminder asks the system, the next one not', (t) async {
+      for (var i = 0; i < 2; i++) {
+        await open(t, const RemindPage(text: 'dentist tomorrow at half nine'));
+        await tapText(t, 'Set reminder');
+        expect(bell.asked, 1);
+      }
+    });
+
+    testWidgets('fits small with large letters', (t) async {
+      await pumpScreen(
+        t,
+        const RememberPage(),
+        core: core,
+        size: const Size(320, 640),
+        text: 1.6,
+        overrides: [
+          notifyProvider.overrideWithValue(Notify(core, bell, FakeMemory(), where: FakeWhere())),
+        ],
+      );
+      expect(t.takeException(), isNull);
+    });
   });
 }
