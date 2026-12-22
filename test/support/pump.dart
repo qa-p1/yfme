@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +40,8 @@ Future<void> loadFonts() async {
 
 /// Shows one screen on a core, the story if none is given, and lets it read what it needs.
 ///
+/// [overrides] put stand-ins in place of what only a system can do.
+///
 /// A [FakeCore] is made `still`, so commands work at once and no timer is left. Buttons that open another page need a
 /// route: pushing one shows its address as text, for `expect(find.text('/thing/pasta'), findsOneWidget)`.
 Future<void> pumpScreen(
@@ -48,6 +51,7 @@ Future<void> pumpScreen(
   Size size = const Size(390, 844),
   bool dark = false,
   double text = 1,
+  List<Override> overrides = const [],
 }) async {
   await t.runAsync(loadFonts);
   final used = core ?? FakeCore.full();
@@ -67,7 +71,7 @@ Future<void> pumpScreen(
     // A new key, so that nothing of a screen before is kept.
     ProviderScope(
       key: UniqueKey(),
-      overrides: [coreProvider.overrideWithValue(used)],
+      overrides: [coreProvider.overrideWithValue(used), ...overrides],
       retry: (_, _) => null,
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
