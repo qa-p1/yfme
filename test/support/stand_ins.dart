@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart' show TileCoordinates, TileLayer, TileProvider;
 import 'package:yfme/core/core_api.dart';
+import 'package:yfme/core/fake/pictures.dart';
 import 'package:yfme/system/camera_box.dart';
 import 'package:yfme/system/film.dart';
 import 'package:yfme/system/film_edits.dart';
 import 'package:yfme/system/open_file.dart';
+import 'package:yfme/system/paper_camera.dart';
 import 'package:yfme/system/passing.dart';
 import 'package:yfme/system/paste.dart';
 import 'package:yfme/system/pdf_book.dart';
@@ -355,4 +357,43 @@ class FakeBook implements PdfBook {
   Future<List<int>> picture(int page, {int width = 1654}) async => [page];
   @override
   void close() => closed = true;
+}
+
+/// A camera above the receipt of the story.
+class FakePaper implements PaperCamera {
+  FakePaper({this.canUse = true});
+  @override
+  final bool canUse;
+  bool may = true;
+  bool refuses = false;
+
+  /// It gives small pictures. Off, nothing is taken by itself.
+  bool sees = true;
+  final did = <String>[];
+
+  @override
+  Future<bool> get allowed async => may;
+  @override
+  Future<void> open() async {
+    if (refuses) throw const AppFailure('no_permission');
+    did.add('open');
+  }
+
+  @override
+  double get shape => 2 / 3;
+  @override
+  Widget view() =>
+      Image(image: FakePicture.of(Uri.parse('fake:///receipt.seen/now.jpg'))!, fit: BoxFit.fill);
+  @override
+  Future<String?> look() async => sees ? 'fake:///receipt.seen/look.bmp' : null;
+  @override
+  Future<String> photo() async {
+    did.add('photo');
+    return 'fake:///receipt.taken/${did.length}.jpg';
+  }
+
+  @override
+  Future<void> light(bool on) async => did.add('light $on');
+  @override
+  Future<void> close() async => did.add('close');
 }
