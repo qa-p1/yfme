@@ -20,6 +20,7 @@ import datetime
 import hashlib
 import hmac
 import importlib
+import importlib.machinery
 import importlib.util
 import io
 import itertools
@@ -32,6 +33,7 @@ import threading
 import time
 import urllib.parse
 import zipfile
+import zipimport
 from concurrent.futures import Future
 
 _local = threading.local()
@@ -279,19 +281,23 @@ _OURS = ('yt_dlp', 'yt_dlp_ejs', 'yt_dlp_plugins')
 _LARGEST_WHEEL = 200 * 1024 * 1024
 
 
+def _files(folder: str):
+    kinds = importlib.machinery
+    return kinds.FileFinder(folder, (kinds.SourceFileLoader, kinds.SOURCE_SUFFIXES),
+                            (kinds.SourcelessFileLoader, kinds.BYTECODE_SUFFIXES)).find_spec('version').loader
+
+
 def _numbers(folder: str | None) -> tuple[int, ...]:
     """The version of the yt-dlp in `folder`, or of the one in the app, without starting it. Empty if it cannot
     be told."""
     with contextlib.suppress(Exception):
         home = (os.path.join(folder, 'yt_dlp') if folder
                 else next(iter(importlib.util.find_spec('yt_dlp').submodule_search_locations)))
-        for name in ('version.py', 'version.pyc'):
-            path = os.path.join(home, name)
-            if os.path.exists(path):
-                spec = importlib.util.spec_from_file_location('yfme_ytdlp_version', path)
-                about = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(about)
-                return tuple(int(n) for n in about.__version__.split('.'))
+        # On Android the packages are in a zip.
+        find = zipimport.zipimporter if '.zip' in home and not os.path.isdir(home) else _files
+        about: dict = {}
+        exec(find(home).get_code('version'), about)
+        return tuple(int(n) for n in about['__version__'].split('.'))
     return ()
 
 

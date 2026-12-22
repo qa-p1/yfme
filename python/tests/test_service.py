@@ -231,6 +231,17 @@ class NewerTest(unittest.TestCase):
         version.write_text(version.read_text().replace('2099.01.01', '2020.1.1'))
         self.assertEqual(yfme_service.Service(data, newer=newer).info(), old)
 
+    def test_the_version_is_known_without_starting_it(self):
+        import yt_dlp
+        now = tuple(int(n) for n in yt_dlp.version.__version__.split('.'))
+        self.assertEqual(yfme_service._numbers(None), now)
+        packed = self.tmp / 'site.zip'
+        with zipfile.ZipFile(packed, 'w') as z:
+            z.writestr('yt_dlp/__init__.py', 'raise RuntimeError("not to be started")')
+            z.writestr('yt_dlp/version.py', "__version__ = '2099.02.03'")
+        self.assertEqual(yfme_service._numbers(str(packed)), (2099, 2, 3))
+        self.assertEqual(yfme_service._numbers(str(self.tmp / 'nothing')), ())
+
     def test_one_that_does_not_start_changes_nothing(self):
         old = self.svc.info()
         for code in ('raise RuntimeError("no")', 'import nothing_like_this', 'def broken(:', 'import sys; sys.exit(3)', ''):
