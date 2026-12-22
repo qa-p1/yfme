@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yf_kit/yf_kit.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake_core.dart';
 
@@ -97,3 +98,7 @@ Future<void> squeeze(
     expect(t.takeException(), isNull, reason: '$size at $text');
   }
 }
+
+/// A button that is only an icon, by its label. In a row that is read as one, its label is not one of its own.
+Finder iconButton(String label) =>
+    find.byWidgetPredicate((w) => w is YfIconButton && w.label == label, description: label);
