@@ -1529,6 +1529,13 @@ impl Engine {
         }
         if let Some(list) = r["files"].as_array() {
             let mut all = files_of(t.f.get("files"));
+            // A post can bring several of a role: what was there goes once, before they come.
+            let new = |role: &str, name: &str| {
+                list.iter().any(|x| {
+                    x["role"].as_str().unwrap_or("main") == role && (role != "part" || x["name"] == name)
+                })
+            };
+            all.retain(|f| !new(&f.role, &f.name));
             for x in list {
                 let path = x["path"].as_str().ok_or(CoreError::Refused("no path"))?;
                 let name = x["name"].as_str().map(str::to_string).unwrap_or_else(|| {
@@ -1548,7 +1555,6 @@ impl Engine {
                     How::Take,
                 )?;
                 let num = |k: &str| x[k].as_u64();
-                all.retain(|f| !(f.role == role && (role != "part" || f.name == name)));
                 all.push(FileRef {
                     role,
                     mime: mime_of(&name).into(),

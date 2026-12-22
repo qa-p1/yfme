@@ -351,9 +351,15 @@ impl Backup {
         mut go: impl FnMut(u64) -> bool,
     ) -> Result<bool> {
         let part = to.with_extension("part");
-        let mut out = File::options().create(true).read(true).append(true).open(&part)?;
+        // Not `append`: Windows lets no file that was opened so be made shorter.
+        let mut out = File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&part)?;
         let mut i = out.metadata()?.len() / PIECE as u64;
         out.set_len(i * PIECE as u64)?;
+        out.seek(SeekFrom::End(0))?;
         let mut f = File::open(from)?;
         f.seek(SeekFrom::Start(i * PLAIN as u64))?;
         let mut buf = vec![0; PLAIN];

@@ -31,7 +31,7 @@ fn first(name: &str) -> Value {
         | "bring_back_old" | "big_on_wifi" | "pause_low_battery" | "background" | "blur"
         | "save_captions" | "tray_hint" => json!(true),
         "speech" | "meaning" | "picture" | "lock" | "start_with_system" | "codes_to_pc" | "bubble"
-        | "set_up" => json!(false),
+        | "set_up" | "sound_only" => json!(false),
         "big_from" => json!(50u64 * 1024 * 1024),
         "low_battery" => json!(20),
         "video_size" => json!("1080"),
@@ -121,6 +121,7 @@ impl Settings {
             "big_from",
             "low_battery",
             "video_size",
+            "sound_only",
             "clip_days",
             "clip_ignore",
             "clip_skip_secrets",

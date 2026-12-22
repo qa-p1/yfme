@@ -838,3 +838,41 @@ async fn a_socket_for_the_command_line() {
         );
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_post_with_several_pictures_keeps_them_all() {
+    let a = app("Phone").await;
+    let id = a.drop(json!({ "text": "https://example.org/p/1" })).await;
+    let put = |n: &str, b: &[u8]| {
+        let p = a.dir.path().join(n);
+        std::fs::write(&p, b).unwrap();
+        json!({ "path": p, "name": n })
+    };
+    let mut files = vec![put("1.jpg", b"one"), put("2.jpg", b"two"), put("3.jpg", b"three")];
+    let mut thumb = put("small.jpg", b"small");
+    thumb["role"] = json!("thumb");
+    files.push(thumb);
+    a.run(
+        json!({ "t": "saved", "thing": id, "result": { "state": "done", "kind": "photo", "files": files } }),
+    )
+    .await
+    .unwrap();
+    // Saved again, as after "Try again": the new ones take the place of the old.
+    let files = vec![put("1.jpg", b"one!"), put("2.jpg", b"two!")];
+    let names = |t: &serde_json::Value| -> Vec<String> {
+        t["f"]["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["name"].as_str().unwrap().into())
+            .collect()
+    };
+    assert_eq!(
+        names(&a.thing(&id).await),
+        ["1.jpg", "2.jpg", "3.jpg", "small.jpg"]
+    );
+    a.run(json!({ "t": "saved", "thing": id, "result": { "state": "done", "files": files } }))
+        .await
+        .unwrap();
+    assert_eq!(names(&a.thing(&id).await), ["small.jpg", "1.jpg", "2.jpg"]);
+}

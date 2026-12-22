@@ -296,7 +296,8 @@ async fn run(core: &mut Core, what: What, json_out: bool) -> Result<(), String> 
             let id = core.ask(json!({ "q": "drop", "drop": d })).await?;
             let id = id.as_str().unwrap_or("").to_string();
             let t = until_taken(core, &id).await?;
-            if matches!(core, Core::Own(e) if e.state()["devices"].as_array().is_some_and(|d| !d.is_empty())) {
+            if matches!(core, Core::Own(e) if e.state()["devices"].as_array().is_some_and(|d| !d.is_empty()))
+            {
                 // Give it a moment to reach a device that is near.
                 tokio::time::sleep(Duration::from_millis(1500)).await;
             }
