@@ -1,0 +1,2 @@
+// The version, which Flutter writes there. Nothing else of the app is needed.
+#include "Flutter/Generated.xcconfig"

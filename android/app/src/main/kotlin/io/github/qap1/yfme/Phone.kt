@@ -54,6 +54,10 @@ class Phone(private val context: Context) : MethodChannel.MethodCallHandler {
                 }
                 Yfme.main.post { result.success(got) }
             }
+            "watch" -> {
+                Yfme.kept(context).edit().putBoolean("watch", on).apply()
+                result.success(null)
+            }
             // Only iPhones keep a second copy of them.
             "lists" -> result.success(null)
             "secure" -> {

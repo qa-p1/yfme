@@ -19,10 +19,13 @@ import workmanager_apple
     }
     WorkmanagerPlugin.registerPeriodicTask(
       withIdentifier: "io.github.qap1.yfme.catchup", earliestBeginInSeconds: 15 * 60)
+    Places.shared.start()
+    Phone.shared.start()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    Phone.shared.attach(engineBridge.applicationRegistrar.messenger())
   }
 }

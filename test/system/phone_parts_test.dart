@@ -92,6 +92,14 @@ void main() {
       expect(await KeyboardLists.reels(ToldCore(empty: true)), isEmpty);
     });
 
+    test('the share sheet gets the collections and the other devices', () async {
+      final into = await KeyboardLists.into(core);
+      expect(listOf(into['collections'], object).map((c) => c['name']), contains('Recipes'));
+      final devices = listOf(into['devices'], object).map((d) => d['id']);
+      expect(devices, contains('pc'));
+      expect(devices, isNot(contains(core.me)));
+    });
+
     test('is written whole, and only when it is another one', () async {
       final dir = Directory.systemTemp.createTempSync('yfme-keys');
       addTearDown(() => dir.deleteSync(recursive: true));
@@ -100,7 +108,7 @@ void main() {
       await lists.write();
       final file = File('${dir.path}/keyboard/reels.json');
       expect(jsonDecode(file.readAsStringSync()), isA<List<Object?>>());
-      expect(Directory('${dir.path}/keyboard').listSync(), hasLength(1));
+      expect(Directory('${dir.path}/keyboard').listSync(), hasLength(2));
       file.deleteSync();
       await lists.write();
       expect(file.existsSync(), isFalse, reason: 'nothing new, nothing written');

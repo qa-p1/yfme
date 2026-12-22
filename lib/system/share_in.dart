@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 
@@ -121,12 +121,32 @@ String? linkIn(String text) {
 /// - `inbox` → the path of the folder `Inbox` in iOS's app group, or null.
 ///
 /// **The Inbox.** The iPhone's share sheet writes a folder for each share: the files first, `share.json` last, by renaming
-/// it. In it are the same `items` with `path` relative to the folder, and `keep: {note?, collections?, to?}` when the
-/// person pressed "Keep it" there. Then it is dropped without asking again. The folder goes once the core has it.
+/// it. In it are the same `items` with `path` relative to the folder, and `keep: {note?, collections?, to?, remind?: {at, text}}` when
+/// the person pressed "Keep it" there. Then it is dropped without asking again. With `clip: true` it is what the person copied, handed
+/// over by the keyboard. The folder goes once the core has it.
+///
+/// Without an app group the share sheet opens `yfme://share?text=…`, which `links.dart` gives to [hand].
 class ShareIn {
   ShareIn(this.core, {this.channel = const MethodChannel('io.github.qap1.yfme/share')}) {
+    _handed.addListener(_take);
+    _take();
     _ready = _start();
   }
+
+  static final _handed = ValueNotifier<Shared?>(null);
+
+  /// Words that came with a link, which opens the page Share itself.
+  static void hand(String text) => _handed.value = Shared([SharedItem(text: text)]);
+
+  void _take() {
+    final s = _handed.value;
+    if (s == null) return;
+    now.value = s;
+    // Only once. Setting it calls this again, which then does nothing.
+    _handed.value = null;
+  }
+
+  AppLifecycleListener? _life;
 
   final CoreApi core;
   final MethodChannel channel;
@@ -198,6 +218,8 @@ class ShareIn {
       Log.error('what was shared could not be read', e);
     }
     await look();
+    // The share sheet leaves things there while yfme is asleep.
+    if (_inbox != null) _life = AppLifecycleListener(onResume: () => look().ignore());
   }
 
   static Shared _read(Map<String, Object?> j) => Shared([
@@ -327,6 +349,12 @@ class ShareIn {
         }),
     ];
     if (items.isEmpty) return;
+    if (yes(j['clip'])) {
+      final words = items.map((i) => i.text ?? '').where((t) => t.isNotEmpty).join('\n');
+      if (words.isNotEmpty) await core.run(TakeCopy({'text': words}));
+      await d.delete(recursive: true);
+      return;
+    }
     final keep = j['keep'];
     if (keep is! Map) {
       offer(Shared(items, subject: str(j['subject'])));
@@ -340,6 +368,7 @@ class ShareIn {
         note: note.isEmpty ? null : note,
         collections: listOf(k['collections'], str),
         to: k['to'] as String?,
+        remind: k['remind'] is Map ? Remind.fromJson(object(k['remind'])) : null,
       ),
     );
     await File(path.join(d.path, 'share.json')).delete();
@@ -358,6 +387,8 @@ class ShareIn {
   }
 
   void close() {
+    _handed.removeListener(_take);
+    _life?.dispose();
     _came.close().ignore();
     now.dispose();
   }

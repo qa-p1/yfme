@@ -231,10 +231,10 @@ void main() {
       expect(where.followed, 0);
       await n.plan();
       expect(fences.given, hasLength(1));
-      fences.talk.add((thing: 'keys', inside: true));
+      fences.talk.add((thing: 'keys', inside: true, rang: false));
       await pumpEventQueue();
       expect(bell.seen.values.single.text, 'You are at Home');
-      fences.talk.add((thing: 'gone', inside: true));
+      fences.talk.add((thing: 'gone', inside: true, rang: false));
       await pumpEventQueue();
       expect(bell.seen, hasLength(1));
       core.places = [];
@@ -248,7 +248,7 @@ void main() {
       place();
       final n = Notify(core, bell, memory, where: where, fences: fences);
       await n.start();
-      fences.talk.add((thing: 'keys', inside: true));
+      fences.talk.add((thing: 'keys', inside: true, rang: false));
       await pumpEventQueue();
       expect(bell.seen, isEmpty);
       await n.dispose();
@@ -257,7 +257,7 @@ void main() {
       final m = Notify(core, bell, memory, where: where, fences: fences);
       await m.start();
       Clock.stop(after(60));
-      fences.talk.add((thing: 'keys', inside: true));
+      fences.talk.add((thing: 'keys', inside: true, rang: false));
       await pumpEventQueue();
       expect(bell.seen, hasLength(1));
       await m.dispose();

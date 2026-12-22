@@ -39,9 +39,15 @@ import 'widgets.dart';
 // `read {}` → `{text?, html?, picture?, files?}` or null
 //     What is on the clipboard now, also what yfme put there, for "Paste". Only while yfme is in front.
 //
-// `places {places: [{thing, lat, lon, metres, leaving, title, name}]}` → bool
+// `watch {on: bool}` → null
+//     Whether copies made on this phone go into the chat at all: Clipboard, "Watch what I copy", and only once there is a chat.
+//
+// `group {}` → String?
+//     The name of the iPhone's app group, or null when the tool that installed yfme made none.
+//
+// `places {places: [{thing, id, tag, lat, lon, metres, leaving, title, name}]}` → bool
 //     The reminders at places that the phone watches by itself, all of them each time. False when it does not: then Dart looks where
-//     the phone is. An iPhone rings with `title` and `name` by itself, because Dart does not run then.
+//     the phone is. An iPhone rings by itself, because Dart does not run then, with the same `id` and `tag` as Dart would.
 //
 // `lists {}` → null
 //     iPhones: the files of the keyboard changed, bring them into the app group.
@@ -59,7 +65,7 @@ import 'widgets.dart';
 //     as `TakeCopy`; `secret` is Android's `EXTRA_IS_SENSITIVE`. `picture` is a PNG at a path that may be taken away.
 // `code {code: String}`: a one-time code came in a text message. Only the code, never the message.
 // `pasted {}`: the keyboard pasted the first of several in order; the next one is due.
-// `place {thing: String, inside: bool}`: the phone came to a place of `places`, or left it.
+// `place {thing: String, inside: bool, rang?: bool}`: the phone came to a place of `places`, or left it. With `rang` it said so itself.
 // `stay {on: bool}`: "Stop" on the quiet notification was pressed.
 // `whole {id: String}` → String?: the keyboard has only the beginning of a long copy and wants all of it.
 // `open {route: String}`: a widget, the tile or the bubble was tapped: `/drop`, `/search`, `/voice` and so on.
@@ -141,9 +147,12 @@ final class PhonePasted extends PhoneSays {
 
 /// The phone came to a place it watches, or left it.
 final class PhonePlace extends PhoneSays {
-  const PhonePlace(this.thing, {required this.inside});
+  const PhonePlace(this.thing, {required this.inside, this.rang = false});
   final String thing;
   final bool inside;
+
+  /// The phone has shown the reminder already.
+  final bool rang;
 }
 
 /// "Stop" on the quiet notification.
@@ -234,6 +243,12 @@ class PhoneChannel implements PhoneExtras {
   /// The files of the keyboard changed.
   Future<void> lists() => _ask<void>('lists');
 
+  /// Whether the phone's own copies are wanted.
+  Future<void> watch({required bool on}) => _ask<void>('watch', {'on': on});
+
+  /// The app group of an iPhone, if it has one.
+  Future<String?> group() async => Platform.isIOS ? await _ask<String>('group') : null;
+
   /// Gives the whole text of a copy.
   static Future<String?> Function(String id)? whole;
 
@@ -246,7 +261,7 @@ class PhoneChannel implements PhoneExtras {
         'copied' => PhoneCopied(a),
         'code' => PhoneCode(str(a['code'])),
         'pasted' => const PhonePasted(),
-        'place' => PhonePlace(str(a['thing']), inside: yes(a['inside'])),
+        'place' => PhonePlace(str(a['thing']), inside: yes(a['inside']), rang: yes(a['rang'])),
         'stay' => PhoneStay(on: yes(a['on'])),
         'open' => PhoneOpens(str(a['route'])),
         _ => null,
@@ -289,7 +304,13 @@ StreamSubscription<PhoneSays> followPhone(
   final beside = <Future<void> Function()>[
     FollowClip(core, phone).stop,
     if (real) KeyboardLists(core, changed: phone.lists).stop,
-    if (real) PhoneWidgets(core).stop,
+    if (real) PhoneWidgets(core, group: phone.group).stop,
+    if (real)
+      core.states
+          .map((s) => s.setUp && s.on('clip_watch'))
+          .distinct()
+          .listen((on) => phone.watch(on: on).ignore())
+          .cancel,
   ];
   if (real) {
     PhoneChannel.whole = (id) async {

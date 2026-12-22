@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake_core.dart';
+import 'package:yfme/system/links.dart';
 import 'package:yfme/system/share_in.dart';
 
 class _Core extends FakeCore {
@@ -120,6 +121,18 @@ void main() {
       expect(into.now.value!.drop!.note, 'For Sunday');
     });
 
+    test('words that came with a link wait for the page, once', () async {
+      final to = SystemLinks.handOver(Uri.parse('yfme://share?text=Buy%20basil'));
+      expect('$to', 'yfme://share');
+      expect(into.now.value!.words, 'Buy basil');
+      into.now.value = null;
+      final later = ShareIn(core, channel: channel);
+      expect(later.now.value, isNull);
+      later.close();
+      final pair = Uri.parse('yfme://x/#p=abc');
+      expect(SystemLinks.handOver(pair), pair);
+    });
+
     test('forgetting leaves nothing in the cache, and touches no file of the person', () async {
       final d = Directory.systemTemp.createTempSync('yfme-share');
       addTearDown(() => d.deleteSync(recursive: true));
@@ -149,12 +162,19 @@ void main() {
         'keep': {
           'note': 'The house',
           'collections': ['cabin'],
+          'remind': {'at': 1773500000000, 'text': 'The house'},
         },
       });
       put('2', {
         'items': [
           {'text': 'https://a.example/x'},
         ],
+      });
+      put('0', {
+        'items': [
+          {'text': 'from the keyboard'},
+        ],
+        'clip': true,
       });
       put('3', null);
       File('${(Directory('${box.path}/4')..createSync()).path}/share.json').writeAsStringSync('{');
@@ -163,6 +183,9 @@ void main() {
       final d = core.drops.single;
       expect(d.files.single.path, '${box.path}/1/a.jpg', reason: 'never outside of its folder');
       expect((d.note, d.collections.single, d.files.single.take), ('The house', 'cabin', true));
+      expect(d.remind!.at!.millisecondsSinceEpoch, 1773500000000);
+      expect(core.now.clip!.text, 'from the keyboard');
+      expect(Directory('${box.path}/0').existsSync(), isFalse);
       expect(into.now.value!.link, 'https://a.example/x');
       await Future<void>.delayed(const Duration(milliseconds: 1200));
       expect(Directory('${box.path}/1').existsSync(), isFalse);

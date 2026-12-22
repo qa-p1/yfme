@@ -7,6 +7,7 @@ import 'package:quick_actions/quick_actions.dart';
 
 import '../core/core_api.dart';
 import '../core/log.dart';
+import 'share_in.dart';
 
 /// Where a link into yfme leads.
 sealed class WayIn {
@@ -103,10 +104,21 @@ class SystemLinks implements LinksIn {
   Stream<Uri> get links async* {
     if (first case final f?) yield f;
     try {
-      yield* AppLinks().uriLinkStream;
+      yield* AppLinks().uriLinkStream.map(handOver);
     } on Object catch (e) {
       Log.error('links', e);
     }
+  }
+
+  /// The iPhone's share sheet sends words along when it has no other way. The page Share finds them there and asks as always.
+  @visibleForTesting
+  static Uri handOver(Uri link) {
+    final text = link.isScheme('yfme') && link.host == 'share'
+        ? link.queryParameters['text']
+        : null;
+    if (text == null || text.trim().isEmpty) return link;
+    ShareIn.hand(text);
+    return Uri(scheme: 'yfme', host: 'share');
   }
 
   static const _actions = [

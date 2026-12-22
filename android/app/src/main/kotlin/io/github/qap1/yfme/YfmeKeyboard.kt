@@ -63,6 +63,8 @@ class YfmeKeyboard : InputMethodService(), KeysView.Does {
 
     /** What lies on the clipboard goes into the chat, unless it did already. */
     private fun take() {
+        // Off under Clipboard, or there is no chat yet.
+        if (!Yfme.kept(this).getBoolean("watch", false)) return
         val about = try {
             board.primaryClipDescription ?: return
         } catch (e: SecurityException) {

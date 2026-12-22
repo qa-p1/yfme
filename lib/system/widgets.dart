@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:home_widget/home_widget.dart';
 
@@ -8,7 +9,12 @@ import '../core/log.dart';
 /// Hands the widgets what they show: the last copy, and what comes up next. A widget can be seen by everybody who sees the phone, so
 /// while yfme is locked they show nothing, and codes never.
 class PhoneWidgets {
-  PhoneWidgets(this._core, {this.give = _system, this.together = const Duration(seconds: 2)}) {
+  PhoneWidgets(
+    this._core, {
+    Future<String?> Function()? group,
+    Future<void> Function(Map<String, String> shown)? give,
+    this.together = const Duration(seconds: 2),
+  }) : give = give ?? _System(group).give {
     _subs
       ..add(_core.changed.listen((_) => _again()))
       ..add(_core.states.map((s) => s.on('lock')).distinct().skip(1).listen((_) => _again()));
@@ -76,17 +82,30 @@ class PhoneWidgets {
     };
   }
 
-  static Future<void> _system(Map<String, String> shown) async {
-    for (final e in shown.entries) {
-      await HomeWidget.saveWidgetData<String>(e.key, e.value);
-    }
-    await HomeWidget.updateWidget(androidName: 'LastWidget', iOSName: 'Last');
-  }
-
   Future<void> stop() async {
     _soon?.cancel();
     for (final s in _subs) {
       await s.cancel();
     }
+  }
+}
+
+class _System {
+  _System(this.group);
+  final Future<String?> Function()? group;
+  bool _asked = false;
+
+  Future<void> give(Map<String, String> shown) async {
+    if (Platform.isIOS) {
+      // An iPhone's widgets run apart from the app and read only what lies in the app group.
+      final g = await group?.call();
+      if (g == null) return;
+      if (!_asked) await HomeWidget.setAppGroupId(g);
+      _asked = true;
+    }
+    for (final e in shown.entries) {
+      await HomeWidget.saveWidgetData<String>(e.key, e.value);
+    }
+    await HomeWidget.updateWidget(androidName: 'LastWidget', iOSName: 'Last');
   }
 }

@@ -28,8 +28,11 @@ abstract interface class Fences {
   Future<bool> watch(List<Map<String, Object?>> places);
 
   /// Came to one, or left it.
-  Stream<({String thing, bool inside})> get crossed;
+  Stream<Crossed> get crossed;
 }
+
+/// Came to a place, or left it. With `rang` the phone has shown the reminder itself.
+typedef Crossed = ({String thing, bool inside, bool rang});
 
 class PhoneFences implements Fences {
   PhoneFences([PhoneChannel? phone]) : _phone = phone ?? PhoneChannel();
@@ -39,12 +42,12 @@ class PhoneFences implements Fences {
   Future<bool> watch(List<Map<String, Object?>> places) => _phone.places(places);
 
   @override
-  Stream<({String thing, bool inside})> get crossed => !_phone.can
+  Stream<Crossed> get crossed => !_phone.can
       ? const Stream.empty()
       : _phone.says
             .where((s) => s is PhonePlace)
             .cast<PhonePlace>()
-            .map((p) => (thing: p.thing, inside: p.inside));
+            .map((p) => (thing: p.thing, inside: p.inside, rang: p.rang));
 }
 
 class SystemWhereabouts implements Whereabouts {
@@ -220,7 +223,9 @@ class Notify {
           if (e is SatDown) satDown().ignore();
         }),
       );
-    _subs.add(_fences.crossed.listen((c) => crossed(c.thing, inside: c.inside).ignore()));
+    _subs.add(
+      _fences.crossed.listen((c) => crossed(c.thing, inside: c.inside, rang: c.rang).ignore()),
+    );
     // Who rings first depends on which device is in use, and nobody tells when that changes.
     _hourly = Timer.periodic(const Duration(hours: 1), (_) => again());
     await plan();
@@ -364,6 +369,8 @@ class Notify {
       for (final p in _places)
         {
           'thing': p.thing,
+          'id': idOf(p.thing, 'place'),
+          'tag': 'open|${p.thing}|0',
           'title': p.title,
           'lat': p.place.lat,
           'lon': p.place.lon,
@@ -383,10 +390,14 @@ class Notify {
   }
 
   /// The phone says that it came to a place or left it. Right after it began to watch, that says only where the phone was already.
-  Future<void> crossed(String thing, {required bool inside}) async {
+  Future<void> crossed(String thing, {required bool inside, bool rang = false}) async {
     if (_over) return;
     final p = _places.where((p) => p.thing == thing).firstOrNull;
     if (p == null || _inside[thing] == inside) return;
+    if (rang) {
+      _inside[thing] = inside;
+      return _remember();
+    }
     final since = _since;
     if (since != null && Clock.now().difference(since) > const Duration(minutes: 2)) {
       _inside.putIfAbsent(thing, () => !inside);

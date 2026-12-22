@@ -93,7 +93,7 @@ class FakeFences implements Fences {
   FakeFences({this.does = true});
   bool does;
   final given = <List<Map<String, Object?>>>[];
-  final talk = StreamController<({String thing, bool inside})>.broadcast(sync: true);
+  final talk = StreamController<Crossed>.broadcast(sync: true);
   @override
   Future<bool> watch(List<Map<String, Object?>> places) async {
     given.add(places);
@@ -101,5 +101,5 @@ class FakeFences implements Fences {
   }
 
   @override
-  Stream<({String thing, bool inside})> get crossed => talk.stream;
+  Stream<Crossed> get crossed => talk.stream;
 }
