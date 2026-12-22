@@ -49,7 +49,8 @@ typedef _Make = Widget Function(Map<String, String> path, Map<String, String> qu
 /// Pages outside the computer's frame: before there is a chat, over other apps, and in front of the camera.
 final _alone = <String, _Make>{
   '/welcome': (_, _) => const WelcomePage(),
-  '/pair': (_, q) => Night(child: PairPage(tab: q['tab'])),
+  // Dark on a phone, where a camera fills it; the page sees to that itself.
+  '/pair': (_, q) => PairPage(tab: q['tab']),
   '/share': (_, _) => const Night(child: SharePage()),
   '/scan': (_, _) => const Night(child: ScanPage()),
   '/popup': (_, _) => const PopupPage(),
