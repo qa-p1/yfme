@@ -7,6 +7,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/collection_look.dart';
 import '../ui/filter_chips.dart';
+import '../ui/kind.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
 import 'collection_sheets.dart';
@@ -286,11 +287,7 @@ class CollectionSwitches extends ConsumerWidget {
     final me = ref.now((s) => s.me);
     final bytes = ref.watch(collectionSumProvider(id)).value?.bytes;
     final keep = 'keep_here/${me.id}';
-    final here = me.phone
-        ? 'this phone'
-        : me.computer
-        ? 'this computer'
-        : 'this tablet';
+    final here = sayHere(me);
     final name = str(c['name']);
     // "Put new recipes here" reads well, "Put new cabin trip here" does not.
     final many = RegExp(r'^\p{L}+s$', unicode: true).hasMatch(name);

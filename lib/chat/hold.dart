@@ -10,6 +10,7 @@ import '../system/paste.dart';
 import '../system/share_out.dart';
 import '../ui/say.dart';
 import '../ui/thing_card.dart';
+import '../ui/thing_words.dart';
 import 'hold_sheets.dart';
 import 'picked.dart';
 import 'unlock.dart';
@@ -128,14 +129,6 @@ class Hold {
   }
 
   Future<void> sheet(Widget Function() make) => showYfSheet<void>(context, builder: (_) => make());
-}
-
-/// The words in a thing: said, read off a picture or a page, or written.
-String wordsIn(Thing t) {
-  if (t.said.isNotEmpty) return t.said.map((s) => s.text).join(' ');
-  final read = t.text('read').trim();
-  if (read.isNotEmpty) return read;
-  return t.words.trim().isNotEmpty ? t.words.trim() : (t.link?.caption ?? '').trim();
 }
 
 /// What the edit row says for a kind, or null where there is nothing to edit.

@@ -14,7 +14,7 @@ import 'reel.dart';
 import 'voice.dart';
 
 /// Reads a thing and shows the page for its kind.
-class ThingPage extends ConsumerWidget {
+class ThingPage extends ConsumerStatefulWidget {
   const ThingPage({super.key, required this.thing, this.ms});
 
   final String thing;
@@ -23,8 +23,25 @@ class ThingPage extends ConsumerWidget {
   final int? ms;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(thingProvider(thing));
+  ConsumerState<ThingPage> createState() => _ThingPageState();
+}
+
+class _ThingPageState extends ConsumerState<ThingPage> {
+  String _told = '';
+
+  /// "Never opened" in searches and on Days hangs on this. Once is enough.
+  void _opened(Thing t) {
+    if (_told == t.id || t.yes('opened')) return;
+    _told = t.id;
+    final core = ref.read(coreProvider);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => core.run(SetField(t.id, 'opened', Clock.now().millisecondsSinceEpoch)).ignore(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(thingProvider(widget.thing));
     // While it is read, and when it changes, the page before stays.
     if (!t.hasValue && !t.hasError) return const YfPage(title: '', children: []);
     final got = t.value;
@@ -40,7 +57,8 @@ class ThingPage extends ConsumerWidget {
         ],
       );
     }
-    return pageFor(got, ms: ms);
+    _opened(got);
+    return pageFor(got, ms: widget.ms);
   }
 }
 

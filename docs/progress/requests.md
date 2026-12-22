@@ -20,6 +20,7 @@ For the core:
 - The size of all files on all devices, for the Library's "841 files, 1.9 TB" (`storage.all_kinds`).
 - `Query.words`: only things that have words, for the Library's filter on a computer.
 - `collections`: how many of each kind and how many bytes are in one. The app reads all its things to know that now.
+- Words while one is still recording: an `ask` that takes the file so far. The page Voice has the place for them.
 
 For the app's start:
 

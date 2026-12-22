@@ -119,3 +119,10 @@ class FileBadge extends StatelessWidget {
     );
   }
 }
+
+/// How a page speaks of the device it is on: `this phone`, `this computer`, `this tablet`.
+String sayHere(Device me) => me.phone
+    ? 'this phone'
+    : me.computer
+    ? 'this computer'
+    : 'this tablet';

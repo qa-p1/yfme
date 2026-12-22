@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 
 import '../core/core_api.dart';
+import '../core/live.dart';
 import '../core/log.dart';
 
 /// What plays now, and where in it.
@@ -160,4 +161,25 @@ class MediaSound extends SoundPlayer {
     _player?.dispose().ignore();
     super.dispose();
   }
+}
+
+/// Plays a voice note or a song where it was stopped, or stops it and remembers the place.
+void playSound(WidgetRef ref, Thing t) {
+  final player = ref.read(soundProvider);
+  final main = t.main!;
+  final now = player.now.value;
+  if (now.thing == t.id && now.playing) {
+    player.pause().ignore();
+    ref.run(SetField(t.id, 'played', now.at.inMilliseconds)).ignore();
+    return;
+  }
+  final at = Duration(milliseconds: whole(t.f['played']));
+  final near = at.inMilliseconds >= (main.ms ?? 0) - 500;
+  player
+      .toggle(
+        t.id,
+        ref.read(coreProvider).file(main.root, main.name),
+        from: near ? Duration.zero : at,
+      )
+      .ignore();
 }
