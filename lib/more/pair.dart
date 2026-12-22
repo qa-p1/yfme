@@ -240,6 +240,13 @@ class _PairPageState extends ConsumerState<PairPage> {
             ),
           ],
         ),
+        if (!ref.now((s) => s.setUp))
+          YfQuietButton(
+            label: 'Bring a backup back',
+            icon: Ph.clockCounterClockwise,
+            onPage: true,
+            onTap: () => context.push('/backup?tab=restore'),
+          ),
       ],
     );
   }
@@ -309,6 +316,13 @@ class _PairPageState extends ConsumerState<PairPage> {
                               title: 'No other device yet?',
                               detail: 'Start here and add one later',
                               onTap: _start,
+                            ),
+                          if (!_core.now.setUp)
+                            YfRow(
+                              icon: Ph.clockCounterClockwise,
+                              title: 'Lost every device?',
+                              detail: 'Bring a backup back',
+                              onTap: () => context.push('/backup?tab=restore'),
                             ),
                         ], gap: YfSpace.cards),
                         LoudButton(
