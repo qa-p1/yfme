@@ -172,9 +172,20 @@ impl Files {
     /// `files/2026-03/Rent contract.pdf`, so that a person can find it.
     fn home(&self, name: &str) -> Result<PathBuf> {
         let (y, m, _) = crate::time::civil((self.log.now() / crate::log::DAY) as i64);
-        let d = self.dir().join(format!("{y:04}-{m:02}"));
+        let mut d = self.dir().join(format!("{y:04}-{m:02}"));
+        let (path, name) = name.rsplit_once('/').unwrap_or(("", name));
+        for part in path.split('/').filter(|p| !p.is_empty()) {
+            d = d.join(safe_name(part));
+        }
         std::fs::create_dir_all(&d)?;
         Ok(free_name(&d, name))
+    }
+
+    /// A place for a file that is being made. What is left there goes when yfme starts.
+    pub fn scratch(&self) -> PathBuf {
+        self.dir()
+            .join("coming")
+            .join(format!("{}.new", crate::log::new_id()))
     }
 
     /// Takes a file in. It counts as here only when it is whole on the disk.
@@ -189,10 +200,7 @@ impl Files {
             }
             return Err(CoreError::Changed); // it is still being written
         }
-        let tmp = self
-            .dir()
-            .join("coming")
-            .join(format!("{}.new", crate::log::new_id()));
+        let tmp = self.scratch();
         let done = (|| {
             let (list, size) = if how == How::Take && std::fs::rename(path, &tmp).is_ok() {
                 hash(&mut File::open(&tmp)?, None)?
@@ -214,10 +222,7 @@ impl Files {
 
     /// Takes in bytes that come from somewhere else than a file, like an Android address.
     pub fn keep_from(&self, from: &mut impl Read, name: &str) -> Result<Got> {
-        let tmp = self
-            .dir()
-            .join("coming")
-            .join(format!("{}.new", crate::log::new_id()));
+        let tmp = self.scratch();
         let done = (|| {
             let mut out = File::create(&tmp)?;
             let (list, size) = hash(from, Some(&mut out))?;
@@ -380,6 +385,12 @@ impl Files {
             {
                 Err(CoreError::Io(e)) // the disk is busy or asleep: the file is not to blame
             }
+            // It got its name, or moved to another folder, while it was read: once more from there.
+            Err(_) if self.known(root)?.is_some_and(|n| n.path != k.path) => self.piece(root, i),
+            Err(_) if self.problem(root)?.is_some_and(|p| p.starts_with("to:")) => {
+                std::thread::sleep(std::time::Duration::from_millis(5)); // it is getting its name right now
+                self.piece(root, i)
+            }
             Err(_) => {
                 self.lost(root)?;
                 Err(CoreError::Changed)
@@ -426,9 +437,30 @@ impl Files {
         f.seek(SeekFrom::Start(i * PIECE as u64))?;
         f.write_all(bytes)?;
         f.sync_data()?;
-        self.log
-            .lock()
-            .execute("INSERT OR IGNORE INTO pieces VALUES(?1,?2)", params![root, i])?;
+        let still = self.log.lock().execute(
+            "INSERT OR IGNORE INTO pieces SELECT ?1, ?2 WHERE EXISTS(SELECT 1 FROM files WHERE root=?1)",
+            params![root, i],
+        )?;
+        if still == 0 && self.known(root)?.is_none() {
+            // Its thing went away while this piece was written.
+            drop(f);
+            let _ = std::fs::remove_file(&k.path);
+            return Err(CoreError::Missing);
+        }
+        Ok(())
+    }
+
+    /// Removes half files that nothing speaks of.
+    pub fn stray(&self) -> Result<()> {
+        for e in std::fs::read_dir(self.dir().join("coming"))?.flatten() {
+            let p = e.path();
+            if p.extension().is_some_and(|x| x == "part") {
+                let root = p.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+                if self.known(&root)?.is_none_or(|k| k.path != p) {
+                    let _ = std::fs::remove_file(&p);
+                }
+            }
+        }
         Ok(())
     }
 

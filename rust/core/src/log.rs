@@ -61,7 +61,7 @@ fn has_words(field: &str) -> bool {
 }
 
 /// Fields that stay readable when a thing is gone or hidden: they hold no word of what it was.
-fn stays_plain(field: &str) -> bool {
+pub(crate) fn stays_plain(field: &str) -> bool {
     matches!(
         field,
         "removed" | "until" | "hidden" | "sealed" | "hroots" | "at" | "pinned"
@@ -93,6 +93,7 @@ impl Log {
              CREATE TABLE IF NOT EXISTS heads(dev TEXT PRIMARY KEY, seq INTEGER) WITHOUT ROWID;
              CREATE TABLE IF NOT EXISTS fields(item TEXT, field TEXT, hlc INTEGER, dev TEXT, value TEXT,
                PRIMARY KEY(item, field)) WITHOUT ROWID;
+             CREATE INDEX IF NOT EXISTS f_on ON fields(field, item) WHERE field>='on/' AND field<'on0';
              CREATE TABLE IF NOT EXISTS things(id TEXT PRIMARY KEY, kind TEXT, at INTEGER, by TEXT, seq INTEGER,
                to_ TEXT, hidden INTEGER, removed INTEGER, pinned INTEGER, starred INTEGER, opened INTEGER, size INTEGER,
                host TEXT, name TEXT, ext TEXT, until_ INTEGER, opens INTEGER, files INTEGER) WITHOUT ROWID;
@@ -655,7 +656,14 @@ fn refresh(db: &Connection, id: &str) -> Result<()> {
         at if at > arrived.saturating_add(FUTURE) => arrived,
         at => at,
     };
-    let files = files_of(f.get("files"));
+    let mut files = files_of(f.get("files"));
+    if hidden {
+        files.extend(
+            files_of(f.get("hroots"))
+                .into_iter()
+                .filter(|x| x.name != "names"),
+        );
+    }
     let size: u64 = files.iter().map(|x| x.all.unwrap_or(x.size)).sum();
     let main = files.iter().find(|x| x.role == "main");
     let host = f

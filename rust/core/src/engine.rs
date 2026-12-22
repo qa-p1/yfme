@@ -1,0 +1,1613 @@
+//! One running yfme: the chat, its files, the other devices, and all that a screen can ask of them.
+use crate::commands::{Call, Command};
+use crate::files::{pieces, Files, How, COPY_UP_TO};
+use crate::keep::{self, keep_of};
+use crate::lock::Lock;
+use crate::log::{is_thing, new_id, stays_plain, Log, DAY};
+use crate::moves::Mover;
+use crate::near::{self, Heard};
+use crate::node::{Event, Msg, Node, Setup, Way, Ways};
+use crate::query::Context;
+use crate::seal::{write_private, Seal};
+use crate::serve::Server;
+use crate::settings::Settings;
+use crate::thing::{
+    files_of, first_link, host_of, is_reel, kind_of_file, looks_like_code, mime_of, only_link, truthy, Drop,
+    DropFile, FileRef, Page, Thing,
+};
+use crate::time::{when, Habits, Zone};
+use crate::{folder, held, hex, hidden, link, unhex, versions, CoreError, Result};
+use iroh::SecretKey;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Duration;
+use tokio::sync::Notify;
+
+type Sink = Arc<dyn Fn(String) -> bool + Send + Sync>;
+
+/// What the app says when it starts the core.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub dir: String,
+    /// The device's key in hex, from the phone's own safe. Computers keep it in `device.key`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    pub name: String,
+    /// `android`, `iphone`, `ipad`, `windows`, `macos`, `linux`.
+    pub kind: String,
+    /// Like `en_US`.
+    pub locale: String,
+    pub zone: Zone,
+    /// The app looks for other devices itself and hands them in with `near`.
+    pub own_near: bool,
+}
+
+pub struct Inner {
+    pub dir: PathBuf,
+    pub log: Arc<Log>,
+    pub files: Arc<Files>,
+    pub seal: Arc<Seal>,
+    pub settings: Arc<Settings>,
+    pub node: Node,
+    pub mover: Mover,
+    pub server: Server,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    near: Option<near::Near>,
+    pub habits: RwLock<(Habits, Zone)>,
+    sinks: Mutex<Vec<Sink>>,
+    dirty: Notify,
+    last: Mutex<String>,
+    /// Things whose files are being taken in: how many files of how many.
+    taking: Mutex<BTreeMap<String, (u64, u64)>>,
+    numbers: Mutex<Option<(std::time::Instant, HashMap<String, Numbers>)>>,
+    problem: Mutex<Option<String>>,
+    seen_by: Mutex<BTreeMap<String, (crate::log::Have, u64)>>,
+    stopping: AtomicBool,
+    used_at: AtomicU64,
+    tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    lock: Mutex<Option<Lock>>,
+}
+
+/// How much of the chat one device has.
+#[derive(Clone, Debug, Default)]
+struct Numbers {
+    things: u64,
+    bytes: u64,
+}
+
+#[derive(Clone)]
+pub struct Engine(pub Arc<Inner>);
+
+impl std::ops::Deref for Engine {
+    type Target = Inner;
+    fn deref(&self) -> &Inner {
+        &self.0
+    }
+}
+
+fn device_key(dir: &Path, given: Option<&str>) -> Result<SecretKey> {
+    let read = |s: &str| {
+        unhex(s.trim())
+            .and_then(|k| <[u8; 32]>::try_from(k).ok())
+            .map(|k| SecretKey::from_bytes(&k))
+    };
+    if let Some(k) = given {
+        return read(k).ok_or(CoreError::Damaged);
+    }
+    let file = dir.join("device.key");
+    if let Ok(s) = std::fs::read_to_string(&file) {
+        return read(&s).ok_or(CoreError::Damaged);
+    }
+    let k: [u8; 32] = rand::random();
+    write_private(&file, hex(&k).as_bytes())?;
+    Ok(SecretKey::from_bytes(&k))
+}
+
+impl Engine {
+    pub async fn start(c: Config) -> Result<Engine> {
+        let dir = PathBuf::from(&c.dir);
+        std::fs::create_dir_all(&dir)?;
+        let lock = Lock::take(&dir)?;
+        let key = device_key(&dir, c.key.as_deref())?;
+        let log = Arc::new(Log::open(&dir.join("log.db"), &key.public().to_string())?);
+        let settings = Arc::new(Settings::open(&dir));
+        let at = settings
+            .get(&log, "files_dir")
+            .as_str()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| dir.join("files"));
+        let files = Arc::new(Files::new(log.clone(), at)?);
+        files.mend()?;
+        let seal = Arc::new(Seal::start(&dir, &log)?);
+        let node = Node::start(Setup {
+            log: log.clone(),
+            files: files.clone(),
+            seal: seal.clone(),
+            name: log
+                .get(&format!("device:{}", log.me), "name")?
+                .and_then(|v| v.as_str().map(str::to_string))
+                .unwrap_or(c.name),
+            kind: c.kind,
+            key,
+            ways: ways(&settings, &log),
+        })
+        .await?;
+        let mover = Mover::start(node.clone(), settings.clone());
+        let server = Server::start(mover.clone(), seal.clone()).await?;
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        let near = if c.own_near {
+            None
+        } else {
+            near::Near::start(&node)
+                .inspect_err(|e| log::warn!("near: {}", e.code()))
+                .ok()
+        };
+        let me = Engine(Arc::new(Inner {
+            seen_by: Mutex::new(log.peers()?),
+            dir,
+            log,
+            files,
+            seal,
+            settings,
+            node,
+            mover,
+            server,
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            near,
+            habits: RwLock::new((Habits::of(&c.locale), c.zone)),
+            sinks: Mutex::default(),
+            dirty: Notify::new(),
+            last: Mutex::default(),
+            taking: Mutex::default(),
+            numbers: Mutex::default(),
+            problem: Mutex::default(),
+            stopping: AtomicBool::new(false),
+            used_at: AtomicU64::new(0),
+            tasks: Mutex::default(),
+            lock: Mutex::new(Some(lock)),
+        }));
+        let e = me.clone();
+        me.node.on(Arc::new(move |x| e.heard(x)));
+        let e = me.clone();
+        me.mover.on(Arc::new(move |ids| e.changed(ids)));
+        me.node.connect_all();
+        held(&me.tasks).extend([
+            tokio::spawn(me.clone().telling()),
+            tokio::spawn(me.clone().keeping()),
+        ]);
+        me.take_up()?;
+        Ok(me)
+    }
+
+    // ---- what goes out ----
+
+    /// Another screen or window listens. It gets where the core stands at once.
+    pub fn listen(&self, out: Sink) {
+        let first = json!({ "e": "started", "port": self.server.port, "token": self.server.token, "state": self.state() });
+        if out(first.to_string()) {
+            held(&self.sinks).push(out);
+        }
+    }
+
+    pub fn emit(&self, v: Value) {
+        let line = v.to_string();
+        held(&self.sinks).retain(|s| s(line.clone()));
+    }
+
+    pub fn event(&self, v: Value) {
+        self.emit(json!({ "e": "event", "event": v }));
+    }
+
+    /// These things are not what they were. Lists read them again.
+    pub fn changed(&self, ids: Vec<String>) {
+        let ids: Vec<String> = ids.into_iter().collect::<HashSet<_>>().into_iter().collect();
+        if !ids.is_empty() {
+            self.emit(json!({ "e": "changed", "ids": ids }));
+        }
+        self.refresh();
+    }
+
+    /// The state is told again soon.
+    pub fn refresh(&self) {
+        self.dirty.notify_one();
+    }
+
+    pub fn set_problem(&self, code: Option<&str>) {
+        *held(&self.problem) = code.map(str::to_string);
+        self.refresh();
+    }
+
+    async fn telling(self) {
+        loop {
+            let busy = !held(&self.taking).is_empty() || self.mover.busy();
+            let offer = held(&self.node.offer).is_some();
+            let wait = if busy {
+                500
+            } else if offer {
+                5_000
+            } else {
+                60_000
+            };
+            tokio::select! {
+                _ = self.dirty.notified() => {}
+                _ = tokio::time::sleep(Duration::from_millis(wait)) => {}
+            }
+            if self.stopping.load(Ordering::Relaxed) {
+                return;
+            }
+            let me = self.clone();
+            let _ = tokio::task::spawn_blocking(move || me.tell()).await;
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    fn tell(&self) {
+        let v = self.state();
+        let line = v.to_string();
+        let mut last = held(&self.last);
+        if *last != line {
+            *last = line;
+            drop(last);
+            self.emit(json!({ "e": "state", "state": v }));
+        }
+    }
+
+    /// Everything that changes by itself, for the screens.
+    pub fn state(&self) -> Value {
+        let counts = self.log.counts().unwrap_or_default();
+        let offer = held(&self.node.offer).clone().filter(|o| o.good()).map(|o| {
+            json!({ "code": o.code, "link": self.node.offer_link(&o), "until": self.log.now() + o.left().as_millis() as u64 })
+        });
+        let (devices, me) = self.devices().unwrap_or_default();
+        json!({
+            "me": me, "devices": devices, "nearby": *held(&self.node.nearby), "offer": offer,
+            "transfers": self.mover.transfers(), "paused": self.mover.all_paused(), "counts": counts,
+            "taking": *held(&self.taking), "settings": self.settings.all(&self.log),
+            "lock": { "pin": self.seal.has_pin(&self.log), "open": self.seal.is_open(), "wait": self.seal.wait(&self.log).unwrap_or(0) },
+            "problem": *held(&self.problem),
+        })
+    }
+
+    fn devices(&self) -> Result<(Vec<Value>, Value)> {
+        let all = self.log.items("device")?;
+        let numbers = self.numbers()?;
+        let peers = self.log.peers()?;
+        let mine = self.log.have()?;
+        let (mut out, mut me) = (vec![], Value::Null);
+        for (id, f) in all {
+            let own = id == self.log.me;
+            if !own && !self.log.trusts(&id)? {
+                continue;
+            }
+            let n = numbers.get(&id).cloned().unwrap_or_default();
+            let behind = match peers.get(&id) {
+                _ if own => 0,
+                Some((h, _)) => mine
+                    .iter()
+                    .map(|(d, s)| s.saturating_sub(h.get(d).copied().unwrap_or(0)))
+                    .sum(),
+                None => mine.values().sum::<u64>(),
+            };
+            let mut wants = Map::new();
+            for (k, v) in f.iter().filter(|(k, _)| k.starts_with("wants/")) {
+                wants.insert(k[6..].into(), v.clone());
+            }
+            let v = json!({
+                "id": id, "name": f.get("name"), "kind": f.get("kind").and_then(Value::as_str).unwrap_or("linux"),
+                "way": if own { Way::None } else { self.node.way(&id) },
+                "home": truthy(f.get("home")), "seen": peers.get(&id).map(|p| p.1),
+                "keep": keep_of(&self.log, &id)?, "things": n.things, "bytes": n.bytes, "waiting": behind,
+                "wants": wants, "clock": self.node.ahead(&id),
+            });
+            if own {
+                me = v;
+            } else {
+                out.push(v);
+            }
+        }
+        out.sort_by_key(|v| {
+            (
+                v["name"].as_str().unwrap_or("").to_lowercase(),
+                v["id"].to_string(),
+            )
+        });
+        Ok((out, me))
+    }
+
+    /// Counting what every device has goes through all things, so it is done every few seconds at most.
+    fn numbers(&self) -> Result<HashMap<String, Numbers>> {
+        if let Some((at, n)) = held(&self.numbers).as_ref() {
+            if at.elapsed() < Duration::from_secs(5) {
+                return Ok(n.clone());
+            }
+        }
+        let mut out: HashMap<String, Numbers> = HashMap::new();
+        {
+            let db = self.log.lock();
+            let mut q = db.prepare_cached(
+                "SELECT substr(f.field,4), SUM(json_extract(f.value,'$.all')=1), SUM(COALESCE(json_extract(f.value,'$.bytes'),0))
+                   FROM fields f JOIN things t ON t.id=f.item WHERE f.field>='on/' AND f.field<'on0' AND f.value<>'null' AND t.removed=0
+                     AND t.kind<>'clip' GROUP BY 1",
+            )?;
+            let rows = q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?)))?;
+            for r in rows {
+                let (d, things, bytes) = r?;
+                out.insert(d, Numbers { things, bytes });
+            }
+        }
+        let plain: u64 = self.log.lock().query_row(
+            "SELECT COUNT(*) FROM things WHERE files=0 AND removed=0 AND kind NOT IN ('clip','')",
+            [],
+            |r| r.get(0),
+        )?;
+        for d in self.log.items("device")?.into_keys() {
+            out.entry(d).or_default().things += plain;
+        }
+        *held(&self.numbers) = Some((std::time::Instant::now(), out.clone()));
+        Ok(out)
+    }
+
+    // ---- what comes from the link ----
+
+    fn heard(&self, e: Event) {
+        match e {
+            Event::Changed(items) => {
+                self.mover.sweep.store(true, Ordering::Relaxed);
+                self.mover.poke();
+                self.node.connect_all();
+                *held(&self.seen_by) = self.log.peers().unwrap_or_default();
+                let ids: Vec<String> = items.iter().filter(|i| is_thing(i)).cloned().collect();
+                self.changed(ids);
+                if items.iter().any(|i| {
+                    i.starts_with("coll:")
+                        || i.starts_with("rule:")
+                        || i.starts_with("set:")
+                        || i.starts_with("device:")
+                }) {
+                    self.emit(json!({ "e": "lists" }));
+                }
+            }
+            Event::Links => {
+                *held(&self.seen_by) = self.log.peers().unwrap_or_default();
+                self.mover.poke();
+                self.refresh();
+            }
+            Event::Offer => {
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                if let Some(n) = &self.near {
+                    n.changed();
+                }
+                self.event(json!({ "t": "offer" }));
+                self.refresh();
+            }
+            Event::Paired { id } => {
+                self.node.connect_all();
+                self.event(json!({ "t": "paired", "device": id }));
+                self.refresh();
+            }
+            Event::AskJoin { name, theirs, ours } => {
+                self.event(json!({ "t": "pair_ask", "name": name, "theirs": theirs, "ours": ours }))
+            }
+            Event::Do { from, what } => self.do_here(&from, what),
+            Event::Gone => {
+                let me = self.clone();
+                tokio::spawn(async move { me.wipe().await });
+            }
+        }
+    }
+
+    /// Another device wants something done here.
+    fn do_here(&self, from: &str, what: Value) {
+        let name = self
+            .log
+            .get(&format!("device:{from}"), "name")
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let kind = what["t"].as_str().unwrap_or("").to_string();
+        match kind.as_str() {
+            "open" | "ring" | "print" | "done" => {
+                let mut v = what;
+                v["t"] = json!(format!("do_{kind}"));
+                v["from"] = name;
+                self.event(v);
+            }
+            "using" => {
+                // The person is at that device now: reminders ring there first.
+                let _ = self
+                    .log
+                    .set_local("using", &json!({ "device": from, "at": self.log.now() }));
+            }
+            _ => {}
+        }
+    }
+
+    /// This device was removed from the chat. Nothing of it stays here.
+    async fn wipe(&self) {
+        if self.stopping.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        log::info!("core: this device was removed, forgetting the chat");
+        self.let_all_go().await;
+        let all: Vec<String> = {
+            let db = self.log.lock();
+            let list = db
+                .prepare("SELECT path FROM files WHERE stays=0")
+                .and_then(|mut q| {
+                    let rows = q.query_map([], |r| r.get(0))?;
+                    rows.collect::<rusqlite::Result<Vec<String>>>()
+                });
+            let _ = db.execute_batch(
+                "DELETE FROM ops; DELETE FROM fields; DELETE FROM things; DELETE FROM words; DELETE FROM word_rows; DELETE FROM files;
+                 DELETE FROM vectors; DELETE FROM local; DELETE FROM trees; DELETE FROM roots; VACUUM;",
+            );
+            list.unwrap_or_default()
+        };
+        for p in all {
+            let _ = std::fs::remove_file(p);
+        }
+        empty_dirs(&self.files.dir());
+        let _ = std::fs::remove_dir_all(self.dir.join("files"));
+        for f in [
+            "chat.key",
+            "device.key",
+            "settings.json",
+            "log.db-wal",
+            "log.db-shm",
+            "log.db",
+            "cookies.txt",
+        ] {
+            let _ = std::fs::remove_file(self.dir.join(f));
+        }
+        for d in ["saver", "keyboard", "words"] {
+            let _ = std::fs::remove_dir_all(self.dir.join(d));
+        }
+        *held(&self.lock) = None;
+        crate::api::forget();
+        self.emit(json!({ "e": "gone" }));
+    }
+
+    pub async fn stop(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
+        self.let_all_go().await;
+        let _ = self.log.settle();
+        *held(&self.lock) = None;
+    }
+
+    /// Ends every task, and with them everything that holds this core.
+    async fn let_all_go(&self) {
+        self.mover.stop();
+        self.node.stop().await;
+        for t in held(&self.tasks).drain(..) {
+            t.abort();
+        }
+    }
+
+    // ---- by itself ----
+
+    /// Once a minute and once an hour: what goes by itself, what opens on its day, space.
+    async fn keeping(self) {
+        let mut minutes = 0u64;
+        loop {
+            let me = self.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                if let Err(e) = me.minute(minutes) {
+                    log::warn!("core: {}", e.code());
+                }
+            })
+            .await;
+            if minutes % 10 == 5 {
+                if let Err(e) = self.mover.tidy().await {
+                    log::warn!("core: tidy: {}", e.code());
+                }
+            }
+            minutes += 1;
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            if self.stopping.load(Ordering::Relaxed) {
+                return;
+            }
+        }
+    }
+
+    fn minute(&self, n: u64) -> Result<()> {
+        let now = self.log.now();
+        let before = self.log.local("minute")?.and_then(|v| v.as_u64()).unwrap_or(0);
+        let opened = self.log.open_later(before, now)?;
+        self.log.set_local("minute", &json!(now))?;
+        let gone = self.log.blank(now)?;
+        if n.is_multiple_of(60) || !gone.is_empty() {
+            keep::sweep(&self.files)?;
+        }
+        let mut ids = opened;
+        ids.extend(gone);
+        if !ids.is_empty() {
+            self.changed(ids);
+        }
+        Ok(())
+    }
+
+    // ---- questions ----
+
+    pub async fn call(&self, c: Call) -> Result<Value> {
+        match c {
+            Call::Ask { name, args } => self.ask(&name, &args).await,
+            Call::Drop { drop } => self.drop(drop).await.map(Value::from),
+            Call::Run { command } => self.run(command).await,
+            Call::Things { query, before, limit } => {
+                let me = self.clone();
+                blocking(move || {
+                    Ok(serde_json::to_value(me.things(
+                        &query,
+                        before.as_deref(),
+                        limit,
+                    )?)?)
+                })
+                .await
+            }
+            Call::Thing { id } => {
+                let me = self.clone();
+                blocking(move || Ok(serde_json::to_value(me.thing(&id)?)?)).await
+            }
+            Call::Find { text, query, limit } => {
+                let me = self.clone();
+                blocking(move || {
+                    let mut f = me.log.find(&text, &query, &me.context()?, limit)?;
+                    let have = me.having()?;
+                    for h in f.words.iter_mut().chain(f.meaning.iter_mut()) {
+                        me.dress(&mut h.thing, &have);
+                        trim(&mut h.thing);
+                    }
+                    Ok(serde_json::to_value(f)?)
+                })
+                .await
+            }
+        }
+    }
+
+    pub fn context(&self) -> Result<Context> {
+        let named = |kind: &str| -> Result<Vec<(String, String)>> {
+            Ok(self
+                .log
+                .items(kind)?
+                .into_iter()
+                .filter(|(_, f)| !truthy(f.get("removed")) && !truthy(f.get("gone")))
+                .filter_map(|(id, f)| {
+                    f.get("name")
+                        .and_then(Value::as_str)
+                        .map(|n| (n.to_lowercase(), id))
+                })
+                .collect())
+        };
+        let now = self.log.now();
+        let h = self.habits.read().unwrap_or_else(|e| e.into_inner());
+        Ok(Context {
+            now,
+            offset: h.1.offset(now) / 60_000,
+            devices: named("device")?,
+            collections: named("coll")?,
+            sunday: self.settings.get(&self.log, "week_start") == json!("sunday"),
+        })
+    }
+
+    /// What the other devices are known to have.
+    fn having(&self) -> Result<Vec<(String, crate::log::Have)>> {
+        let peers = held(&self.seen_by).clone();
+        Ok(self
+            .log
+            .others()?
+            .into_iter()
+            .map(|d| {
+                let h = peers.get(&d).map(|p| p.0.clone()).unwrap_or_default();
+                (d, h)
+            })
+            .collect())
+    }
+
+    /// Adds how many devices have it and how much of it is here.
+    fn dress(&self, t: &mut Thing, have: &[(String, crate::log::Have)]) {
+        let (on, part) = keep::here(&self.files, &t.id).unwrap_or((None, 0.0));
+        t.here = part;
+        t.devices = if on.is_some() {
+            let all = |v: Option<&Value>| v.is_some_and(|v| v["all"] == json!(true));
+            (part >= 1.0) as u32
+                + have
+                    .iter()
+                    .filter(|(d, _)| all(t.f.get(&format!("on/{d}"))))
+                    .count() as u32
+        } else {
+            let first: Option<(String, u64)> = self
+                .log
+                .lock()
+                .prepare_cached("SELECT by, seq FROM things WHERE id=?1")
+                .and_then(|mut q| q.query_row([&t.id], |r| Ok((r.get(0)?, r.get(1)?))))
+                .ok();
+            1 + have
+                .iter()
+                .filter(|(d, h)| {
+                    first
+                        .as_ref()
+                        .is_some_and(|(by, seq)| d == by || h.get(by).copied().unwrap_or(0) >= *seq)
+                })
+                .count() as u32
+        };
+        if let Some((n, of)) = held(&self.taking).get(&t.id) {
+            t.here = *n as f64 / (*of).max(1) as f64 * 0.999;
+        }
+    }
+
+    pub fn things(&self, q: &crate::thing::Query, before: Option<&str>, limit: usize) -> Result<Page> {
+        let mut page = self.log.things(q, before, limit)?;
+        let have = self.having()?;
+        if q.hidden {
+            page.things = page
+                .things
+                .into_iter()
+                .map(|t| hidden::look(&self.files, &self.seal, &t.id))
+                .collect::<Result<Vec<_>>>()?
+                .into_iter()
+                .flatten()
+                .collect();
+        }
+        for t in &mut page.things {
+            self.dress(t, &have);
+            trim(t);
+        }
+        Ok(page)
+    }
+
+    pub fn thing(&self, id: &str) -> Result<Option<Thing>> {
+        let Some(mut t) = self.log.thing(id)? else {
+            return Ok(None);
+        };
+        if t.yes("sealed") {
+            match hidden::look(&self.files, &self.seal, id)? {
+                Some(x) => t = x,
+                None => return Ok(None),
+            }
+        }
+        self.dress(&mut t, &self.having()?);
+        Ok(Some(t))
+    }
+
+    // ---- dropping ----
+
+    /// Puts something in the chat. Its id comes back at once; its files follow.
+    pub async fn drop(&self, d: Drop) -> Result<String> {
+        if !d.collections.iter().all(|c| c.len() < 100) {
+            return Err(CoreError::Refused("too long"));
+        }
+        let id = new_id();
+        let now = self.log.now();
+        let mut f: Vec<(String, Value)> = vec![];
+        let text = d
+            .text
+            .as_deref()
+            .map(str::trim_end)
+            .filter(|t| !t.trim().is_empty());
+        let mut url = d
+            .more
+            .get("link")
+            .and_then(|l| l["url"].as_str())
+            .map(str::to_string);
+        let mut kind = d.kind.clone();
+        if url.is_none() && d.files.is_empty() && matches!(kind.as_str(), "" | "text" | "link" | "reel") {
+            url = text.and_then(|t| only_link(t).or_else(|| first_link(t)));
+        }
+        if kind.is_empty() || (kind == "text" && url.is_some()) {
+            kind = if d.files.len() == 1 && d.files[0].folder {
+                "folder".into()
+            } else if !d.files.is_empty() {
+                kind_of_many(&d.files).into()
+            } else if let Some(u) = &url {
+                if is_reel(u) { "reel" } else { "link" }.into()
+            } else if text.is_some_and(looks_like_code) {
+                "code".into()
+            } else {
+                "text".into()
+            };
+        }
+        if d.files.is_empty() && text.is_none() && url.is_none() && d.more.is_empty() && d.title.is_none() {
+            return Err(CoreError::Refused("empty"));
+        }
+        f.push(("kind".into(), json!(kind)));
+        f.push(("at".into(), json!(d.at.unwrap_or(now))));
+        if let Some(u) = &url {
+            let mut l = d
+                .more
+                .get("link")
+                .cloned()
+                .filter(Value::is_object)
+                .unwrap_or_else(|| json!({}));
+            l["url"] = json!(u);
+            l["host"] = json!(host_of(u));
+            f.push(("link".into(), l));
+            // The words around a link are why it was kept.
+            if let Some(t) = text.filter(|t| t.trim() != *u && only_link(t).is_none()) {
+                f.push(("text".into(), json!(t)));
+            }
+        } else if let Some(t) = text {
+            if t.len() > crate::log::VALUE_MAX - 100 {
+                // Longer words are a file.
+                return Box::pin(self.drop_long(d.clone(), t.to_string())).await;
+            }
+            f.push(("text".into(), json!(t)));
+        }
+        for (k, v) in [("title", &d.title), ("note", &d.note), ("to", &d.to)] {
+            if let Some(v) = v.as_ref().filter(|v| !v.trim().is_empty()) {
+                f.push((k.into(), json!(v)));
+            }
+        }
+        for c in &d.collections {
+            f.push((format!("in/{c}"), json!(true)));
+        }
+        if let Some(r) = &d.remind {
+            f.push(("remind".into(), serde_json::to_value(r)?));
+        }
+        if let Some(ms) = d.until {
+            f.push(("until".into(), json!(now + ms)));
+        }
+        for (k, v) in d.more.iter().filter(|(k, _)| *k != "link" && !stays_plain(k)) {
+            f.push((k.clone(), v.clone()));
+        }
+        let save = url
+            .as_ref()
+            .filter(|_| matches!(kind.as_str(), "reel" | "link" | "video" | "sound"))
+            .cloned();
+        if save.is_some() && !d.more.contains_key("save") {
+            f.push(("save".into(), json!({ "state": "wait" })));
+        }
+        if !d.files.is_empty() {
+            // Written down first: if yfme is stopped while a file is read, it goes on with it later.
+            self.log
+                .set_local(&format!("taking/{id}"), &serde_json::to_value(&d)?)?;
+            held(&self.taking).insert(id.clone(), (0, d.files.len() as u64));
+        }
+        let set: Vec<_> = f.into_iter().map(|(k, v)| (id.clone(), k, v)).collect();
+        self.log.set_all(&set)?;
+        self.told(&id);
+        if d.files.is_empty() {
+            self.dropped(&id, d.hidden, save);
+        } else {
+            let (me, i) = (self.clone(), id.clone());
+            tokio::task::spawn_blocking(move || me.take_files(&i, d));
+        }
+        Ok(id)
+    }
+
+    async fn drop_long(&self, d: Drop, text: String) -> Result<String> {
+        let tmp = self.files.scratch();
+        std::fs::write(&tmp, &text)?;
+        let first: String = text.lines().next().unwrap_or("").chars().take(60).collect();
+        self.drop(Drop {
+            kind: "file".into(),
+            text: None,
+            files: vec![DropFile {
+                path: Some(tmp.to_string_lossy().into()),
+                name: Some(format!("{}.txt", first.trim())),
+                take: true,
+                ..Default::default()
+            }],
+            ..d
+        })
+        .await
+    }
+
+    fn told(&self, id: &str) {
+        self.node.nudge();
+        self.changed(vec![id.to_string()]);
+    }
+
+    /// Goes on with files that were being taken in when yfme stopped.
+    fn take_up(&self) -> Result<()> {
+        let left: Vec<(String, String)> = {
+            let db = self.log.lock();
+            let mut q = db.prepare("SELECT k, v FROM local WHERE k>='taking/' AND k<'taking0'")?;
+            let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        for (k, v) in left {
+            let (me, id) = (self.clone(), k["taking/".len()..].to_string());
+            if let Ok(d) = serde_json::from_str::<Drop>(&v) {
+                held(&self.taking).insert(id.clone(), (0, d.files.len() as u64));
+                tokio::task::spawn_blocking(move || me.take_files(&id, d));
+            }
+        }
+        Ok(())
+    }
+
+    fn take_files(&self, id: &str, d: Drop) {
+        let mut wait = Duration::from_secs(2);
+        loop {
+            match self.take_all(id, &d) {
+                Ok(()) => break,
+                // A full disk, a file in use: it says so, and goes on by itself when there is room.
+                Err(e) => {
+                    log::warn!("core: a dropped file could not be taken in: {}", e.code());
+                    let gone = matches!(e.code(), "not_found" | "changed" | "refused" | "no_permission");
+                    let _ = self
+                        .log
+                        .set(id, "save", json!({ "state": "failed", "code": e.code() }));
+                    self.told(id);
+                    if gone {
+                        let _ = self
+                            .log
+                            .lock()
+                            .execute("DELETE FROM local WHERE k=?1", [format!("taking/{id}")]);
+                        break;
+                    }
+                }
+            }
+            if self.stopping.load(Ordering::Relaxed)
+                || self
+                    .log
+                    .get(id, "kind")
+                    .ok()
+                    .flatten()
+                    .is_none_or(|k| k.is_null())
+            {
+                return;
+            }
+            std::thread::sleep(wait);
+            wait = (wait * 2).min(Duration::from_secs(60));
+        }
+        held(&self.taking).remove(id);
+        self.told(id);
+    }
+
+    fn take_all(&self, id: &str, d: &Drop) -> Result<()> {
+        let mut list: Vec<FileRef> = files_of(self.log.get(id, "files")?.as_ref());
+        let of = d.files.len() as u64;
+        for (n, x) in d.files.iter().enumerate() {
+            let role = x
+                .role
+                .clone()
+                .unwrap_or_else(|| if n == 0 { "main" } else { "part" }.into());
+            let path = PathBuf::from(x.path.as_deref().ok_or(CoreError::Refused("no path"))?);
+            let name = x
+                .name
+                .clone()
+                .or_else(|| path.file_name().map(|n| n.to_string_lossy().into()))
+                .unwrap_or_else(|| "file".into());
+            if list.iter().any(|f| f.role == role && f.name == name) && !path.exists() {
+                continue; // taken in before yfme was stopped
+            }
+            let meta = std::fs::metadata(&path)?;
+            let r = if meta.is_dir() {
+                let (tree, got) = folder::pack(&self.files, &path, &name, None, |a, b| {
+                    held(&self.taking).insert(id.into(), (a, b));
+                })?;
+                FileRef {
+                    role,
+                    name,
+                    root: got.root,
+                    size: got.size,
+                    tree: true,
+                    count: Some(tree.files.len() as u64),
+                    all: Some(tree.size()),
+                    ..Default::default()
+                }
+            } else {
+                let how = if x.take {
+                    How::Take
+                } else if meta.len() > COPY_UP_TO && !phone(self.node.kind()) {
+                    How::Stay
+                } else {
+                    How::Copy
+                };
+                let got = self.files.keep(&path, &name, how)?;
+                FileRef {
+                    role,
+                    mime: mime_of(&name).into(),
+                    name,
+                    root: got.root,
+                    size: got.size,
+                    ..Default::default()
+                }
+            };
+            list.retain(|f| !(f.role == r.role && f.name == r.name));
+            list.push(r);
+            held(&self.taking).insert(id.into(), (n as u64 + 1, of));
+            self.refresh();
+        }
+        self.log.set_all(&[
+            (id.into(), "files".into(), serde_json::to_value(&list)?),
+            (id.into(), "save".into(), Value::Null),
+        ])?;
+        self.log
+            .lock()
+            .execute("DELETE FROM local WHERE k=?1", [format!("taking/{id}")])?;
+        held(&self.taking).remove(id);
+        keep::count(&self.files, id)?;
+        self.told(id);
+        self.dropped(id, d.hidden, None);
+        Ok(())
+    }
+
+    /// All of a new thing is here. What happens next to it starts now.
+    fn dropped(&self, id: &str, hide: bool, save: Option<String>) {
+        if hide {
+            if let Err(e) = hidden::hide(&self.files, &self.seal, &[id.to_string()]) {
+                log::warn!("core: could not hide: {}", e.code());
+                self.set_problem(Some(e.code()));
+            }
+            self.told(id);
+            return;
+        }
+        if let Some(url) = save {
+            self.event(json!({ "t": "save_wanted", "thing": id, "url": url }));
+        }
+    }
+
+    // ---- doing ----
+
+    pub async fn run(&self, c: Command) -> Result<Value> {
+        match c {
+            Command::Free => {
+                let me = self.clone();
+                let list =
+                    blocking(move || keep::could_go(&me.files, &keep_of(&me.log, &me.log.me)?, None)).await?;
+                let out = self.mover.free(list).await?;
+                self.refresh();
+                return Ok(serde_json::to_value(out)?);
+            }
+            Command::LetGo { thing } => {
+                let me = self.clone();
+                let list =
+                    blocking(move || keep::could_go(&me.files, &keep_of(&me.log, &me.log.me)?, Some(&thing)))
+                        .await?;
+                if list.is_empty() {
+                    return Err(CoreError::NoCopy);
+                }
+                let out = self.mover.free(list).await?;
+                self.refresh();
+                if out.files == 0 {
+                    return Err(CoreError::NoCopy);
+                }
+                return Ok(serde_json::to_value(out)?);
+            }
+            Command::PairJoin { link } => {
+                let (at, secret, _) = self.node.read_link(&link)?;
+                self.node.join_qr(at, secret).await?;
+                self.node.connect_all();
+            }
+            Command::PairCode { device, code } => {
+                let at = near::addr_of(&self.node, &device).ok_or(CoreError::Missing)?;
+                let code: String = code.chars().filter(|c| c.is_ascii_digit()).collect();
+                self.node.join_code(at, &code).await?;
+                self.node.connect_all();
+            }
+            Command::DoOn { device, what } => {
+                if device == self.log.me {
+                    let me = self.log.me.clone();
+                    self.do_here(&me, what);
+                    return Ok(Value::Null);
+                }
+                let c = self.node.conn(&device).ok_or(CoreError::Link("asleep".into()))?;
+                self.node.ask(&c, &Msg::Do { what }).await?;
+            }
+            Command::Resume => {
+                self.node.resume().await;
+                self.mover.poke();
+            }
+            Command::Setting { name, value } => self.setting(&name, value).await?,
+            Command::Quit => {
+                let me = self.clone();
+                tokio::spawn(async move {
+                    me.stop().await;
+                    crate::api::forget();
+                });
+            }
+            c => {
+                let me = self.clone();
+                let out = blocking(move || me.do_now(c)).await?;
+                self.refresh();
+                return Ok(out);
+            }
+        }
+        self.refresh();
+        Ok(Value::Null)
+    }
+
+    /// Everything that only touches this device's own disk.
+    fn do_now(&self, c: Command) -> Result<Value> {
+        let log = &self.log;
+        match c {
+            Command::Set { thing, field, value } => self.put(&thing, vec![(field, value)])?,
+            Command::Put { thing, fields } => self.put(&thing, fields.into_iter().collect())?,
+            Command::Remove { ids } => {
+                log.remove(&ids)?;
+                self.many(ids);
+            }
+            Command::Back { ids } => {
+                log.bring_back(&ids)?;
+                self.many(ids);
+            }
+            Command::Empty => {
+                let ids = log.empty_removed()?;
+                keep::sweep(&self.files)?;
+                self.many(ids);
+            }
+            Command::Hide { ids } => {
+                hidden::hide(&self.files, &self.seal, &ids)?;
+                keep::sweep(&self.files)?;
+                self.many(ids);
+            }
+            Command::Show { ids } => {
+                hidden::show(&self.files, &self.seal, &ids)?;
+                keep::sweep(&self.files)?;
+                self.many(ids);
+            }
+            Command::Get { thing, path } => {
+                keep::tap(&self.files, &thing, path.as_deref(), false)?;
+                self.mover.poke();
+            }
+            Command::MovePause { id, paused } => self.mover.pause(id.as_deref(), paused)?,
+            Command::MoveRetry { id } => self.mover.retry(&id),
+            Command::MoveAnyway { id } => self.mover.anyway(&id)?,
+            Command::PairShow => {
+                self.node.show_offer();
+            }
+            Command::PairHide => self.node.hide_offer(),
+            Command::PairAnswer { together } => self.node.answer_join(together),
+            Command::DeviceRename { id, name } => {
+                let name: String = name.trim().chars().filter(|c| !c.is_control()).take(60).collect();
+                if name.is_empty() {
+                    return Err(CoreError::Refused("empty"));
+                }
+                if id == log.me {
+                    self.node.set_name(&name);
+                }
+                self.device(&id, "name", json!(name))?;
+            }
+            Command::DeviceRemove { id } => {
+                if id == log.me {
+                    return Err(CoreError::Refused("this device"));
+                }
+                // A chat with a PIN keeps its key; the removed device had it only as the PIN opens it.
+                self.device(&id, "gone", json!(true))?;
+            }
+            Command::DeviceHome { id, on } => {
+                self.device(&id, "home", if on { json!(true) } else { Value::Null })?;
+                self.mover.poke();
+            }
+            Command::DeviceKeep { id, keep } => {
+                self.device(&id, "keep", serde_json::to_value(keep)?)?;
+                self.mover.poke();
+            }
+            Command::DeviceWants { id, what, on } => self.device(&id, &format!("wants/{what}"), json!(on))?,
+            Command::CollPut { id, fields } => {
+                let id = if id.is_empty() {
+                    new_id()[..12].to_string()
+                } else {
+                    id
+                };
+                let set: Vec<_> = fields
+                    .into_iter()
+                    .map(|(k, v)| (format!("coll:{id}"), k, v))
+                    .collect();
+                if !set.is_empty() {
+                    log.set_all(&set)?;
+                }
+                self.lists();
+                self.mover.poke();
+                return Ok(json!(id));
+            }
+            Command::CollRemove { id } => {
+                log.set(&format!("coll:{id}"), "removed", json!(true))?;
+                self.lists();
+            }
+            Command::RulePut { rule } => {
+                let id = if rule.id.is_empty() {
+                    new_id()[..12].to_string()
+                } else {
+                    rule.id.clone()
+                };
+                log.set_all(&[
+                    (
+                        format!("rule:{id}"),
+                        "rule".into(),
+                        json!({ "when": rule.when, "then": rule.then }),
+                    ),
+                    (format!("rule:{id}"), "on".into(), json!(rule.on)),
+                    (format!("rule:{id}"), "removed".into(), Value::Null),
+                ])?;
+                self.lists();
+                return Ok(json!(id));
+            }
+            Command::RuleRemove { id } => {
+                log.set(&format!("rule:{id}"), "removed", json!(true))?;
+                self.lists();
+            }
+            Command::VersionBack { thing, version } => {
+                log.restore(&thing, &version)?;
+                self.many(vec![thing]);
+            }
+            Command::LockPin { pin } => {
+                self.seal.set_pin(log, &pin)?;
+                self.node.nudge();
+            }
+            Command::LockOpen { pin, key } => {
+                match (pin, key) {
+                    (Some(p), _) => self.seal.open_pin(log, &p)?,
+                    (_, Some(k)) => self.seal.open_key(&k)?,
+                    _ => return Err(CoreError::WrongPassword),
+                }
+                self.emit(json!({ "e": "lists" }));
+            }
+            Command::LockClose => {
+                self.seal.close(log)?;
+                self.emit(json!({ "e": "lists" }));
+            }
+            Command::Saved { thing, result } => self.saved(&thing, result)?,
+            Command::Near { list } => near::heard(&self.node, &list),
+            Command::Around(a) => self.mover.set_around(a),
+            Command::Pause => self.node.pause(),
+            _ => return Err(CoreError::NotSupported("here")),
+        }
+        Ok(Value::Null)
+    }
+
+    fn many(&self, ids: Vec<String>) {
+        self.node.nudge();
+        self.changed(ids);
+    }
+
+    fn lists(&self) {
+        self.node.nudge();
+        self.emit(json!({ "e": "lists" }));
+    }
+
+    fn device(&self, id: &str, field: &str, v: Value) -> Result<()> {
+        if !self.log.trusts(id)? {
+            return Err(CoreError::Missing);
+        }
+        self.log.set(&format!("device:{id}"), field, v)?;
+        self.lists();
+        Ok(())
+    }
+
+    /// Changes fields of a thing, hidden or not.
+    pub fn put(&self, id: &str, set: Vec<(String, Value)>) -> Result<()> {
+        let log = &self.log;
+        if !is_thing(id) || log.thing(id)?.is_none() {
+            return Err(CoreError::Missing);
+        }
+        if set.iter().any(|(k, _)| {
+            matches!(k.as_str(), "sealed" | "hroots" | "hidden")
+                || k.starts_with("on/")
+                || k.starts_with("ver/")
+        }) {
+            return Err(CoreError::Refused("not by hand"));
+        }
+        if log.get(id, "sealed")?.is_some_and(|v| !v.is_null()) {
+            hidden::change(&self.files, &self.seal, id, &set)?;
+        } else {
+            let mut all: Vec<_> = set
+                .iter()
+                .map(|(k, v)| (id.to_string(), k.clone(), v.clone()))
+                .collect();
+            // A changed file keeps the one before.
+            if let (Some((_, new)), Some(old)) = (
+                set.iter().find(|(k, _)| k == "files"),
+                log.get(id, "files")?.filter(|v| !v.is_null()),
+            ) {
+                if main_root(new) != main_root(&old) {
+                    let hlc = log.now() << 16;
+                    all.push((
+                        id.into(),
+                        format!("ver/{hlc}"),
+                        json!({ "files": old, "by": log.me }),
+                    ));
+                }
+            }
+            log.set_all(&all)?;
+        }
+        if set.iter().any(|(k, _)| k == "files") {
+            keep::count(&self.files, id)?;
+        }
+        self.told(id);
+        Ok(())
+    }
+
+    async fn setting(&self, name: &str, value: Value) -> Result<()> {
+        match name {
+            // The app says these; they are not kept.
+            "locale" => {
+                self.habits.write().unwrap_or_else(|e| e.into_inner()).0 =
+                    Habits::of(value.as_str().unwrap_or(""))
+            }
+            "zone" => {
+                self.habits.write().unwrap_or_else(|e| e.into_inner()).1 = serde_json::from_value(value)?
+            }
+            "files_dir" => {
+                let to = PathBuf::from(value.as_str().ok_or(CoreError::Refused("no path"))?);
+                let me = self.clone();
+                blocking(move || {
+                    let to = if to.ends_with("yfme") { to } else { to.join("yfme") };
+                    me.files.move_to(&to, |a, b| {
+                        me.event(json!({ "t": "moving_files", "done": a, "of": b }))
+                    })?;
+                    me.settings.set(&me.log, "files_dir", json!(to))
+                })
+                .await?;
+            }
+            _ => {
+                let me = self.clone();
+                let n = name.to_string();
+                blocking(move || me.settings.set(&me.log, &n, value)).await?;
+                if matches!(name, "away" | "relay") {
+                    self.node.set_ways(&ways(&self.settings, &self.log)).await?;
+                }
+                self.node.nudge();
+                self.mover.poke();
+            }
+        }
+        Ok(())
+    }
+
+    /// The saver is done with a link, or gave up.
+    fn saved(&self, id: &str, r: Value) -> Result<()> {
+        let log = &self.log;
+        let Some(t) = log.thing(id)? else {
+            return Err(CoreError::Missing);
+        };
+        let state = r["state"].as_str().unwrap_or("done");
+        let mut set: Vec<(String, Value)> = vec![];
+        let mut save = json!({ "state": state });
+        if let Some(c) = r["code"].as_str() {
+            save["code"] = json!(c);
+        }
+        if let Some(p) = r["part"].as_f64() {
+            save["part"] = json!((p * 100.0).round() / 100.0);
+        }
+        set.push(("save".into(), if state == "done" { Value::Null } else { save }));
+        let mut l = t.f.get("link").cloned().unwrap_or_else(|| json!({}));
+        for k in ["creator", "caption", "sound", "posted", "canonical"] {
+            if r[k].as_str().is_some_and(|s| !s.is_empty()) || r[k].is_u64() {
+                l[k] = r[k].clone();
+            }
+        }
+        set.push(("link".into(), l));
+        for k in ["title", "text", "page", "words"] {
+            if r[k].as_str().is_some_and(|s| !s.is_empty()) && !(k == "title" && t.yes("title")) {
+                set.push((k.into(), r[k].clone()));
+            }
+        }
+        if let Some(k) = r["kind"].as_str() {
+            set.push(("kind".into(), json!(k)));
+        }
+        if let Some(list) = r["files"].as_array() {
+            let mut all = files_of(t.f.get("files"));
+            for x in list {
+                let path = x["path"].as_str().ok_or(CoreError::Refused("no path"))?;
+                let name = x["name"].as_str().map(str::to_string).unwrap_or_else(|| {
+                    Path::new(path)
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into())
+                        .unwrap_or_default()
+                });
+                let role = x["role"].as_str().unwrap_or("main").to_string();
+                let got = self.files.keep(
+                    Path::new(path),
+                    &if role == "thumb" {
+                        format!("small/{name}")
+                    } else {
+                        crate::files::safe_name(&name)
+                    },
+                    How::Take,
+                )?;
+                let num = |k: &str| x[k].as_u64();
+                all.retain(|f| !(f.role == role && (role != "part" || f.name == name)));
+                all.push(FileRef {
+                    role,
+                    mime: mime_of(&name).into(),
+                    name,
+                    root: got.root,
+                    size: got.size,
+                    w: num("w").map(|n| n as u32),
+                    h: num("h").map(|n| n as u32),
+                    ms: num("ms"),
+                    ..Default::default()
+                });
+            }
+            set.push(("files".into(), serde_json::to_value(all)?));
+        }
+        let sealed = t.yes("sealed");
+        if sealed {
+            hidden::change(&self.files, &self.seal, id, &set)?;
+        } else {
+            log.set_all(
+                &set.into_iter()
+                    .map(|(k, v)| (id.to_string(), k, v))
+                    .collect::<Vec<_>>(),
+            )?;
+        }
+        keep::count(&self.files, id)?;
+        self.told(id);
+        Ok(())
+    }
+
+    // ---- asking ----
+
+    pub async fn ask(&self, name: &str, a: &Map<String, Value>) -> Result<Value> {
+        let (me, name, a) = (self.clone(), name.to_string(), a.clone());
+        blocking(move || me.ask_now(&name, &a)).await
+    }
+
+    fn ask_now(&self, name: &str, a: &Map<String, Value>) -> Result<Value> {
+        let log = &self.log;
+        let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        let n = |k: &str| a.get(k).and_then(Value::as_u64);
+        Ok(match name {
+            "days" => {
+                let now = log.now();
+                let off = self
+                    .habits
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .1
+                    .offset(now)
+                    / 60_000;
+                json!({ "days": log.days(n("since").unwrap_or(0), n("until").unwrap_or(now + DAY), off)? })
+            }
+            "collections" => json!({ "collections": log.collections()?, "sorted": self.sorted()? }),
+            "tags" => json!({ "tags": log.tags()? }),
+            "storage" => keep::storage(&self.files, &keep_of(log, &log.me)?)?,
+            "versions" => json!({ "versions": log.versions(&s("thing"))? }),
+            "compare" => {
+                json!({ "lines": versions::compare(&s("a"), &s("b")).into_iter().map(|(c, t)| json!([c.to_string(), t])).collect::<Vec<_>>() })
+            }
+            "when" => {
+                let h = self.habits.read().unwrap_or_else(|e| e.into_inner()).clone();
+                json!({ "when": when(&s("text"), n("now").unwrap_or_else(|| log.now()), &h.1, &h.0) })
+            }
+            "folder" => self.folder(&s("thing"), &s("at"), n("limit").unwrap_or(500) as usize)?,
+            "where" => self.where_is(&s("thing"))?,
+            "days_left" => json!({ "days": log.days_left(n("removed").unwrap_or(0)) }),
+            "free" => {
+                let list = keep::could_go(&self.files, &keep_of(log, &log.me)?, None)?;
+                json!({ "files": list.len(), "bytes": list.iter().map(|f| f.size).sum::<u64>() })
+            }
+            "twice" => json!({ "groups": self.twice()? }),
+            "key" => {
+                // For the system's own safe, which asks for a fingerprint before it gives it back.
+                json!({ "key": hex(&self.seal.key()?) })
+            }
+            "blocks" => self.blocks(&s("thing"))?,
+            _ => return Err(CoreError::NotSupported("question")),
+        })
+    }
+
+    /// How many receipts, tickets, codes and places there are.
+    fn sorted(&self) -> Result<Value> {
+        let one = |q: crate::thing::Query| -> Result<u64> {
+            let mut n = 0;
+            let mut before: Option<String> = None;
+            loop {
+                let p = log_page(&self.log, &q, before.as_deref())?;
+                n += p.0;
+                before = p.1;
+                if before.is_none() {
+                    return Ok(n);
+                }
+            }
+        };
+        let fact = |f: &str| crate::thing::Query {
+            fact: Some(f.into()),
+            ..Default::default()
+        };
+        Ok(json!({
+            "receipts": one(fact("total"))?, "tickets": one(fact("seat"))?, "codes": one(fact("code"))?,
+            "places": one(crate::thing::Query { kinds: ["place".to_string()].into(), ..Default::default() })?,
+        }))
+    }
+
+    /// What is inside a folder, with what of it is here.
+    fn folder(&self, id: &str, at: &str, limit: usize) -> Result<Value> {
+        let t = self.thing(id)?.ok_or(CoreError::Missing)?;
+        let f = t.files().into_iter().find(|f| f.tree).ok_or(CoreError::Missing)?;
+        let tree = if f.sealed {
+            hidden::tree(&self.files, &self.seal, &f.root)
+        } else {
+            folder::read(&self.files, &f.root)
+        };
+        let tree = match tree {
+            Ok(t) => t,
+            Err(CoreError::Missing) => {
+                self.mover.need(&f.root, &[0])?;
+                return Ok(json!({ "here": false, "list": [] }));
+            }
+            Err(e) => return Err(e),
+        };
+        let all = folder::list(&tree, at);
+        let count = all.len();
+        let list: Vec<Value> = all
+            .into_iter()
+            .take(limit)
+            .map(|(name, n, size, e)| match e {
+                Some(e) => {
+                    let (have, of) = self.files.progress(&e.root).unwrap_or_default();
+                    let here = if of == 0 {
+                        self.files.whole(&e.root).unwrap_or(false) as u8 as f64
+                    } else {
+                        have as f64 / of as f64
+                    };
+                    json!({ "name": name, "size": size, "root": e.root, "path": e.p, "here": here })
+                }
+                None => json!({ "name": name, "size": size, "files": n }),
+            })
+            .collect();
+        Ok(
+            json!({ "here": true, "list": list, "count": count, "files": tree.files.len(), "size": tree.size(), "skipped": tree.skipped }),
+        )
+    }
+
+    /// Which device has how much of a thing.
+    fn where_is(&self, id: &str) -> Result<Value> {
+        let t = self.thing(id)?.ok_or(CoreError::Missing)?;
+        let (on, part) = keep::here(&self.files, id)?;
+        let total: u64 = t.files().iter().map(|f| f.all.unwrap_or(0) + f.size).sum();
+        let first = self.having()?;
+        let stays = match t.main() {
+            Some(f) => self.files.known(&f.root)?.is_some_and(|k| k.stays),
+            None => false,
+        };
+        let problem = match t.main() {
+            Some(f) => self.files.problem(&f.root)?.filter(|p| !p.starts_with("to:")),
+            None => None,
+        };
+        let mut out =
+            vec![json!({ "device": self.log.me, "part": part, "on": on, "original": t.by == self.log.me })];
+        for (d, have) in first {
+            let v = t.f.get(&format!("on/{d}")).cloned();
+            let part = if on.is_none() {
+                (d == t.by || have.contains_key(&t.by)) as u8 as f64
+            } else {
+                match &v {
+                    Some(v) if v["all"] == json!(true) => 1.0,
+                    Some(v) => (v["bytes"].as_u64().unwrap_or(0) as f64 / total.max(1) as f64).min(0.999),
+                    None => 0.0,
+                }
+            };
+            out.push(json!({ "device": d, "part": part, "on": v, "original": t.by == d }));
+        }
+        Ok(json!({ "devices": out, "stays": stays, "problem": problem, "size": total }))
+    }
+
+    /// Things that hold the same file, each group with the oldest first.
+    fn twice(&self) -> Result<Vec<Vec<String>>> {
+        let db = self.log.lock();
+        let mut q = db.prepare_cached(
+            "SELECT r.root, group_concat(t.id) FROM (SELECT root, item FROM roots WHERE role='main' AND size>0) r
+               JOIN (SELECT * FROM things ORDER BY at) t ON t.id=r.item WHERE t.removed=0 AND t.hidden=0 GROUP BY r.root HAVING COUNT(*)>1",
+        )?;
+        let rows = q.query_map([], |r| r.get::<_, String>(1))?;
+        let mut out = vec![];
+        for r in rows {
+            out.push(r?.split(',').map(str::to_string).collect());
+        }
+        Ok(out)
+    }
+
+    /// A saved page as blocks.
+    fn blocks(&self, id: &str) -> Result<Value> {
+        let t = self.thing(id)?.ok_or(CoreError::Missing)?;
+        let Some(f) = t.files().into_iter().find(|f| f.role == "page") else {
+            return Ok(json!({ "blocks": [] }));
+        };
+        let bytes = self.read(&f)?;
+        Ok(json!({ "blocks": serde_json::from_slice::<Value>(&bytes)? }))
+    }
+
+    /// All bytes of a small file, hidden or not.
+    pub fn read(&self, f: &FileRef) -> Result<Vec<u8>> {
+        let k = self.files.known(&f.root)?.filter(|k| k.whole);
+        let Some(k) = k else {
+            let all: Vec<u64> = (0..pieces(f.size).clamp(1, 8)).collect();
+            self.mover.need(&f.root, &all)?;
+            return Err(CoreError::Missing);
+        };
+        if f.sealed {
+            let p = hidden::open_for_now(&self.files, &self.seal, &f.root)?;
+            let b = std::fs::read(&p);
+            let _ = std::fs::remove_file(&p);
+            return Ok(b?);
+        }
+        Ok(std::fs::read(k.path)?)
+    }
+
+    /// The person did something here just now. Other devices are told once a minute at most.
+    pub fn using(&self) {
+        let now = self.log.now();
+        if now.saturating_sub(self.used_at.swap(now, Ordering::Relaxed)) < 60_000 {
+            return;
+        }
+        for (_, c) in self.node.linked() {
+            let n = self.node.clone();
+            tokio::spawn(async move {
+                let _ = n
+                    .ask(
+                        &c,
+                        &Msg::Do {
+                            what: json!({ "t": "using" }),
+                        },
+                    )
+                    .await;
+            });
+        }
+    }
+
+    /// Hands in devices found nearby, for tests and for phones.
+    pub fn near(&self, list: &[Heard]) {
+        near::heard(&self.node, list);
+    }
+}
+
+fn log_page(log: &Log, q: &crate::thing::Query, before: Option<&str>) -> Result<(u64, Option<String>)> {
+    let p = log.things(q, before, 500)?;
+    Ok((p.things.len() as u64, p.before))
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tokio::task::spawn_blocking(f).await.map_err(link)?
+}
+
+fn main_root(v: &Value) -> Option<String> {
+    files_of(Some(v))
+        .into_iter()
+        .find(|f| f.role == "main")
+        .map(|f| f.root)
+}
+
+pub fn phone(kind: &str) -> bool {
+    matches!(kind, "android" | "iphone" | "ipad")
+}
+
+fn kind_of_many(files: &[DropFile]) -> &'static str {
+    let kinds: HashSet<&str> = files
+        .iter()
+        .map(|f| kind_of_file(f.name.as_deref().or(f.path.as_deref()).unwrap_or("")))
+        .collect();
+    match (kinds.len(), kinds.iter().next()) {
+        (1, Some(k)) => k,
+        _ if kinds.iter().all(|k| matches!(*k, "photo" | "video")) => "photo",
+        _ => "file",
+    }
+}
+
+fn ways(s: &Settings, log: &Log) -> Ways {
+    Ways {
+        away: s.on(log, "away"),
+        relay: s.get(log, "relay").as_str().unwrap_or("").into(),
+        only_relay: false,
+    }
+}
+
+/// A list needs the start of long words only.
+fn trim(t: &mut Thing) {
+    for (k, most) in [("read", 300), ("text", 4000)] {
+        if let Some(Value::String(s)) = t.f.get_mut(k) {
+            if s.len() > most {
+                *s = s.chars().take(most).collect();
+            }
+        }
+    }
+    if let Some(Value::Array(a)) = t.f.get_mut("said") {
+        a.truncate(3);
+    }
+    t.f.retain(|k, _| !k.starts_with("ver/") && k != "boxes");
+}
+
+fn empty_dirs(top: &Path) {
+    for e in std::fs::read_dir(top).into_iter().flatten().flatten() {
+        if e.file_type().is_ok_and(|t| t.is_dir()) {
+            empty_dirs(&e.path());
+            let _ = std::fs::remove_dir(e.path());
+        }
+    }
+}

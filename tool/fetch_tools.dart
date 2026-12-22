@@ -11,8 +11,14 @@ class Tool {
 }
 
 const _tools = <String, Tool>{
-  'windows': Tool('ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip', 'a38f0e8a61686838186ac51e7b81afe3e23a5950b5e9346b38114689da8e02bc'),
-  'linux': Tool('ffmpeg-n8.1.3-1018-g945159fc5b-linux64-lgpl-8.1.tar.xz', '254dbd9798cfd2248168239121a3385f06c6d41919051ebe11a5317c2ac2af5e'),
+  'windows': Tool(
+    'ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip',
+    'a38f0e8a61686838186ac51e7b81afe3e23a5950b5e9346b38114689da8e02bc',
+  ),
+  'linux': Tool(
+    'ffmpeg-n8.1.3-1018-g945159fc5b-linux64-lgpl-8.1.tar.xz',
+    '254dbd9798cfd2248168239121a3385f06c6d41919051ebe11a5317c2ac2af5e',
+  ),
 };
 
 Future<void> main(List<String> args) async {

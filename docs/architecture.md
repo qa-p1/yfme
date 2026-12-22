@@ -92,7 +92,8 @@ lib/
 packages/yf_kit/        the look. Never edited here
 rust/
   Cargo.toml            workspace: core, bridge, saver, cli
-  core/src/             lib.rs log.rs thing.rs query.rs files.rs folder.rs keep.rs node.rs pair.rs near.rs lock.rs
+  core/src/             lib.rs log.rs thing.rs query.rs files.rs folder.rs keep.rs moves.rs node.rs pair.rs near.rs lock.rs hidden.rs
+                        engine.rs commands.rs
                         serve.rs seal.rs settings.rs time.rs facts.rs sums.rs remind.rs rules.rs versions.rs
                         backup.rs bring.rs take_out.rs page.rs gift.rs image_tools.rs pdf_tools.rs
                         clip/ (mod windows macos x11 wayland)  jobs/ (mod words speech meaning picture translate models)
@@ -194,9 +195,10 @@ this phone" on a collection adds to it. What is not kept shows its thumbnail, wh
 
 **Freeing space, without ever losing the last copy.** A device may let go of a file only like this:
 
-1. It asks connected devices `keep_ask {root}`. While its question is open, it answers `no` to the same question from others if its
-   own id is lower.
-2. A device that has the whole file, checked in the last 7 days or now, answers `yes`, and writes down that the asker counts on it.
+1. It asks connected devices `keep_ask {root}`. While its question is open, it never says `yes` about that file itself: it answers `no` if its
+   own id is lower, and else gives its own question up before it answers.
+2. A device that has the whole file in its own folder, checked in the last 7 days or now, answers `yes`, and writes down that the asker counts on
+   it. A file that stays where the person had it is never vouched for: they may move it.
 3. With one `yes`, the asker writes its `on/<device>` as gone, then removes the file.
 4. A device others count on may free the file only after a `yes` from someone else, like everyone.
 
@@ -241,12 +243,13 @@ then the joiner's hidden things are sealed again with the shower's key, both log
 |---|---|
 | `sync {have}` | `ops {have, ops, more}`, then the asker's `ops`, then `done`. At most 2,000 ops at a time. |
 | `list {root}` | `listed {size, bytes}`, then the hashes |
-| `piece {root, i}` | `sending {bytes}`, then the piece |
+| `piece {root, i, have}` | `sending {bytes}`, then the piece |
 | `who {roots}` | `has {roots: {root: pieces}}` |
 | `keep_ask {root}` | `yes` or `no {why}` |
-| `nudge {have}` | nothing. "I have something new": the other side syncs if it lacks it. Sent 50 ms after a change. |
+| `nudge {have, now}` | nothing. "I have something new": the other side syncs if it lacks it. Sent 50 ms after a change. |
 | `do {what}` | `ok` or `no {why}`. `what` is `open {thing, ms}`, `ring`, `print {thing}`, `run {rule, thing}`, `using`. |
 | `job_ask {thing, job}` | `yes` or `no`: "will you read this for me?" |
+| `key` | `key_is {key, wrapped}`: asked by a device whose copy of the chat's key is an old one, after two chats became one |
 
 `no {why: "gone"}` tells a removed device that it is out: it forgets the chat's key, removes its files and log, and starts at Main.
 Unknown questions get `no {why: "unknown"}`; unknown fields are ignored. A different major version says "Update yfme on Desk PC".

@@ -22,6 +22,20 @@ the spec's platform tables.
   - Translate: English to German, right words, but given two sentences at once it left one out. So one sentence at a time.
 - `pro_video_editor` edits on Android, iOS and macOS only. That is why Windows and Linux use `ffmpeg`.
 
+## Seen while building
+
+- 2026-12-22, freeing space. The plan's rule "answer `no` while your own question is open, if your own id is lower" can lose the last copy: A asks B, B
+  says yes, then B asks A while A has not let go yet, and A, with the higher id, says yes too. A simulation showed it. So a device with an open
+  question never says yes unless it gives that question up first. 20 runs of 10,000 random steps with 5 devices keep a whole copy.
+- 2026-12-22, a file that got its name (a rename) while a player read it looked "gone" for a moment and its pieces were forgotten. It is read again
+  from its new place now.
+- Added Rust libraries, each because the core needs it: `fs4` (free space on a disk; MIT or Apache-2.0), `futures-core` (the type for a streamed answer in
+  `axum`; MIT or Apache-2.0). For tests only: `tempfile`, `iroh-relay`, `reqwest`, `rustls`.
+- `flutter_inappwebview` 6.1.5 still names a ProGuard file that Android's build tools 9 refuse. `android.r8.proguardAndroidTxt.disallowed=false` in
+  `android/gradle.properties` lets it build.
+- `androidx.core` 1.19 needs Android 37 to build against, so `compileSdk` is 37.
+- `pro_video_editor` on Linux needs C++17, which clang 14 on Ubuntu 22.04 does not use by itself. It is set in `linux/CMakeLists.txt`.
+
 ## To prove first
 
 - iroh between two real networks, and an iPhone coming back from the background (L6).

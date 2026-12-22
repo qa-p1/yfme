@@ -17,6 +17,10 @@ pub struct Offer {
 }
 
 impl Offer {
+    /// How long it still works.
+    pub fn left(&self) -> Duration {
+        self.until.saturating_duration_since(Instant::now())
+    }
     pub fn new() -> Offer {
         Offer {
             secret: rand::random(),

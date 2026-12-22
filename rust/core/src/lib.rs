@@ -1,13 +1,24 @@
 //! The core of yfme, one per device: the log that every device shares, pairing, syncing, files of any
 //! size, search and everything the screens ask for.
 pub mod api;
+pub mod commands;
+pub mod engine;
+pub mod facts;
 pub mod files;
+pub mod folder;
+pub mod hidden;
+pub mod keep;
 pub mod lock;
 pub mod log;
+pub mod moves;
+pub mod near;
+pub mod node;
 pub mod pair;
 pub mod query;
 pub mod seal;
+pub mod serve;
 pub mod settings;
+pub mod sums;
 pub mod thing;
 pub mod time;
 pub mod versions;
