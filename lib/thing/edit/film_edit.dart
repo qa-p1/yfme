@@ -15,17 +15,12 @@ import '../../ui/pen.dart';
 import '../../ui/pen_canvas.dart';
 import '../../ui/sound_wave.dart';
 import '../../ui/thing_picture.dart';
+import '../draw/board.dart' show overPictureProvider;
 import 'crop_box.dart';
 import 'frame.dart';
 import 'pens.dart';
 import 'signature.dart';
 import 'trim_bar.dart';
-
-/// Lays a drawing over a video: a see-through picture of what is on a sheet. Tests put their own in its place.
-final overPictureProvider = Provider<Future<List<int>> Function(PenSheet)>(
-  (_) =>
-      (s) => penPicture(s, paper: false),
-);
 
 /// Edits a video or a sound.
 class FilmEdit extends ConsumerStatefulWidget {

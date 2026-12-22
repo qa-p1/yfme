@@ -13,7 +13,6 @@ import 'package:yfme/system/pick.dart';
 import 'package:yfme/thing/draw/board.dart';
 import 'package:yfme/thing/edit.dart';
 import 'package:yfme/thing/edit/crop_box.dart';
-import 'package:yfme/thing/edit/film_edit.dart' show overPictureProvider;
 import 'package:yfme/thing/edit/signature.dart';
 import 'package:yfme/thing/edit/trim_bar.dart';
 import 'package:yfme/ui/night.dart';

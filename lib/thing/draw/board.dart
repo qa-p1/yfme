@@ -21,6 +21,8 @@ class PenBoard extends StatefulWidget {
     required this.title,
     required this.onKeep,
     this.onWords,
+    this.words = false,
+    this.under,
     this.onMore,
     this.busy = false,
     this.back = true,
@@ -34,6 +36,12 @@ class PenBoard extends StatefulWidget {
 
   /// Turns what is written on it into text.
   final VoidCallback? onWords;
+
+  /// Shows its button, also while there is nothing to read.
+  final bool words;
+
+  /// A picture below the lines.
+  final Widget? under;
   final VoidCallback? onMore;
   final bool busy;
   final bool back;
@@ -43,7 +51,7 @@ class PenBoard extends StatefulWidget {
 }
 
 class _PenBoardState extends State<PenBoard> {
-  late bool _colors = widget.sheet.isEmpty;
+  late bool _colors = widget.sheet.isEmpty && widget.under == null;
 
   /// The sheet gets its shape with the first line, and stays the same sheet.
   final _canvas = GlobalKey();
@@ -75,7 +83,7 @@ class _PenBoardState extends State<PenBoard> {
     final pens = [
       undo,
       PenButtons(sheet: s, onPick: _pick),
-      if (widget.onWords != null)
+      if (widget.words)
         YfIconButton(icon: Ph.textAa, label: 'Turn into text', onTap: widget.onWords),
     ];
     final more = widget.onMore == null
@@ -164,6 +172,8 @@ class _PenBoardState extends State<PenBoard> {
     final canvas = PenCanvas(
       key: _canvas,
       sheet: widget.sheet,
+      under: widget.under,
+      dots: widget.under == null,
       onStart: () {
         if (_colors) setState(() => _colors = false);
       },
@@ -253,6 +263,12 @@ Future<bool> askLeave(BuildContext context, {String what = 'drawing'}) async =>
 
 /// Makes the picture of a sheet. Tests put their own in its place, because drawing one takes real time.
 final sheetPictureProvider = Provider<Future<List<int>> Function(PenSheet)>((_) => penPicture);
+
+/// The same without paper, to lie over a video or a picture.
+final overPictureProvider = Provider<Future<List<int>> Function(PenSheet)>(
+  (_) =>
+      (s) => penPicture(s, paper: false),
+);
 
 /// What lies beside the picture of a drawing, so that its lines can be changed later.
 List<int> sheetBytes(PenSheet s) => utf8.encode(jsonEncode(s.toJson()));

@@ -332,8 +332,27 @@ Future<bool> keepMade(
   if (version == null || !context.mounted) return false;
   final got = await ref.run(KeepEdit(t.id, made.path, made.name, version: version));
   if (got == null || !context.mounted) return false;
+  // What was read and heard belongs to the old file. The core does it again for the new one.
+  if (version) await readAgain(ref.read(coreProvider), t.id);
+  if (!context.mounted) return true;
   sayKept(context, str(got['value']), version ? 'The new version is in its place' : null);
   return true;
+}
+
+/// Words, their places and what was said were found in a file that is another one now.
+Future<void> readAgain(CoreApi core, String thing) async {
+  try {
+    await core.run(
+      SetFields(thing, const {
+        'job/words': null,
+        'job/speech': null,
+        'job/picture': null,
+        'boxes': null,
+      }),
+    );
+  } on AppFailure {
+    // The new version is kept all the same.
+  }
 }
 
 /// Says that something new is in the chat, with a way to it.
