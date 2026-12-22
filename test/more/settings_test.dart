@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide LockState;
-import 'package:yf_kit/yf_kit.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/log.dart';
 import 'package:yfme/more/about.dart';
