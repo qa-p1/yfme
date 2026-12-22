@@ -1,0 +1,22 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "note",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "title": "Cabin weekend",
+    "p/a": {
+      "o": "a",
+      "t": "p",
+      "s": "Bring the big pot."
+    },
+    "p/b": {
+      "o": "b",
+      "t": "check",
+      "s": "Firewood",
+      "done": false
+    }
+  },
+  "devices": 4,
+  "here": 1.0
+}

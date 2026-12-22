@@ -1,0 +1,28 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "drawing",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "title": "Cabin map",
+    "files": [
+      {
+        "role": "main",
+        "name": "Cabin map.png",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 215040,
+        "mime": "image/png",
+        "w": 1400,
+        "h": 1360
+      }
+    ],
+    "lines": {
+      "role": "",
+      "name": "lines.json",
+      "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "size": 4000
+    }
+  },
+  "devices": 4,
+  "here": 1.0
+}

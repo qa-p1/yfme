@@ -1,0 +1,17 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "sum",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "text": "20 USD in EUR",
+    "answer": {
+      "text": "17.24 EUR",
+      "value": 17.24,
+      "unit": "EUR",
+      "date": "2026-04-01"
+    }
+  },
+  "devices": 4,
+  "here": 1.0
+}

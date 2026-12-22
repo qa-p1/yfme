@@ -1,0 +1,16 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "event",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "title": "Dentist",
+    "remind": {
+      "at": 1775201040000,
+      "text": "Dentist"
+    },
+    "of": "ffeeddccbbaa99887766554433221100"
+  },
+  "devices": 4,
+  "here": 1.0
+}

@@ -1,0 +1,5 @@
+{
+  "t": "job.on",
+  "job": "translate:en-de",
+  "on": false
+}

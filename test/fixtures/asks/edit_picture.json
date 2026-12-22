@@ -1,0 +1,22 @@
+{
+  "name": "edit_picture",
+  "args": {
+    "thing": "00112233445566778899aabbccddeeff",
+    "file": 0,
+    "steps": [
+      {
+        "do": "turn",
+        "quarters": 1
+      },
+      {
+        "do": "crop",
+        "x": 0,
+        "y": 0,
+        "w": 0.5,
+        "h": 0.5
+      }
+    ],
+    "type": "jpeg",
+    "quality": 80
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "t": "do",
+  "device": "pc",
+  "what": {
+    "t": "open",
+    "thing": "00112233445566778899aabbccddeeff",
+    "ms": 18000
+  }
+}

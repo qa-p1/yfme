@@ -29,7 +29,8 @@ abstract interface class CoreApi {
   /// Gives the thing's id at once; its files follow.
   Future<String> drop(Drop d);
 
-  /// Does it. Throws `AppFailure`. Gives what the command has to say, mostly nothing.
+  /// Does it. Throws `AppFailure`. Gives what the command has to say, mostly nothing. One word or number, like the id
+  /// of a new collection, is under `value`.
   Future<Map<String, Object?>> run(Command c);
   Future<void> dispose();
 }

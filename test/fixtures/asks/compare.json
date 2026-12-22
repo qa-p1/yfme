@@ -1,0 +1,7 @@
+{
+  "name": "compare",
+  "args": {
+    "a": "one\ntwo",
+    "b": "one\nthree"
+  }
+}

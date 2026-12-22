@@ -1,0 +1,15 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "clip",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "clip": "colour",
+    "colour": "#9C2BB0",
+    "text": "#9c2bb0",
+    "app": "Browser",
+    "until": 1777710240000
+  },
+  "devices": 4,
+  "here": 1.0
+}

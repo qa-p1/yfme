@@ -1,0 +1,47 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "photo",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "files": [
+      {
+        "role": "main",
+        "name": "IMG_1.jpg",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 3145728,
+        "mime": "image/jpeg",
+        "w": 1200,
+        "h": 1800
+      },
+      {
+        "role": "thumb",
+        "name": "IMG_1.jpg",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 61440,
+        "mime": "image/jpeg",
+        "w": 480,
+        "h": 720
+      }
+    ],
+    "read": "Total 129.00",
+    "facts": [
+      {
+        "f": "total",
+        "v": "129.00"
+      },
+      {
+        "f": "warranty",
+        "v": "24"
+      }
+    ],
+    "boxes": {
+      "role": "",
+      "name": "boxes.json",
+      "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "size": 900
+    }
+  },
+  "devices": 4,
+  "here": 1.0
+}

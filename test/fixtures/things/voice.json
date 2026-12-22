@@ -1,0 +1,27 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "voice",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "title": "Car and dentist",
+    "files": [
+      {
+        "role": "main",
+        "name": "Voice.m4a",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 491520,
+        "mime": "audio/mp4",
+        "ms": 38000
+      }
+    ],
+    "said": [
+      {
+        "ms": 0,
+        "text": "Ask Sam about the car."
+      }
+    ]
+  },
+  "devices": 4,
+  "here": 1.0
+}

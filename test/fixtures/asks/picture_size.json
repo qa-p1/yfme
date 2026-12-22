@@ -1,0 +1,6 @@
+{
+  "name": "picture_size",
+  "args": {
+    "path": "/tmp/a.jpg"
+  }
+}

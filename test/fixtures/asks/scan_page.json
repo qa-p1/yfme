@@ -1,0 +1,25 @@
+{
+  "name": "scan_page",
+  "args": {
+    "path": "/tmp/a.jpg",
+    "corners": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "look": "paper"
+  }
+}

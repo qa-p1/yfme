@@ -1,0 +1,29 @@
+{
+  "things": [
+    {
+      "id": "00112233445566778899aabbccddeeff",
+      "kind": "text",
+      "at": 1775118240000,
+      "by": "pc",
+      "f": {
+        "text": "Wi-Fi at the cabin: pinecone-742"
+      },
+      "devices": 3,
+      "here": 1.0
+    },
+    {
+      "id": "00112233445566778899aabbccddeeff",
+      "kind": "list",
+      "at": 1775118240000,
+      "by": "phone",
+      "f": {
+        "title": "Shopping",
+        "text": "Tomatoes\nBasil",
+        "tick/67596613": true
+      },
+      "devices": 4,
+      "here": 1.0
+    }
+  ],
+  "before": "1775118240000|00112233445566778899aabbccddeeff"
+}

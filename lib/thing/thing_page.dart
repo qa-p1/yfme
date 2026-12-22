@@ -1,0 +1,67 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:yf_kit/yf_kit.dart';
+
+import '../core/core_api.dart';
+import '../core/live.dart';
+import '../ui/night.dart';
+import 'draw.dart';
+import 'file.dart';
+import 'link.dart';
+import 'note.dart';
+import 'photo.dart';
+import 'reel.dart';
+import 'voice.dart';
+
+/// Reads a thing and shows the page for its kind.
+class ThingPage extends ConsumerWidget {
+  const ThingPage({super.key, required this.thing, this.ms});
+
+  final String thing;
+
+  /// Where a video or a voice note begins to play.
+  final int? ms;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(thingProvider(thing));
+    // While it is read, and when it changes, the page before stays.
+    if (!t.hasValue && !t.hasError) return const YfPage(title: '', children: []);
+    final got = t.value;
+    if (got == null) {
+      return const YfPage(
+        title: '',
+        children: [
+          YfEmpty(
+            icon: Ph.trash,
+            title: 'It is not there any more',
+            detail: 'It may lie in Removed, where things stay for 30 days.',
+          ),
+        ],
+      );
+    }
+    return pageFor(got, ms: ms);
+  }
+}
+
+/// A kind that this version does not know, from a newer yfme, shows as a file.
+Widget pageFor(Thing t, {int? ms}) => switch (t.kind) {
+  'reel' || 'video' => Night(
+    child: ReelPage(thing: t.id, ms: ms),
+  ),
+  'photo' => Night(child: PhotoPage(thing: t.id)),
+  'voice' || 'sound' => Night(
+    child: VoicePage(thing: t.id, ms: ms),
+  ),
+  'link' => LinkPage(thing: t.id),
+  'drawing' => DrawPage(thing: t.id),
+  'text' ||
+  'note' ||
+  'list' ||
+  'code' ||
+  'sum' ||
+  'event' ||
+  'place' ||
+  'clip' => NotePage(thing: t.id),
+  _ => FilePage(thing: t.id),
+};

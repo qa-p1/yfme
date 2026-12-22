@@ -1,0 +1,18 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "place",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "title": "Parked here",
+    "text": "Level 2, near the lift",
+    "place": {
+      "lat": 54.9743,
+      "lon": -1.6087,
+      "metres": 100,
+      "name": "Parked here"
+    }
+  },
+  "devices": 4,
+  "here": 1.0
+}

@@ -1,0 +1,8 @@
+{
+  "t": "plugin.allow",
+  "id": "notion",
+  "permissions": [
+    "net:api.notion.com",
+    "secret:key"
+  ]
+}

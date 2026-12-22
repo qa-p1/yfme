@@ -1,0 +1,24 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "file",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "files": [
+      {
+        "role": "main",
+        "name": "Rent contract.pdf",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 2202009,
+        "mime": "application/pdf",
+        "count": 14
+      }
+    ],
+    "save": {
+      "state": "failed",
+      "code": "disk_full"
+    }
+  },
+  "devices": 4,
+  "here": 1.0
+}

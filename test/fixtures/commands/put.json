@@ -1,0 +1,13 @@
+{
+  "t": "put",
+  "thing": "00112233445566778899aabbccddeeff",
+  "fields": {
+    "text": "Basil\nPasta",
+    "tick/0a1b2c3d": true,
+    "p/a": {
+      "o": "a",
+      "t": "p",
+      "s": "Hello"
+    }
+  }
+}

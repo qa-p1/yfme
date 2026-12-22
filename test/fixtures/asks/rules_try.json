@@ -1,0 +1,13 @@
+{
+  "name": "rules_try",
+  "args": {
+    "rule": {
+      "id": "",
+      "when": {
+        "ext": "pdf"
+      },
+      "then": [],
+      "on": true
+    }
+  }
+}

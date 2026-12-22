@@ -1,0 +1,27 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "folder",
+  "at": 1775118240000,
+  "by": "pc",
+  "f": {
+    "title": "Studio project",
+    "files": [
+      {
+        "role": "main",
+        "name": "Studio project",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 98304,
+        "tree": true,
+        "count": 1204,
+        "all": 227633266688
+      }
+    ],
+    "on/pc": {
+      "files": 1204,
+      "bytes": 227633266688,
+      "all": true
+    }
+  },
+  "devices": 1,
+  "here": 0.0057
+}

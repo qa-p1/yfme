@@ -1,0 +1,8 @@
+{
+  "name": "translate",
+  "args": {
+    "text": "Hello",
+    "from": "en",
+    "to": "de"
+  }
+}

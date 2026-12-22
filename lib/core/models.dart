@@ -237,7 +237,7 @@ class Transfer extends Json {
     speed: whole(j['speed']),
     way: j['way'] == null ? LinkWay.none : LinkWay.of(j['way']),
     state: j['state'] == null ? TransferState.waiting : TransferState.of(j['state']),
-    why: j['why'] as String?,
+    why: j['problem'] as String?,
     files: whole(j['files']),
   );
   final String id;
@@ -266,7 +266,7 @@ class Transfer extends Json {
     'speed': speed,
     'way': way.code,
     'state': state.code,
-    if (why != null) 'why': why,
+    if (why != null) 'problem': why,
     'files': files,
   };
   Transfer copyWith({
@@ -601,7 +601,7 @@ class CoreState extends Json {
     settings: object(j['settings']),
     lock: j['lock'] == null ? const LockState() : LockState.fromJson(object(j['lock'])),
     gift: j['gift'] == null ? null : GiftNow.fromJson(object(j['gift'])),
-    backup: listOf(j['backup'], (x) => whole(x)),
+    backup: j['backup'] == null ? null : Steps.fromJson(object(j['backup'])),
     problem: j['problem'] as String?,
   );
   final Device me;
@@ -617,7 +617,7 @@ class CoreState extends Json {
   final Map<String, Object?> settings;
   final LockState lock;
   final GiftNow? gift;
-  final List<int>? backup;
+  final Steps? backup;
   final String? problem;
   bool get setUp => counts.things > 0 || devices.isNotEmpty || settings['set_up'] == true;
   Iterable<Device> get all => [me, ...devices];
@@ -641,7 +641,7 @@ class CoreState extends Json {
     'settings': settings,
     'lock': lock.toJson(),
     if (gift != null) 'gift': gift?.toJson(),
-    if (backup != null) 'backup': backup,
+    if (backup != null) 'backup': backup?.toJson(),
     if (problem != null) 'problem': problem,
   };
   CoreState copyWith({
@@ -674,7 +674,7 @@ class CoreState extends Json {
     settings: settings ?? this.settings,
     lock: lock ?? this.lock,
     gift: identical(gift, _same) ? this.gift : gift as GiftNow?,
-    backup: identical(backup, _same) ? this.backup : backup as List<int>?,
+    backup: identical(backup, _same) ? this.backup : backup as Steps?,
     problem: identical(problem, _same) ? this.problem : problem as String?,
   );
 }

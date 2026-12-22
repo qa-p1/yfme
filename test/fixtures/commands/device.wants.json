@@ -1,0 +1,6 @@
+{
+  "t": "device.wants",
+  "id": "pc",
+  "what": "clip",
+  "on": false
+}

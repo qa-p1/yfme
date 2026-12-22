@@ -1,0 +1,9 @@
+{
+  "t": "device.keep",
+  "id": "pc",
+  "keep": {
+    "mode": "recent",
+    "up_to": 52428800,
+    "limit": 536870912000
+  }
+}

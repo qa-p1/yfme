@@ -1,0 +1,8 @@
+{
+  "t": "frames",
+  "thing": "00112233445566778899aabbccddeeff",
+  "paths": [
+    "/tmp/1.jpg",
+    "/tmp/2.jpg"
+  ]
+}
