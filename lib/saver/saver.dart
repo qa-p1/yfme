@@ -18,7 +18,7 @@ import 'sign_ins.dart';
 import 'updates.dart';
 
 export 'models.dart' show LinkLook;
-export 'sign_ins.dart' show Site, SiteCookie, SignIns;
+export 'sign_ins.dart' show Site, SiteCookie, SignIns, signInSites;
 export 'updates.dart' show SaverUpdates, UpdateAnswer;
 
 /// What can be read out of a video or sound that is here: how large, how long, and one picture of it as a file.
@@ -45,7 +45,13 @@ class Saver {
     ],
     this.rest = const Duration(seconds: 2),
   }) : _now = now ?? DateTime.now,
-       resolver = Resolver(engine: engine, extractor: extractor, signIns: signIns, now: now);
+       resolver = Resolver(
+         engine: engine,
+         extractor: extractor,
+         signIns: signIns,
+         ready: updates.start,
+         now: now,
+       );
 
   /// The saver of the running app. [folder] is the data folder. [inside] reads a saved file (see
   /// `VideoTools.inside`): it is asked when the site gives no picture or no size.
@@ -93,7 +99,7 @@ class Saver {
   final _later = <String, ({Timer timer, String url, int tries})>{};
   final _helped = <String>{};
   final _subs = <StreamSubscription<Object?>>[];
-  Timer? _weekly;
+  final _looks = <Timer>[];
   int _busy = 0;
   bool _closed = false;
 
@@ -107,16 +113,18 @@ class Saver {
         }),
       )
       ..add(core.changed.listen((ids) => unawaited(_changed(ids))));
-    await engine.start();
+    try {
+      await engine.start();
+    } on EngineFailure catch (e) {
+      // Each link says so then. The rest of yfme goes on.
+      Log.error('saver: the engine did not start', e);
+    }
     // Python takes a moment. Nobody waits for it before a link comes.
     unawaited(updates.start().catchError((Object e) => Log.error('saver: not ready', e)));
-    _weekly = Timer.periodic(
-      const Duration(hours: 6),
-      (_) => unawaited(updates.check(quiet: true)),
-    );
-    Timer(const Duration(minutes: 1), () {
-      if (!_closed) unawaited(updates.check(quiet: true));
-    });
+    void newer([Timer? _]) => unawaited(updates.check(quiet: true));
+    _looks
+      ..add(Timer(const Duration(minutes: 1), newer))
+      ..add(Timer.periodic(const Duration(hours: 6), newer));
     await _tidy();
     await _pickUp();
   }
@@ -171,6 +179,7 @@ class Saver {
       await _save(job);
     } on _Stopped {
       // The thing is gone, or yfme closes. Then it goes on the next time.
+      if (job.gone) await _clear(job.thing);
     } on Object catch (e) {
       final f = e is AppFailure ? e : const AppFailure('cannot_save');
       if (e is! AppFailure) Log.error('saver: a link could not be saved', e);
@@ -659,7 +668,7 @@ class Saver {
   /// not here or cannot be read.
   Future<Set<String>> signedInWith(String browser) async {
     try {
-      await extractor.start();
+      await updates.start();
       return await extractor.signed(browser, SignIns.question);
     } on ExtractorFailure {
       throw const AppFailure('not_found');
@@ -707,7 +716,9 @@ class Saver {
   /// Stops everything. What is half done goes on after the next [start].
   Future<void> dispose() async {
     _closed = true;
-    _weekly?.cancel();
+    for (final t in _looks) {
+      t.cancel();
+    }
     for (final l in _later.values) {
       l.timer.cancel();
     }

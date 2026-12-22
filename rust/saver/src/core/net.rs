@@ -1,8 +1,9 @@
 //! Shared HTTP clients.
 
-use reqwest::{Client, RequestBuilder};
+use reqwest::{Client, RequestBuilder, Response};
 use std::sync::OnceLock;
 use std::time::Duration;
+use tokio_util::sync::CancellationToken;
 
 pub const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
 
@@ -67,6 +68,14 @@ pub fn with_headers(mut rb: RequestBuilder, headers: &[(String, String)]) -> Req
         rb = rb.header(k.as_str(), v.as_str());
     }
     rb
+}
+
+/// Asks, and stops waiting for the answer at once when it is not wanted any more.
+pub async fn send(ask: RequestBuilder, stop: &CancellationToken) -> anyhow::Result<Response> {
+    tokio::select! {
+        _ = stop.cancelled() => Err(NetError::Stopped.into()),
+        r = ask.send() => Ok(r?),
+    }
 }
 
 #[derive(Debug, thiserror::Error)]

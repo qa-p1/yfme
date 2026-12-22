@@ -5,7 +5,7 @@
 //! in a small state file next to the download, so a paused or interrupted
 //! download continues where it stopped.
 
-use super::net::{dl_client, status_error, with_headers, NetError};
+use super::net::{dl_client, send, status_error, with_headers, NetError};
 use super::progress::Ctl;
 use crate::core::lock;
 use anyhow::{anyhow, bail, Result};
@@ -47,6 +47,14 @@ fn load_state(dest: &Path) -> Option<State> {
 }
 
 fn save_state(dest: &Path, st: &State) {
+    // What counts as done has to be on the disk, also when the power goes.
+    let flushed = std::fs::OpenOptions::new()
+        .write(true)
+        .open(dest)
+        .and_then(|f| f.sync_data());
+    if flushed.is_err() {
+        return;
+    }
     let tmp = PathBuf::from(format!("{}.state.tmp", dest.display()));
     if let Ok(s) = serde_json::to_string(st) {
         if std::fs::write(&tmp, s).is_ok() {
@@ -87,11 +95,10 @@ pub async fn download(
     }
 
     // First request doubles as a probe: ask for everything from byte 0.
-    let resp = with_headers(dl_client().get(url), headers)
+    let ask = with_headers(dl_client().get(url), headers)
         .header("Range", "bytes=0-")
-        .header("Accept-Encoding", "identity")
-        .send()
-        .await?;
+        .header("Accept-Encoding", "identity");
+    let resp = send(ask, &ctl.cancel).await?;
     let status = resp.status().as_u16();
     if !(200..300).contains(&status) {
         bail!(status_error(status));
@@ -293,11 +300,10 @@ async fn fetch_chunk(
         attempt += 1;
         let mut written = 0u64;
         let res: Result<()> = async {
-            let resp = with_headers(dl_client().get(url), headers)
+            let ask = with_headers(dl_client().get(url), headers)
                 .header("Range", format!("bytes={}-{}", start, start + len - 1))
-                .header("Accept-Encoding", "identity")
-                .send()
-                .await?;
+                .header("Accept-Encoding", "identity");
+            let resp = send(ask, stop).await?;
             let status = resp.status().as_u16();
             if status != 206 {
                 bail!(status_error(status));
@@ -441,6 +447,45 @@ pub(crate) mod tests {
             srv.requests() - before <= st.done.len() - finished_first,
             "did not refetch finished chunks"
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_server_that_does_not_answer_can_be_left_at_once() {
+        let body = data(9 * 1024 * 1024);
+        let srv = serve(
+            body.clone(),
+            Behavior {
+                delay_ms: 30_000,
+                ..Default::default()
+            },
+        )
+        .await;
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("f.bin");
+        let begun = State {
+            total: body.len() as u64,
+            chunk: 4 << 20,
+            done: vec![true, false, false],
+        };
+        std::fs::write(&dest, &body).unwrap();
+        for state in [None, Some(&begun)] {
+            if let Some(s) = state {
+                save_state(&dest, s);
+            }
+            let ctl = Ctl::new();
+            let c2 = ctl.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                c2.cancel.cancel();
+            });
+            let from = std::time::Instant::now();
+            let e = download(&srv.url("/f"), &[], &dest, None, &ctl)
+                .await
+                .unwrap_err();
+            assert!(matches!(e.downcast_ref::<NetError>(), Some(NetError::Stopped)));
+            assert!(from.elapsed() < Duration::from_secs(5));
+            assert_eq!(load_state(&dest).as_ref(), state, "what was there still counts");
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

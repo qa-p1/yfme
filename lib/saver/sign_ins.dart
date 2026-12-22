@@ -158,7 +158,9 @@ class SignIns {
   final String folder;
   final Future<void> Function(String path, String text) _write;
   final DateTime Function() _now;
-  final _changes = StreamController<void>.broadcast();
+
+  // At once: whoever saves right after signing in must not get an old answer.
+  final _changes = StreamController<void>.broadcast(sync: true);
   List<_Line> _lines = const [];
   String? _browser;
   Future<void> _busy = Future.value();
@@ -280,7 +282,9 @@ class SignIns {
 
   /// One change after the other, so that two never write over each other.
   Future<void> _change(Future<void> Function() what) {
-    final mine = _busy.then((_) => what()).whenComplete(() => _changes.add(null));
+    final mine = _busy.then((_) => what()).whenComplete(() {
+      if (!_changes.isClosed) _changes.add(null);
+    });
     _busy = mine.catchError((Object _) {});
     return mine;
   }

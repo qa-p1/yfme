@@ -1,7 +1,7 @@
 //! Streams delivered in pieces: HLS playlists (with AES-128) and DASH
 //! fragment lists. Pieces are fetched several at a time and written in order.
 
-use super::net::{dl_client, page_client, status_error, with_headers, NetError};
+use super::net::{dl_client, page_client, send, status_error, with_headers, NetError};
 use super::progress::Ctl;
 use crate::core::lock;
 use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
@@ -225,7 +225,7 @@ async fn get_bytes(
             rb = rb.header("Range", format!("bytes={}-{}", off, off + len - 1));
         }
         let res: Result<Vec<u8>> = async {
-            let resp = rb.send().await?;
+            let resp = send(rb, cancel).await?;
             let status = resp.status().as_u16();
             if !(200..300).contains(&status) {
                 bail!(status_error(status));
@@ -340,13 +340,13 @@ pub async fn download(plan: &Plan, headers: &[(String, String)], dest: &Path, ct
         };
         match next {
             None => {
-                file.flush()?;
+                file.sync_data()?;
                 save(dest, &st);
                 bail!(NetError::Stopped);
             }
             Some(None) => break,
             Some(Some(Err(e))) => {
-                file.flush()?;
+                file.sync_data()?;
                 save(dest, &st);
                 return Err(e);
             }
@@ -360,7 +360,7 @@ pub async fn download(plan: &Plan, headers: &[(String, String)], dest: &Path, ct
                 let avg = st.bytes / written_pieces.max(1) as u64;
                 ctl.counter.set_total(avg * total_pieces as u64);
                 if written_pieces.is_multiple_of(8) {
-                    file.flush()?;
+                    file.sync_data()?;
                     save(dest, &st);
                 }
             }

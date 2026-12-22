@@ -20,6 +20,7 @@ import datetime
 import hashlib
 import hmac
 import importlib
+import importlib.util
 import io
 import itertools
 import json
@@ -278,6 +279,22 @@ _OURS = ('yt_dlp', 'yt_dlp_ejs', 'yt_dlp_plugins')
 _LARGEST_WHEEL = 200 * 1024 * 1024
 
 
+def _numbers(folder: str | None) -> tuple[int, ...]:
+    """The version of the yt-dlp in `folder`, or of the one in the app, without starting it. Empty if it cannot
+    be told."""
+    with contextlib.suppress(Exception):
+        home = (os.path.join(folder, 'yt_dlp') if folder
+                else next(iter(importlib.util.find_spec('yt_dlp').submodule_search_locations)))
+        for name in ('version.py', 'version.pyc'):
+            path = os.path.join(home, name)
+            if os.path.exists(path):
+                spec = importlib.util.spec_from_file_location('yfme_ytdlp_version', path)
+                about = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(about)
+                return tuple(int(n) for n in about.__version__.split('.'))
+    return ()
+
+
 def _offline(url: str) -> bool:
     return (os.environ.get('YFME_OFFLINE') == '1'
             and urllib.parse.urlsplit(url).hostname not in ('127.0.0.1', 'localhost'))
@@ -295,7 +312,8 @@ class Service:
         self._busy = 0
         self.folder: str | None = None
         self.js_ready = False
-        if newer:
+        # An update of the app can bring a newer yt-dlp than the one that was unpacked before.
+        if newer and _numbers(newer) >= _numbers(None):
             with contextlib.suppress(Exception):
                 self.use(newer)
         if not self.folder:

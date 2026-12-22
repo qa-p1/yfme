@@ -23,6 +23,7 @@ class Resolver {
     required this.engine,
     required this.extractor,
     required this.signIns,
+    this.ready,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now {
     _signs = signIns.changes.listen((_) => _known.clear());
@@ -30,6 +31,9 @@ class Resolver {
   final SaverEngine engine;
   final Extractor extractor;
   final SignIns signIns;
+
+  /// Starts yt-dlp the first time it is needed.
+  final Future<void> Function()? ready;
   final DateTime Function() _now;
   late final StreamSubscription<void> _signs;
 
@@ -113,6 +117,7 @@ class Resolver {
       const {'Generic', 'HTML5MediaEmbed'}.contains(m['site']);
 
   Future<Map<String, Object?>> _ask(String url) async {
+    await ready?.call();
     try {
       return await extractor.probe(url, cookies: signIns.cookieFile);
     } on ExtractorFailure catch (e) {

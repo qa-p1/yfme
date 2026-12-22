@@ -219,6 +219,18 @@ class NewerTest(unittest.TestCase):
         self.assertEqual((got['ytdlp'], got['newer'], got['js']), ('2099.01.01', True, True))
         self.assertEqual(self.svc.use(None), old)
 
+    def test_an_app_with_a_newer_one_uses_its_own(self):
+        newer = self.copy_of_real()
+        data = str(self.tmp / 'data')
+        try:
+            self.assertTrue(yfme_service.Service(data, newer=newer).info()['newer'])
+        finally:
+            self.svc.folder = newer
+            old = self.svc.use(None)
+        version = Path(newer) / 'yt_dlp' / 'version.py'
+        version.write_text(version.read_text().replace('2099.01.01', '2020.1.1'))
+        self.assertEqual(yfme_service.Service(data, newer=newer).info(), old)
+
     def test_one_that_does_not_start_changes_nothing(self):
         old = self.svc.info()
         for code in ('raise RuntimeError("no")', 'import nothing_like_this', 'def broken(:', 'import sys; sys.exit(3)', ''):

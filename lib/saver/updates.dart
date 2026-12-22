@@ -97,7 +97,10 @@ class SaverUpdates {
   }
 
   /// Starts the extractor with the newest one here. One that took the whole app down twice is not tried again.
-  Future<void> start() async {
+  Future<void> start() => _started ??= _start();
+  Future<void>? _started;
+
+  Future<void> _start() async {
     final v = _version;
     String? folder;
     if (v != null) {
@@ -143,7 +146,7 @@ class SaverUpdates {
 
   Future<UpdateAnswer> _check(bool quiet) async {
     try {
-      await extractor.start();
+      await start();
       final about = object(
         jsonDecode(utf8.decode(await _get(Uri.parse('$_index/yt-dlp/json'), 20 << 20))),
       );
