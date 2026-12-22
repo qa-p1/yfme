@@ -5,6 +5,8 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../core/log.dart';
+import '../system/notify.dart';
 import '../system/places.dart';
 import '../ui/say.dart';
 import '../ui/when_field.dart';
@@ -281,7 +283,22 @@ class _RemindPageState extends ConsumerState<RemindPage> {
     setState(() => _busy = false);
     if (done == null) return;
     if (r.place != null && _core.now.me.phone) await _rightToRing();
+    if (at != null || r.place != null) await _mayRing();
     if (mounted) _leave(at == null && r.place == null && r.on == null ? 'In your to-dos' : _line);
+  }
+
+  /// The system asks once, with the first reminder, when it is clear what for. Remember says so when the answer was no.
+  Future<void> _mayRing() async {
+    final notify = ref.read(notifyProvider);
+    if (notify == null) return;
+    try {
+      if (await notify.bell.right() == BellRight.none) await notify.bell.right(ask: true);
+    } on Object catch (e) {
+      Log.error('remind: asking for notifications', e);
+    }
+    if (!mounted) return;
+    ref.invalidate(bellRightProvider);
+    notify.again();
   }
 
   /// A phone may only ring at a place when it may know where it is while yfme is closed.

@@ -7,6 +7,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/phone_extras.dart';
 import '../ui/amounts.dart';
+import '../ui/copy_name.dart';
 import '../ui/say.dart';
 import '../ui/wide_page.dart';
 import 'copy_row.dart';

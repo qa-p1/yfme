@@ -21,8 +21,8 @@ const _parts = [
   (Ph.lightning, 'Rules', '/rules'),
 ];
 
-/// The computer's frame: the sidebar with every part, how much is in it, and the devices. Narrower than 860 it shows only
-/// the page.
+/// The computer's frame: the sidebar with every part, how much is in it, and the devices. Narrower than 860, and on a
+/// tablet, it shows only the page.
 class DeskFrame extends ConsumerWidget {
   const DeskFrame({super.key, required this.at, required this.child});
 
@@ -32,6 +32,10 @@ class DeskFrame extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Tablets have the menu behind the chat's button, and their whole width for the page.
+    if (!ref.now((s) => s.me.computer)) {
+      return Material(type: MaterialType.transparency, child: child);
+    }
     final wide = context.yfWide;
     final moving = wide && ref.now((s) => s.moving);
     // The name in the sidebar stands outside of any page's Scaffold, and text needs a Material.

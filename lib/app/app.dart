@@ -3,33 +3,55 @@ import 'dart:ui' show AppExitType;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../desk/drop_target.dart';
+import '../system/unlock.dart';
 import '../thing/thing_page.dart';
 import '../ui/pictures.dart';
 import '../ui/thing_pages.dart';
 import 'binding.dart';
 import 'boot.dart';
+import 'desk_shell.dart';
 import 'events.dart';
+import 'lock.dart';
 import 'pictures.dart';
 import 'router.dart';
+import 'services.dart';
+import 'ways_in.dart';
 
 final _light = yfTheme(YfBrand.yfme.light);
 final _dark = yfTheme(YfBrand.yfme.dark);
 
 /// Starts the core and shows the app, or says why it does not start. A device that was removed from its chat begins anew.
 class Start extends StatefulWidget {
-  const Start({super.key, this.boot = bootCore, this.showRunning = askRunning, this.quit = _quit});
+  const Start({
+    super.key,
+    this.boot = bootCore,
+    this.showRunning = askRunning,
+    this.quit = _quit,
+    this.services,
+    this.first,
+    this.overrides = const [],
+  });
 
   final Future<CoreApi> Function() boot;
+
+  /// What runs beside the screens. Null in small windows, which leave that to yfme's own.
+  final Future<AppServices> Function(CoreApi core)? services;
 
   /// Asks the yfme that runs already to show itself.
   final Future<bool> Function() showRunning;
   final Future<void> Function() quit;
+
+  /// As in [Yfme].
+  final String? first;
+  final List<Override> overrides;
 
   @override
   State<Start> createState() => _StartState();
@@ -39,6 +61,7 @@ Future<void> _quit() => ServicesBinding.instance.exitApplication(AppExitType.req
 
 class _StartState extends State<Start> {
   CoreApi? _core;
+  AppServices? _services;
   AppFailure? _failure;
   StreamSubscription<CoreState>? _gone;
 
@@ -51,11 +74,17 @@ class _StartState extends State<Start> {
   Future<void> _start() async {
     try {
       final core = await widget.boot();
+      final services = await widget.services?.call(core);
       if (!mounted) return core.dispose().ignore();
       setState(() {
         _core = core;
+        _services = services;
         _failure = null;
       });
+      // The first page comes first.
+      if (services != null) {
+        unawaited(WidgetsBinding.instance.endOfFrame.then((_) => services.start()));
+      }
       _gone = core.states.listen((s) {
         if (s.problem == 'gone') _again().ignore();
       });
@@ -70,7 +99,9 @@ class _StartState extends State<Start> {
   Future<void> _again() async {
     _gone?.cancel().ignore();
     final old = _core;
-    setState(() => _core = _failure = null);
+    final services = _services;
+    setState(() => _core = _services = _failure = null);
+    await services?.dispose();
     await old?.dispose();
     await _start();
   }
@@ -78,13 +109,21 @@ class _StartState extends State<Start> {
   @override
   void dispose() {
     _gone?.cancel().ignore();
+    _services?.dispose().ignore();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final core = _core;
-    if (core != null) return Yfme(key: ObjectKey(core), core: core);
+    if (core != null) {
+      return Yfme(
+        key: ObjectKey(core),
+        core: core,
+        first: widget.first,
+        overrides: [...widget.overrides, ...?_services?.overrides],
+      );
+    }
     return MaterialApp(
       title: 'yfme',
       debugShowCheckedModeBanner: false,
@@ -97,16 +136,19 @@ class _StartState extends State<Start> {
 
 /// The app on a core that runs.
 class Yfme extends StatelessWidget {
-  const Yfme({super.key, required this.core, this.first});
+  const Yfme({super.key, required this.core, this.first, this.overrides = const []});
 
   final CoreApi core;
 
   /// The address to begin at, for tests and for small windows.
   final String? first;
 
+  /// What this app has that no screen can make itself, like the saver; and the stand-ins of tests.
+  final List<Override> overrides;
+
   @override
   Widget build(BuildContext context) => ProviderScope(
-    overrides: [coreProvider.overrideWithValue(core)],
+    overrides: [coreProvider.overrideWithValue(core), ...overrides],
     retry: (_, _) => null,
     child: _Yfme(first: first),
   );
@@ -132,6 +174,13 @@ class _YfmeState extends ConsumerState<_Yfme> {
     super.dispose();
   }
 
+  double _beside(BuildContext context) =>
+      context.yfWide &&
+          isFramed(_router.routerDelegate.currentConfiguration.uri.path) &&
+          !ref.read(lockerProvider).covered
+      ? YfSize.sidebar + 32
+      : 0;
+
   @override
   Widget build(BuildContext context) {
     final (look, size, haptics) = ref.now(
@@ -156,7 +205,20 @@ class _YfmeState extends ConsumerState<_Yfme> {
           source: CorePictures(_core),
           child: ThingPages(
             page: _page,
-            child: CoreEvents(router: _router, child: child!),
+            child: CoreEvents(
+              router: _router,
+              child: WaysIn(
+                router: _router,
+                child: DeskShell(
+                  router: _router,
+                  // Outside the lock, so that dropping works while yfme is locked.
+                  child: DropArea(
+                    beside: _beside,
+                    child: AppLock(router: _router, child: child!),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

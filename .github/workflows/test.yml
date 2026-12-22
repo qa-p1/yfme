@@ -30,6 +30,7 @@ jobs:
       - run: flutter analyze
       - run: dart run tool/check_imports.dart
       - run: dart run packages/yf_kit/tool/kit.dart check
+      - run: dart run tool/fetch_tools.dart build/tools
       - run: flutter test
       - uses: actions/upload-artifact@v4
         if: always()

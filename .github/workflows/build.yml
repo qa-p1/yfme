@@ -60,6 +60,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: The newest Xcode here # pro_video_editor needs the kits of iOS 26 and macOS 26
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-apple-ios' }
       - uses: Swatinem/rust-cache@v2
@@ -86,6 +88,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: The newest Xcode here # pro_video_editor needs the kits of iOS 26 and macOS 26
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-apple-darwin,x86_64-apple-darwin' }
       - uses: Swatinem/rust-cache@v2

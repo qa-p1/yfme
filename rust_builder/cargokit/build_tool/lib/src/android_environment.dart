@@ -162,6 +162,9 @@ class AndroidEnvironment {
       // Recognized by main() so we know when we're acting as a wrapper
       '_CARGOKIT_NDK_LINK_TARGET': targetArg,
       '_CARGOKIT_NDK_LINK_CLANG': ccValue,
+      // yfme: bindgen (whisper) reads the headers of the phone, not those of this computer.
+      'BINDGEN_EXTRA_CLANG_ARGS_${target.rust.replaceAll('-', '_')}':
+          '$targetArg --sysroot=${path.join(path.dirname(toolchainPath), 'sysroot').replaceAll('\\', '/')}',
       'CARGOKIT_TOOL_TEMP_DIR': toolTempDir,
     };
   }

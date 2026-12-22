@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
+import '../chat/box.dart';
 import '../chat/chat.dart';
 import '../chat/drop.dart';
 import '../chat/first.dart';
@@ -14,6 +15,7 @@ import '../core/core_api.dart';
 import '../desk/frame.dart';
 import '../desk/picker.dart';
 import '../desk/popup.dart';
+import '../desk/shot.dart';
 import '../find/collection.dart';
 import '../find/collections.dart';
 import '../find/days.dart';
@@ -42,6 +44,7 @@ import '../thing/scan.dart';
 import '../thing/share.dart';
 import '../thing/thing_page.dart';
 import '../thing/voice.dart';
+import '../ui/kind_chips.dart';
 import '../ui/night.dart';
 
 typedef _Make = Widget Function(Map<String, String> path, Map<String, String> query);
@@ -53,8 +56,12 @@ final _alone = <String, _Make>{
   '/pair': (_, q) => PairPage(tab: q['tab']),
   '/share': (_, _) => const Night(child: SharePage()),
   '/scan': (_, _) => const Night(child: ScanPage()),
-  '/popup': (_, _) => const PopupPage(),
+  '/popup': (_, _) => const PopupPage(
+    things: ChatThings(shelf: Shelf.all, short: true),
+    box: ChatBox(paste: false),
+  ),
   '/picker': (_, _) => const Night(child: PickerPage()),
+  '/shot': (_, _) => const Night(child: ShotPage()),
 };
 
 /// Everything else. `:id` is a thing, a device or a collection.
@@ -95,11 +102,14 @@ final _framed = <String, _Make>{
   '/extras': (_, _) => const ExtrasPage(),
 };
 
+/// Whether this page stands inside the computer's frame.
+bool isFramed(String path) => !_alone.containsKey(path);
+
 /// All paths, for the test that opens every one.
 Iterable<String> get allRoutes => [..._alone.keys, ..._framed.keys];
 
 /// What a person without a chat can open: pairing, and bringing a backup back.
-const _before = {'/welcome', '/pair', '/backup', '/scan', '/popup', '/picker', '/share'};
+const _before = {'/welcome', '/pair', '/backup', '/scan', '/popup', '/picker', '/shot', '/share'};
 
 /// The way to every page. Until yfme is set up it begins at the welcome, then at the chat.
 GoRouter makeRouter(CoreApi core, {Listenable? setUp, String? first}) => GoRouter(

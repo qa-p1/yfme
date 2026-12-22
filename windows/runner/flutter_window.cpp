@@ -1,7 +1,9 @@
 #include "flutter_window.h"
 
+#include <algorithm>
 #include <optional>
 
+#include "desktop_multi_window/desktop_multi_window_plugin.h"
 #include "flutter/generated_plugin_registrant.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -25,10 +27,19 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  // The picker and the popup have engines of their own.
+  DesktopMultiWindowSetWindowCreatedCallback([](void* controller) {
+    RegisterPlugins(
+        reinterpret_cast<flutter::FlutterViewController*>(controller)->engine());
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+  // Started with the computer: only the tray.
+  const auto& words = project_.dart_entrypoint_arguments();
+  const bool hidden =
+      std::find(words.begin(), words.end(), "--hidden") != words.end();
+  flutter_controller_->engine()->SetNextFrameCallback([this, hidden]() {
+    if (!hidden) this->Show();
   });
 
   // Flutter can complete the first frame before the "show window" callback is

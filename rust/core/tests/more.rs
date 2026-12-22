@@ -214,9 +214,9 @@ async fn a_gift_near_and_far() {
         t["here"] == 1.0 && t["f"]["files"].is_array()
     })
     .await;
-    std::fs::write(src.path().join("a <b>.pdf"), vec![9u8; 100_000]).unwrap();
+    std::fs::write(src.path().join("a & b.pdf"), vec![9u8; 100_000]).unwrap();
     let file = a
-        .drop(json!({ "note": "secret note", "files": [{ "path": src.path().join("a <b>.pdf") }] }))
+        .drop(json!({ "note": "secret note", "files": [{ "path": src.path().join("a & b.pdf") }] }))
         .await;
     a.until("file", &file, |t| t["here"] == 1.0 && t["f"]["files"].is_array())
         .await;
@@ -229,7 +229,7 @@ async fn a_gift_near_and_far() {
     let g = a.run(json!({ "t": "gift.start", "thing": file })).await.unwrap();
     let url = local(g["url"].as_str().unwrap());
     let page = web.get(&url).send().await.unwrap().text().await.unwrap();
-    assert!(page.contains("a &lt;b&gt;.pdf") && !page.contains("<b>") && !page.contains("secret note"));
+    assert!(page.contains("a &amp; b.pdf") && !page.contains("a & b") && !page.contains("secret note"));
     let r = web
         .get(format!("{url}0/x?get"))
         .header("range", "bytes=99990-")
