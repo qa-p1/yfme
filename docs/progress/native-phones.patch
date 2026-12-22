@@ -1,0 +1,104 @@
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index 169e104..1a9d923 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -29,6 +29,8 @@
+     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
+     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
++    <!-- A backup goes into any folder or stick the person picks, as plain files. -->
++    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+@@ -58,7 +60,35 @@
+                 <action android:name="android.intent.action.MAIN"/>
+                 <category android:name="android.intent.category.LAUNCHER"/>
+             </intent-filter>
++            <intent-filter>
++                <action android:name="android.intent.action.VIEW"/>
++                <category android:name="android.intent.category.DEFAULT"/>
++                <category android:name="android.intent.category.BROWSABLE"/>
++                <data android:scheme="yfme"/>
++            </intent-filter>
++            <!-- yfme reads its links itself (lib/system/links.dart), so that a link to join asks first. -->
++            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+         </activity>
++        <service
++            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
++            android:foregroundServiceType="connectedDevice"
++            android:exported="false"/>
++        <receiver
++            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
++            android:exported="false"/>
++        <receiver
++            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
++            android:exported="false">
++            <intent-filter>
++                <action android:name="android.intent.action.BOOT_COMPLETED"/>
++                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
++                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
++                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
++            </intent-filter>
++        </receiver>
++        <receiver
++            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
++            android:exported="false"/>
+         <meta-data
+             android:name="flutterEmbedding"
+             android:value="2" />
+diff --git a/android/app/src/main/kotlin/io/github/qap1/yfme/MainActivity.kt b/android/app/src/main/kotlin/io/github/qap1/yfme/MainActivity.kt
+index 60a7ee0..829251c 100644
+--- a/android/app/src/main/kotlin/io/github/qap1/yfme/MainActivity.kt
++++ b/android/app/src/main/kotlin/io/github/qap1/yfme/MainActivity.kt
+@@ -1,5 +1,6 @@
+ package io.github.qap1.yfme
+ 
+-import io.flutter.embedding.android.FlutterActivity
++import io.flutter.embedding.android.FlutterFragmentActivity
+ 
+-class MainActivity : FlutterActivity()
++// Asking for the finger or the face needs a FragmentActivity.
++class MainActivity : FlutterFragmentActivity()
+diff --git a/ios/Runner/AppDelegate.swift b/ios/Runner/AppDelegate.swift
+index c30b367..1bbc0f6 100644
+--- a/ios/Runner/AppDelegate.swift
++++ b/ios/Runner/AppDelegate.swift
+@@ -1,5 +1,7 @@
+ import Flutter
+ import UIKit
++import flutter_local_notifications
++import workmanager_apple
+ 
+ @main
+ @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@@ -7,6 +9,16 @@ import UIKit
+     _ application: UIApplication,
+     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+   ) -> Bool {
++    // The buttons on a reminder, and catching up now and then, run in engines of their own.
++    FlutterLocalNotificationsPlugin.setPluginRegistrantCallback { registry in
++      GeneratedPluginRegistrant.register(with: registry)
++    }
++    UNUserNotificationCenter.current().delegate = self
++    WorkmanagerPlugin.setPluginRegistrantCallback { registry in
++      GeneratedPluginRegistrant.register(with: registry)
++    }
++    WorkmanagerPlugin.registerPeriodicTask(
++      withIdentifier: "io.github.qap1.yfme.catchup", earliestBeginInSeconds: 15 * 60)
+     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+   }
+ 
+diff --git a/ios/Runner/Info.plist b/ios/Runner/Info.plist
+index 508ae5f..dde9153 100644
+--- a/ios/Runner/Info.plist
++++ b/ios/Runner/Info.plist
+@@ -100,6 +100,8 @@
+ 	<array>
+ 		<string>io.github.qap1.yfme.catchup</string>
+ 	</array>
++	<key>FlutterDeepLinkingEnabled</key>
++	<false/>
+ 	<key>CFBundleURLTypes</key>
+ 	<array>
+ 		<dict>

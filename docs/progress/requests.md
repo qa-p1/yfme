@@ -21,14 +21,6 @@ From F3 to `rust/core`. The story already gives these, because a picture shows t
   heeded by the saver and is missing in `Settings::all`; the app takes "missing" as on.
 - `files_dir` when nobody set one: Settings then says "In yfme’s own folder" and cannot say where that is.
 
-For the app's start and frame:
-
-- `pubspec.yaml`: `- assets/about/` under `assets`. Without it Licences shows only the Dart packages, and the log says so.
-- `siteKeeperProvider.overrideWithValue(SaverSites(saver))` once the saver runs. Until then Sites says that the saver does not run.
-- `SetShortcuts()` once at each start on a computer. Settings calls it only after a change.
-- `followPhone(phone, core, open:, next:)`, and `PhoneExtras.secure(on:)` whenever `blur` changes.
-- `lock` and `lock_after` are only set by Settings. Locking after that time, and the lock over the app, belong to the frame.
-
 ## From B (S1 to S4)
 
 For the core:
@@ -42,15 +34,30 @@ For the core:
 - Where a file inside a folder lies on this device, to open it in its own app while the rest of the folder is elsewhere.
 - `attach` for a note's files (`role: 'part'`): it writes `image/jpeg` for everything, and tells nobody the new file.
 
-For the app's start:
-
-- `saveAgainProvider` should call `Saver.save` once the saver is started.
-
 For Android:
 
 - A channel `io.github.qap1.yfme/screen` with `can`, `start {path}` and `stop`. The tile in Drop is hidden until it answers.
 - Pictures on the clipboard, reading and putting. Only text can be used now.
 
-For the frame:
+## From C (Hidden, Backup, Friend, Rules, windows, start, reminders)
 
-- No sidebar on tablets. The chat has its own layout there, with the menu behind its button.
+For the native side:
+
+- `docs/progress/native-windows.patch` (Linux, Windows, macOS) and `native-phones.patch` (Android, iOS). Written against this tree, not built.
+- Windows and macOS installers: nothing registers the scheme `yfme` on Windows yet.
+- iOS: ringing at a place while yfme is closed needs `CLCircularRegion` in Swift.
+
+For the core:
+
+- The state after a failed `Unlock`: `lock.wait` comes only with the next change, so the app runs `Using` to get it.
+- `Unlock(key:)` should check that the key belongs to this chat, and say `wrong_password` if not.
+- `ask('bring_look')` for a zip: how many things are in it, before it is brought in.
+- How many photos of the camera roll were sent, for Rules.
+- `open` over the socket and in the command line: also an address (`yfme:` links), so that a second start can hand one over.
+- A picture for the drawing of a PDF comes as PNG; `attach` writes `image/jpeg` for it.
+
+For Welcome (B): a line "Bring a backup back" that opens `/backup?tab=restore`. It is on Pair now.
+
+For the packages: `dbus` as a dependency of our own, for the portal's screenshot on Wayland; `nativeapi` for `DragSource`, with which things
+can be dragged out of the chat to the desktop. Nothing does that yet, though `docs/spec.md` promises it (PCChat). Both are there already as
+parts of other packages.
