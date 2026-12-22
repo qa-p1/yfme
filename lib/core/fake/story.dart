@@ -483,6 +483,8 @@ void _yesterday(Story s) {
       ],
       'facts': [_fact('date', '2026-04-03', 4000)],
       'opened': ms(at(19, 16)),
+      // Stopped there, as its wave in the chat shows.
+      'played': 16000,
     })
     ..add('dentist', 'event', at(19, 15).add(const Duration(seconds: 20)), {
       'title': 'Dentist',
