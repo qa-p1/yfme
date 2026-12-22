@@ -2,7 +2,7 @@
 Type=Application
 Name=yfme
 Comment=One chat with yourself, on every device
-Exec=yfme %U
+Exec=yfme %u
 Icon=io.github.qap1.yfme
 Categories=Utility;Network;
 Terminal=false

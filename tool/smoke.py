@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Starts a built yfme and uses it once: its window opens, a text goes in through the command line and is found again.
+
+    tool/smoke.py <the app> <the yfme program beside it> [--picture shot.png] [--seconds 120]
+
+It has a chat of its own in a folder of its own, asks nothing from the network, and ends the yfme it started.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+TEXT = "The smoke test dropped this, violet-otter-42"
+WORDS = "violet otter"
+
+
+class Failed(Exception):
+    pass
+
+
+def picture(path):
+    """The screen as a PNG, where the system has a program for it. Gives whether there is one."""
+    if sys.platform == "win32":
+        script = (
+            "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
+            "$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds;"
+            "$i=New-Object System.Drawing.Bitmap $b.Width,$b.Height;"
+            "[System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size);"
+            "$i.Save($env:YFME_PICTURE)"
+        )
+        command = ["powershell", "-NoProfile", "-Command", script]
+    elif sys.platform == "darwin":
+        command = ["screencapture", "-x", path]
+    else:
+        command = ["import", "-window", "root", path]
+    if not shutil.which(command[0]):
+        return False
+    env = dict(os.environ, YFME_PICTURE=os.path.abspath(path))
+    done = subprocess.run(command, env=env, capture_output=True, timeout=60)
+    return done.returncode == 0 and os.path.exists(path)
+
+
+def colours(path):
+    """How many colours a picture has, or None when nothing here can count them."""
+    if not shutil.which("identify"):
+        return None
+    done = subprocess.run(["identify", "-format", "%k", path], capture_output=True, text=True, timeout=60)
+    return int(done.stdout) if done.returncode == 0 and done.stdout.strip().isdigit() else None
+
+
+def smoke(app, cli, seconds, shot):
+    folder = tempfile.mkdtemp(prefix="yfme-smoke-")
+    env = dict(os.environ, YFME_DIR=folder, YFME_OFFLINE="1")
+    log = open(os.path.join(folder, "smoke.log"), "w+b")
+    running = None
+
+    def ask(*words):
+        return subprocess.run(
+            [cli, "--json", "--dir", folder, *words], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60
+        )
+
+    def alive():
+        if running.poll() is not None:
+            raise Failed(f"yfme ended by itself with {running.returncode}")
+
+    try:
+        running = subprocess.Popen([app], env=env, stdout=log, stderr=subprocess.STDOUT)
+        end = time.monotonic() + seconds
+        # The command line opens the chat itself when no yfme holds it, and would be in the way of one that is still starting.
+        while not os.path.exists(os.path.join(folder, "log.db")):
+            alive()
+            if time.monotonic() > end:
+                raise Failed(f"yfme did not open its chat in {seconds} seconds")
+            time.sleep(0.2)
+        # Only a yfme that runs answers `open`.
+        while (r := ask("open", "chat")).returncode != 0:
+            alive()
+            if time.monotonic() > end:
+                raise Failed(f"yfme did not open in {seconds} seconds: {r.stderr.strip() or r.stdout.strip()}")
+            time.sleep(1)
+        print("It starts and its window answers.")
+
+        # A page needs a moment to be drawn. The picture is for a person to look at; one colour only means that nothing was drawn.
+        time.sleep(5)
+        alive()
+        if shot and picture(shot):
+            n = colours(shot)
+            print(f"The screen is in {shot}" + (f", with {n} colours." if n is not None else "."))
+            if n is not None and n < 50:
+                raise Failed("The window stayed empty")
+
+        if (r := ask("send", TEXT)).returncode != 0:
+            raise Failed(f"The text did not go in: {r.stderr.strip()}")
+        if (r := ask("find", WORDS)).returncode != 0 or TEXT not in r.stdout:
+            raise Failed(f"The text was not found: {r.stderr.strip() or r.stdout.strip()}")
+        print("A text goes in and is found.")
+        json.loads(r.stdout)
+        alive()
+
+        running.terminate()
+        try:
+            running.wait(20)
+        except subprocess.TimeoutExpired:
+            running.kill()
+            running.wait(20)
+        running = None
+        if (r := ask("find", WORDS)).returncode != 0 or TEXT not in r.stdout:
+            raise Failed(f"After the end the text is gone: {r.stderr.strip() or r.stdout.strip()}")
+        print("It ends, and the text is still there.")
+    except (Failed, subprocess.TimeoutExpired, OSError, ValueError) as e:
+        log.seek(0)
+        print(log.read().decode("utf-8", "replace")[-8000:], file=sys.stderr)
+        print(f"Smoke test: {e}", file=sys.stderr)
+        return 1
+    finally:
+        if running and running.poll() is None:
+            running.kill()
+            running.wait(20)
+        log.close()
+        shutil.rmtree(folder, ignore_errors=True)
+    return 0
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("app")
+    a.add_argument("cli")
+    a.add_argument("--picture")
+    a.add_argument("--seconds", type=int, default=120)
+    o = a.parse_args()
+    sys.exit(smoke(os.path.abspath(o.app), os.path.abspath(o.cli), o.seconds, o.picture))

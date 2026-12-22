@@ -9,7 +9,7 @@ import 'package:yfme/core/failure.dart';
 import 'package:yfme/system/films_system.dart';
 import 'package:yfme/system/video_tools.dart';
 
-/// What a phone would do. The real one runs in `docs/device-tests-saver.md`.
+/// What a phone would do. The real one runs in `docs/device-tests.md`.
 class FakeEditor extends ProVideoEditor {
   bool sound = true;
   ui.Size size = const ui.Size(1920, 1080);

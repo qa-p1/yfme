@@ -23,6 +23,8 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-latest
+    outputs:
+      own_key: ${{ steps.key.outputs.own }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -43,7 +45,26 @@ jobs:
           export SERIOUS_PYTHON_SITE_PACKAGES=$PWD/build/site-packages SERIOUS_PYTHON_APP=$PWD/build/python-app SERIOUS_PYTHON_ANDROID_EXTRACT_PACKAGES=certifi,yt_dlp_ejs
           flutter pub get
           dart run serious_python:main package python/src -p Android $PY_REQS --cleanup-packages
+      # Android installs a newer yfme over an older one only when both are signed with the same key. The maker's lies in the secrets of
+      # this repository. Without it a key made here signs it, and is thrown away.
+      - name: The key that signs it
+        id: key
+        env:
+          KEYSTORE: ${{ secrets.YFME_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/yfme.jks"
+            echo "own=true" >> $GITHUB_OUTPUT
+          else
+            echo "own=false" >> $GITHUB_OUTPUT
+            echo "::warning::YFME_KEYSTORE_B64 is not set. These APKs are signed with a key that is thrown away, so the next ones cannot be installed over them."
+          fi
       - name: Build
+        env:
+          YFME_KEYSTORE: ${{ steps.key.outputs.own == 'true' && format('{0}/yfme.jks', runner.temp) || '' }}
+          YFME_KEYSTORE_PASSWORD: ${{ secrets.YFME_KEYSTORE_PASSWORD }}
+          YFME_KEY_ALIAS: ${{ secrets.YFME_KEY_ALIAS }}
+          YFME_KEY_PASSWORD: ${{ secrets.YFME_KEY_PASSWORD }}
         run: |
           # The servers of Gradle and Maven say "too many" now and then.
           again() { "$@" || { sleep 60; "$@"; } || { sleep 180; "$@"; }; }
@@ -80,6 +101,15 @@ jobs:
         run: |
           flutter build ios --release --no-codesign -v > ios-build.log 2>&1 || { grep -E 'error|SEVERE' ios-build.log | grep -v 'error_' | tail -80; tail -40 ios-build.log; exit 1; }
           mkdir -p Payload && cp -R build/ios/iphoneos/Runner.app Payload/
+          # Nobody's name is in it. But the tools that install it read from the signature that the app and its parts share a folder.
+          APP=Payload/Runner.app
+          for part in ShareExtension KeyboardExtension WidgetExtension; do
+            [ -d "$APP/PlugIns/$part.appex" ] || { echo "$part is not in the app"; ls "$APP/PlugIns"; exit 1; }
+            codesign --force --sign - --entitlements "ios/$part/$part.entitlements" "$APP/PlugIns/$part.appex"
+          done
+          find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \;
+          codesign --force --sign - --entitlements ios/Runner/Runner.entitlements "$APP"
+          codesign --display --entitlements - "$APP" 2>&1 | grep -q group.io.github.qap1.yfme
           zip -qry yfme-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: ios, path: yfme-ios-unsigned.ipa }
@@ -112,6 +142,13 @@ jobs:
           codesign --force --deep --sign - "$APP"
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
           hdiutil create -volname yfme -srcfolder dmg -ov -format UDZO yfme-macos.dmg
+      - name: Smoke test
+        run: |
+          APP=build/macos/Build/Products/Release/yfme.app/Contents
+          python3 tool/smoke.py $APP/MacOS/yfme $APP/Resources/bin/yfme --picture smoke-macos.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: smoke-macos, path: smoke-macos.png, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: yfme-macos.dmg }
 
@@ -139,13 +176,38 @@ jobs:
           mkdir -p build/windows/x64/runner/Release/bin
           cp rust/target/release/yfme.exe build/windows/x64/runner/Release/bin/
           dart run tool/fetch_tools.dart build/windows/x64/runner/Release/bin
+          # A program looks for these beside itself, and a Windows without them is not rare.
+          for f in msvcp140 vcruntime140 vcruntime140_1; do cp build/windows/x64/runner/Release/$f.dll build/windows/x64/runner/Release/bin/; done
       - name: Zip and installer
         shell: pwsh
         run: |
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath yfme-windows-x64.zip
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DSrc="$PWD\build\windows\x64\runner\Release" /DOut="$PWD" windows\installer.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DSrc="$PWD\build\windows\x64\runner\Release" /DOut="$PWD" "/DVersion=$((Select-String -Path pubspec.yaml -Pattern '^version: ([0-9.]+)').Matches[0].Groups[1].Value)" windows\installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test
+        run: python tool/smoke.py build/windows/x64/runner/Release/yfme.exe build/windows/x64/runner/Release/bin/yfme.exe --picture smoke-windows.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: smoke-windows, path: smoke-windows.png, if-no-files-found: ignore }
+      - name: Install and uninstall
+        shell: pwsh
+        run: |
+          function Check($ok, $what) { if (-not $ok) { Write-Error $what; exit 1 } }
+          $at = "$env:RUNNER_TEMP\yfme"
+          Start-Process -Wait .\yfme-windows-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$at",'/TASKS=start,rightclick,path'
+          Check (Test-Path "$at\bin\yfme.exe") 'It was not installed'
+          Check ((Get-ItemProperty 'HKCU:\Software\Classes\yfme\shell\open\command').'(default)' -like "*$at*") 'yfme: links do not open it'
+          Check ([Environment]::GetEnvironmentVariable('Path', 'User') -like "*$at\bin*") 'The terminal does not find it'
+          python tool/smoke.py "$at\yfme.exe" "$at\bin\yfme.exe"
+          Check ($LASTEXITCODE -eq 0) 'The installed yfme does not work'
+          Start-Process -Wait "$at\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          for ($i = 0; $i -lt 30 -and (Test-Path "$at\yfme.exe"); $i++) { Start-Sleep 1 }
+          Check (-not (Test-Path "$at\yfme.exe")) 'It is still there'
+          Check (-not (Test-Path 'HKCU:\Software\Classes\yfme')) 'The yfme: links are still there'
+          Check (-not (Test-Path 'HKCU:\Software\Classes\Directory\shell\yfme')) 'The right-click entry is still there'
+          Check (-not (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').yfme) 'It still starts with Windows'
+          Check ([Environment]::GetEnvironmentVariable('Path', 'User') -notlike "*$at\bin*") 'The path is still there'
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: 'yfme-windows-*' }
 
@@ -173,7 +235,87 @@ jobs:
           B=build/linux/x64/release/bundle
           mkdir -p $B/bin && cp rust/target/release/yfme $B/bin/
           dart run tool/fetch_tools.dart $B/bin
-          cp linux/packaging/io.github.qap1.yfme.desktop linux/packaging/yfme.png $B/
-          tar -C build/linux/x64/release -czf yfme-linux-x64.tar.gz --transform 's,^bundle,yfme,' bundle
+      - name: Packages
+        run: |
+          sudo apt-get install -y -q patchelf dpkg-dev desktop-file-utils imagemagick x11-apps dbus-x11
+          desktop-file-validate linux/packaging/io.github.qap1.yfme.desktop
+          packaging/linux/pack.sh build/linux/x64/release/bundle "$(sed -n 's/^version: \([0-9.]*\).*/\1/p' pubspec.yaml)" out
+      - name: Smoke test
+        run: |
+          mkdir unpacked && tar -C unpacked -xzf out/yfme-linux-x64.tar.gz
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' python3 tool/smoke.py unpacked/yfme/yfme unpacked/yfme/bin/yfme --picture smoke-linux.png
+          sudo apt-get install -y -q ./out/yfme-linux-amd64.deb
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' python3 tool/smoke.py /usr/lib/yfme/yfme /usr/bin/yfme
+          sudo apt-get remove -y -q yfme && [ ! -e /usr/lib/yfme ]
+          APPIMAGE_EXTRACT_AND_RUN=1 out/yfme-linux-x86_64.AppImage --version
       - uses: actions/upload-artifact@v4
-        with: { name: linux, path: yfme-linux-x64.tar.gz }
+        if: always()
+        with: { name: smoke-linux, path: smoke-linux.png, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: 'out/yfme-linux-*' }
+
+  # The yfme program alone, for a Home device without a screen. It needs no library of a desktop.
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, arch: x64 }
+          - { os: ubuntu-22.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, key: cli }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q cmake clang
+      - name: Build
+        run: |
+          cargo build --release --manifest-path rust/Cargo.toml -p yfme
+          mkdir -p yfme && cp rust/target/release/yfme LICENSE yfme/ && cp docs/home.md yfme/README.md
+          tar --owner=0 --group=0 -czf yfme-cli-linux-${{ matrix.arch }}.tar.gz yfme
+      - name: Try it
+        env: { YFME_OFFLINE: '1' }
+        run: |
+          ldd yfme/yfme
+          if ldd yfme/yfme | grep -E 'not found|libX|libwayland|libgtk|libasound'; then echo "It needs a desktop"; exit 1; fi
+          yfme/yfme --dir "$RUNNER_TEMP/chat" send 'violet otter'
+          yfme/yfme --dir "$RUNNER_TEMP/chat" find otter
+      - uses: actions/upload-artifact@v4
+        with: { name: 'cli-${{ matrix.arch }}', path: 'yfme-cli-linux-*.tar.gz' }
+
+  # The names of the files stand on the site and in the texts too. test/tool/release_test.dart compares them.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, ios, macos, windows, linux, cli]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: got }
+      - name: Gather
+        run: |
+          mkdir files
+          find got -type f -name 'yfme-*' -exec cp {} files/ \;
+          for f in yfme-android-{arm64,arm32,x86_64,universal}.apk yfme-ios-unsigned.ipa yfme-windows-setup.exe yfme-windows-x64.zip yfme-macos.dmg \
+            yfme-linux-amd64.deb yfme-linux-x86_64.AppImage yfme-linux-x64.tar.gz yfme-cli-linux-{x64,arm64}.tar.gz; do
+            [ -s "files/$f" ] || { echo "$f is missing"; exit 1; }
+          done
+          python3 tool/altstore.py files/yfme-ios-unsigned.ipa "$GITHUB_REF_NAME" files/altstore.json
+          (cd files && sha256sum * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
+          python3 tool/release_text.py "$GITHUB_REF_NAME" text.md
+      - name: A draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ needs.android.outputs.own_key }}" != true ]; then
+            { echo '> [!WARNING]'; echo '> The APKs are signed with a key that was thrown away. A newer yfme cannot be installed over them. Set YFME_KEYSTORE_B64 and its companions and build again before this is published.'; echo; cat text.md; } > with.md && mv with.md text.md
+          fi
+          # Built again for the same tag: only a draft may be made anew, never what people already have.
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2> /dev/null); then
+            [ "$draft" = true ] || { echo "$GITHUB_REF_NAME is published already"; exit 1; }
+            gh release delete "$GITHUB_REF_NAME" --yes
+          fi
+          gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "yfme ${GITHUB_REF_NAME#v}" --notes-file text.md
