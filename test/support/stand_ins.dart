@@ -1,9 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:yfme/core/core_api.dart';
+import 'package:yfme/system/camera_box.dart';
 import 'package:yfme/system/open_file.dart';
 import 'package:yfme/system/paste.dart';
+import 'package:yfme/system/pick.dart';
 import 'package:yfme/system/recorder.dart';
+import 'package:yfme/system/screen_recorder.dart';
+import 'package:yfme/system/share_out.dart';
 import 'package:yfme/system/sound.dart';
 
 /// A microphone that hears what a test says.
@@ -76,6 +81,103 @@ class FakeSound extends SoundPlayer {
   Future<void> seek(Duration to) async => now.value = now.value.copyWith(at: to);
   @override
   Future<void> speed(double x) async => now.value = now.value.copyWith(speed: x);
+}
+
+/// Hands out what a test wants to be picked.
+class FakePicker implements Picker {
+  @override
+  bool hasContacts = true;
+  bool may = true;
+  List<DropFile> picks = const [DropFile(path: 'fake:/house/a.jpg')];
+  AppFailure? fails;
+  Place place = const Place(lat: 54.97, lon: -1.61, metres: 12);
+  final did = <String>[];
+
+  Future<List<DropFile>> _pick(String what) async {
+    did.add(what);
+    if (fails != null) throw fails!;
+    return picks;
+  }
+
+  @override
+  Future<List<DropFile>> photos() => _pick('photos');
+  @override
+  Future<List<DropFile>> videos() => _pick('videos');
+  @override
+  Future<List<DropFile>> files() => _pick('files');
+  @override
+  Future<DropFile?> folder() async {
+    did.add('folder');
+    return const DropFile(path: '/home/me/Project', folder: true);
+  }
+
+  @override
+  Future<bool> get mayReadContacts async => may;
+  @override
+  Future<Person?> contact() async =>
+      const Person(name: 'Sam Reed', lines: ['555 0100'], card: 'BEGIN:VCARD');
+  @override
+  Future<bool> get mayLocate async => may;
+  @override
+  Future<Place> here() async => fails == null ? place : throw fails!;
+  @override
+  Future<String> write(List<int> bytes, String ext) async => '/tmp/written.$ext';
+}
+
+/// A camera that sees nothing.
+class FakeCamera implements CameraBox {
+  FakeCamera({this.canUse = true});
+  @override
+  final bool canUse;
+  bool may = true;
+  bool refuses = false;
+  final did = <String>[];
+
+  @override
+  Future<bool> get allowed async => may;
+  @override
+  bool get canTurn => true;
+  @override
+  Future<void> open({bool front = false}) async {
+    if (refuses) throw const AppFailure('no_permission');
+    did.add(front ? 'front' : 'back');
+  }
+
+  @override
+  Widget view(BuildContext context) => const ColoredBox(color: Color(0xFF336699));
+  @override
+  Future<void> light(bool on) async => did.add('light $on');
+  @override
+  Future<String> photo() async => '/tmp/taken.jpg';
+  @override
+  Future<void> startFilm() async => did.add('film');
+  @override
+  Future<String> stopFilm() async => '/tmp/taken.mp4';
+  @override
+  Future<void> close() async {}
+}
+
+class FakeScreenRecorder implements ScreenRecorder {
+  ScreenWay how = ScreenWay.itself;
+  final did = <String>[];
+  @override
+  Future<ScreenWay> way() async => how;
+  @override
+  Future<void> start() async => did.add('start');
+  @override
+  Future<String?> stop() async {
+    did.add('stop');
+    return '/tmp/screen.mp4';
+  }
+}
+
+class FakeShare implements ShareOut {
+  @override
+  bool can = true;
+  final did = <(String, List<String>)>[];
+  @override
+  Future<void> share({String text = '', List<String> files = const [], Rect? from}) async =>
+      did.add((text, files));
 }
 
 /// Remembers what was opened.

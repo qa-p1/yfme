@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
@@ -35,4 +36,10 @@ Future<void> copyThing(BuildContext context, WidgetRef ref, String id) async {
   if (context.mounted) {
     showYfToast(context, ok ? 'Copied' : 'This phone can only copy text. Share it instead.');
   }
+}
+
+/// Off this page and back to the chat, also when an address opened it and there is nothing below.
+void backToChat(BuildContext context) {
+  final here = Navigator.of(context);
+  here.canPop() ? here.pop() : context.go('/chat');
 }

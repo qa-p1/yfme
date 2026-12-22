@@ -7,12 +7,14 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/next_drop.dart';
 import '../ui/kind_chips.dart';
 import '../ui/search_bar.dart';
 import '../ui/thing_card.dart';
 import '../ui/thing_list.dart';
 import 'beside.dart';
 import 'box.dart';
+import 'drop.dart';
 import 'first.dart';
 import 'kinds.dart';
 import 'picked.dart';
@@ -185,8 +187,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   }
 
   /// The drop box, or while things are picked what can be done with them.
-  Widget _below([Widget? box]) =>
-      ref.watch(pickedProvider).isNotEmpty ? const _PickedBar() : box ?? ChatBox(focus: _box);
+  Widget _below([Widget? box]) => ref.watch(pickedProvider).isNotEmpty
+      ? const _PickedBar()
+      : Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const ScreenRecordingCard(),
+            const _NextLine(),
+            box ?? ChatBox(focus: _box),
+          ],
+        );
 }
 
 /// The name, the devices and the way to everything else.
@@ -375,6 +386,41 @@ class _Trouble extends ConsumerWidget {
   }
 }
 
+/// What was chosen on Drop for the next thing, so that nobody wonders later why it is only on one device.
+class _NextLine extends ConsumerWidget {
+  const _NextLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final next = ref.watch(nextDropProvider);
+    if (next.isPlain) return const SizedBox.shrink();
+    final p = context.yf;
+    final to = ref.now((s) => s.nameOf(next.to));
+    final how = [
+      if (to.isNotEmpty) 'only for $to',
+      if (next.hide) 'hidden',
+      if (next.day) 'gone after a day',
+    ].join(', ');
+    return Row(
+      children: [
+        const SizedBox(width: YfSpace.s),
+        Expanded(
+          child: Text('The next one is $how', style: YfType.caption.copyWith(color: p.inkSoft)),
+        ),
+        // Else a screen reader takes it and the words beside it for one.
+        Semantics(
+          container: true,
+          child: YfIconButton(
+            icon: Ph.x,
+            label: 'Drop it as always',
+            onTap: ref.read(nextDropProvider.notifier).clear,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// In place of the drop box while things are picked.
 class _PickedBar extends ConsumerWidget {
   const _PickedBar();
@@ -392,10 +438,14 @@ class _PickedBar extends ConsumerWidget {
       child: Row(
         spacing: YfSpace.s,
         children: [
-          YfIconButton(
-            icon: Ph.x,
-            label: 'Pick nothing',
-            onTap: ref.read(pickedProvider.notifier).clear,
+          // Else a screen reader takes it and the words beside it for one.
+          Semantics(
+            container: true,
+            child: YfIconButton(
+              icon: Ph.x,
+              label: 'Pick nothing',
+              onTap: ref.read(pickedProvider.notifier).clear,
+            ),
           ),
           Expanded(
             child: Semantics(

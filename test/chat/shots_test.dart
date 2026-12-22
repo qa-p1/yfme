@@ -2,13 +2,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yfme/chat/box.dart';
 import 'package:yfme/chat/chat.dart';
+import 'package:yfme/chat/drop.dart';
+import 'package:yfme/chat/hold.dart';
 import 'package:yfme/chat/kinds.dart';
+import 'package:yfme/chat/menu.dart';
 import 'package:yfme/chat/welcome.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake_core.dart';
+import 'package:yfme/system/camera_box.dart';
 import 'package:yfme/system/open_file.dart';
+import 'package:yfme/system/screen_recorder.dart';
+import 'package:yfme/system/share_out.dart';
 import 'package:yfme/system/sound.dart';
 
+import '../support/checks.dart';
 import '../support/pump.dart';
 import '../support/shots.dart';
 import '../support/stand_ins.dart';
@@ -18,11 +25,42 @@ void main() {
   final stand = [
     soundProvider.overrideWithValue(FakeSound()),
     fileOpenerProvider.overrideWithValue(FakeOpener()),
+    shareOutProvider.overrideWithValue(FakeShare()),
   ];
 
   testWidgets('Main', (t) => shoot(t, 'Main', const WelcomePage(), core: FakeCore.empty()));
   testWidgets('First', (t) => shoot(t, 'First', const ChatPage(), core: FakeCore.empty()));
   testWidgets('Chat', (t) => shoot(t, 'Chat', const ChatPage(), overrides: stand));
+  testWidgets(
+    'Drop',
+    (t) => shoot(
+      t,
+      'Drop',
+      const Pushed(DropPage()),
+      size: const Size(390, 1060),
+      overrides: [
+        ...stand,
+        screenRecorderProvider.overrideWithValue(FakeScreenRecorder()),
+        cameraProvider.overrideWithValue(FakeCamera()),
+      ],
+    ),
+  );
+  testWidgets('Hold', (t) async {
+    // Its plugins are not on the picture.
+    final core = FakeCore.full()..story.plugins = [];
+    await shoot(
+      t,
+      'Hold',
+      const Pushed(HoldPage(things: ['pasta'])),
+      core: core,
+      size: const Size(390, 1000),
+      overrides: stand,
+    );
+  });
+  testWidgets(
+    'Menu',
+    (t) => shoot(t, 'Menu', const Pushed(MenuPage()), size: const Size(390, 940)),
+  );
   testWidgets('Kinds', (t) async {
     final core = FakeCore.full();
     final all = await core.things(

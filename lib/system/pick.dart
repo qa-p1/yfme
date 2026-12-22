@@ -1,0 +1,189 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_contacts/flutter_contacts.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+
+import '../core/core_api.dart';
+import '../core/log.dart';
+
+/// Somebody from the address book.
+class Person {
+  const Person({required this.name, this.lines = const [], this.card = ''});
+  final String name;
+
+  /// Numbers and addresses, one in a line.
+  final List<String> lines;
+
+  /// All of it as a vCard, which every address book reads.
+  final String card;
+}
+
+/// The system's own pickers. What was picked comes as files for a `Drop`; an empty list means that nothing was.
+abstract interface class Picker {
+  /// Whether there is an address book to pick from. Without one the person writes the contact down.
+  bool get hasContacts;
+
+  Future<List<DropFile>> photos();
+  Future<List<DropFile>> videos();
+  Future<List<DropFile>> files();
+  Future<DropFile?> folder();
+  Future<Person?> contact();
+
+  /// Whether yfme may look into the address book already.
+  Future<bool> get mayReadContacts;
+
+  /// Whether yfme may ask where this device is without the system asking the person first.
+  Future<bool> get mayLocate;
+
+  /// Where this device is now. Throws `no_permission` when the person or the system says no.
+  Future<Place> here();
+
+  /// Puts what was only in memory into a file, on its way into the chat.
+  Future<String> write(List<int> bytes, String ext);
+}
+
+final pickerProvider = Provider<Picker>((ref) => const SystemPicker());
+
+/// A folder of its own for what is only on its way into the chat.
+Future<Directory> passing() async =>
+    Directory(path.join((await getTemporaryDirectory()).path, 'yfme')).create(recursive: true);
+
+class SystemPicker implements Picker {
+  const SystemPicker();
+
+  @override
+  bool get hasContacts => Platform.isAndroid || Platform.isIOS;
+
+  @override
+  Future<List<DropFile>> photos() => _pick(FileType.image);
+  @override
+  Future<List<DropFile>> videos() => _pick(FileType.video);
+  @override
+  Future<List<DropFile>> files() => _pick(FileType.any);
+
+  Future<List<DropFile>> _pick(FileType type) async {
+    final picked = await FilePicker.pickFiles(
+      type: type,
+      // Any size, original quality: nothing is made smaller or turned into another format on the way.
+      darwinOptions: const DarwinOptions(
+        assetRepresentationMode: DarwinAssetRepresentationMode.current,
+      ),
+    );
+    return [for (final (i, f) in picked.indexed) await _take(f, i)];
+  }
+
+  /// On Android a picked file has only an address, which no other part of yfme can read. It is copied in pieces, so that
+  /// a film of many gigabytes never lies in memory. iPhones made a copy already, which is moved.
+  Future<DropFile> _take(PlatformFile f, int n) async {
+    final at = f.path;
+    if (at != null) return DropFile(path: at, name: f.name, take: Platform.isIOS);
+    final to = File(
+      path.join(
+        (await passing()).path,
+        '${DateTime.now().microsecondsSinceEpoch}-$n${path.extension(f.name)}',
+      ),
+    );
+    final out = to.openWrite();
+    try {
+      await out.addStream(f.readAsByteStream());
+      await out.close();
+    } on Object catch (e) {
+      Log.error('a picked file could not be read', e);
+      await out.close().catchError((Object _) => null);
+      if (to.existsSync()) await to.delete();
+      final full = e is FileSystemException && const {28, 112}.contains(e.osError?.errorCode);
+      throw AppFailure(full ? 'disk_full' : 'not_found');
+    }
+    return DropFile(path: to.path, name: f.name, take: true);
+  }
+
+  @override
+  Future<DropFile?> folder() async {
+    final at = await FilePicker.pickDirectory();
+    if (at == null) return null;
+    return at.scheme == 'file'
+        ? DropFile(path: at.toFilePath(), folder: true)
+        : DropFile(uri: '$at', folder: true);
+  }
+
+  @override
+  Future<Person?> contact() async {
+    try {
+      const wants = {
+        ContactProperty.name,
+        ContactProperty.phone,
+        ContactProperty.email,
+        ContactProperty.address,
+        ContactProperty.organization,
+        ContactProperty.website,
+      };
+      final may = await FlutterContacts.permissions.request(PermissionType.read);
+      if (may != PermissionStatus.granted && may != PermissionStatus.limited) {
+        throw const AppFailure('no_permission', why: 'contacts');
+      }
+      final c = await FlutterContacts.native.showPicker(properties: wants);
+      if (c == null) return null;
+      return Person(
+        name: c.displayName ?? [c.name?.first, c.name?.last].nonNulls.join(' '),
+        lines: [
+          for (final x in c.phones) x.number,
+          for (final x in c.emails) x.address,
+          for (final x in c.addresses) ?x.formatted?.replaceAll('\n', ', '),
+        ],
+        card: FlutterContacts.vCard.export(c),
+      );
+    } on PlatformException catch (e) {
+      Log.error('no contact', e);
+      throw const AppFailure('not_supported', why: 'contacts');
+    }
+  }
+
+  @override
+  Future<bool> get mayReadContacts async =>
+      switch (await FlutterContacts.permissions.check(PermissionType.read)) {
+        PermissionStatus.granted || PermissionStatus.limited => true,
+        _ => false,
+      };
+
+  @override
+  Future<String> write(List<int> bytes, String ext) async {
+    final to = File(
+      path.join((await passing()).path, '${DateTime.now().microsecondsSinceEpoch}.$ext'),
+    );
+    await to.writeAsBytes(bytes, flush: true);
+    return to.path;
+  }
+
+  @override
+  Future<bool> get mayLocate async => switch (await Geolocator.checkPermission()) {
+    LocationPermission.always || LocationPermission.whileInUse => true,
+    _ => false,
+  };
+
+  @override
+  Future<Place> here() async {
+    try {
+      var may = await Geolocator.checkPermission();
+      if (may == LocationPermission.denied) may = await Geolocator.requestPermission();
+      if (may == LocationPermission.denied ||
+          may == LocationPermission.deniedForever ||
+          !await Geolocator.isLocationServiceEnabled()) {
+        throw const AppFailure('no_permission', why: 'place');
+      }
+      final at = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(timeLimit: Duration(seconds: 20)),
+      );
+      return Place(lat: at.latitude, lon: at.longitude, metres: at.accuracy.round().clamp(20, 500));
+    } on AppFailure {
+      rethrow;
+    } on Object catch (e) {
+      Log.error('no place', e);
+      throw const AppFailure('not_supported', why: 'place');
+    }
+  }
+}
