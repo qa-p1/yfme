@@ -119,6 +119,13 @@ void main() {
         find.ancestor(of: find.text('Everything'), matching: find.byType(Scrollable)).first,
       );
       expect(scroll.position.maxScrollExtent, 0);
+      // Text without a Material above it gets a yellow line.
+      for (final text in t.widgetList<RichText>(
+        find.descendant(of: find.byType(YfWordmark), matching: find.byType(RichText)),
+      )) {
+        expect(text.text.style?.decoration, isNot(TextDecoration.underline));
+      }
+      expect(t.getSize(find.text('Reels and videos')).height, lessThan(24));
     });
 
     testWidgets('leads there and shows where one is', (t) async {

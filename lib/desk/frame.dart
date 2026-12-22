@@ -34,15 +34,19 @@ class DeskFrame extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final wide = context.yfWide;
     final moving = wide && ref.now((s) => s.moving);
-    return YfShell(
-      name: 'yfme',
-      live: moving,
-      // The kit's own items have no place for a number, so the footer holds the whole sidebar below the name.
-      items: const [],
-      index: -1,
-      onSelect: (_) {},
-      footer: wide ? DeskSidebar(at: at) : null,
-      child: child,
+    // The name in the sidebar stands outside of any page's Scaffold, and text needs a Material.
+    return Material(
+      type: MaterialType.transparency,
+      child: YfShell(
+        name: 'yfme',
+        live: moving,
+        // The kit's own items have no place for a number, so the footer holds the whole sidebar below the name.
+        items: const [],
+        index: -1,
+        onSelect: (_) {},
+        footer: wide ? DeskSidebar(at: at) : null,
+        child: child,
+      ),
     );
   }
 }
@@ -144,9 +148,11 @@ class _Item extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: YfSpace.m + 2, vertical: YfSpace.m),
         child: Row(
-          spacing: YfSpace.m,
+          // Tight, so that "Reels and videos" and its number fit on one line.
+          spacing: YfSpace.xs,
           children: [
             Icon(icon, size: 21, color: fg),
+            const SizedBox(width: YfSpace.xs),
             Expanded(
               child: Text(label, style: YfType.strong.copyWith(color: fg)),
             ),

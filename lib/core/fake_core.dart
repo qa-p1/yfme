@@ -88,6 +88,9 @@ class FakeCore implements CoreApi {
   /// Raises an event, as another device or the core itself would.
   void raise(CoreEvent e) => _events.add(e);
 
+  /// Puts the core into another state: `core.become((s) => s.copyWith(problem: 'gone'))`.
+  void become(CoreState Function(CoreState s) change) => _tell(state: change(now));
+
   @override
   Uri file(String root, String name) => Uri(scheme: 'fake', host: '', pathSegments: [root, name]);
 

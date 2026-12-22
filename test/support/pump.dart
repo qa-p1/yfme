@@ -83,9 +83,9 @@ Future<void> pumpScreen(
   await settle(t);
 }
 
-/// Lets answers arrive and short movements end. Not `pumpAndSettle`, which waits for ever for the tide.
+/// Lets answers arrive and a page slide in: one second. Not `pumpAndSettle`, which waits for ever for the tide.
 Future<void> settle(WidgetTester t) async {
-  for (var i = 0; i < 5; i++) {
+  for (var i = 0; i < 10; i++) {
     await t.pump(const Duration(milliseconds: 100));
   }
 }
