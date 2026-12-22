@@ -1,0 +1,24 @@
+{
+ "info": {
+  "id": "d",
+  "title": "A film",
+  "extractor_key": "SomeTv",
+  "webpage_url": "https://tv.example/d",
+  "formats": [
+   {
+    "format_id": "1",
+    "ext": "mp4",
+    "url": "https://tv.example/1.mpd",
+    "vcodec": "avc1",
+    "acodec": "mp4a",
+    "protocol": "https",
+    "has_drm": true
+   }
+  ]
+ },
+ "warnings": [],
+ "error": {
+  "code": "protected",
+  "message": "protected"
+ }
+}

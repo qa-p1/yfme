@@ -1,0 +1,251 @@
+{
+ "info": {
+  "_type": "playlist",
+  "id": "9",
+  "title": "NASA - Two views of the same launch",
+  "extractor_key": "Twitter",
+  "webpage_url": "https://x.com/NASA/status/9",
+  "entries": [
+   {
+    "id": "1",
+    "title": "NASA - Two views of the same launch #1",
+    "description": "Two views of the same launch",
+    "uploader": "NASA",
+    "uploader_id": "NASA",
+    "timestamp": 1750000000,
+    "duration": 20.0,
+    "extractor": "twitter",
+    "extractor_key": "Twitter",
+    "webpage_url": "https://x.com/NASA/status/9",
+    "http_headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    },
+    "thumbnails": [
+     {
+      "url": "https://video.twimg.example/1.jpg",
+      "width": 1280,
+      "height": 720
+     }
+    ],
+    "formats": [
+     {
+      "format_id": "hls-1",
+      "ext": "mp4",
+      "url": "https://video.twimg.example/1.m3u8",
+      "vcodec": "avc1.640020",
+      "acodec": "none",
+      "protocol": "m3u8_native",
+      "width": 1280,
+      "height": 720,
+      "tbr": 2176
+     },
+     {
+      "format_id": "http-832",
+      "ext": "mp4",
+      "url": "https://video.twimg.example/1-360.mp4",
+      "vcodec": null,
+      "acodec": null,
+      "protocol": "https",
+      "width": 640,
+      "height": 360,
+      "tbr": 832
+     },
+     {
+      "format_id": "http-2176",
+      "ext": "mp4",
+      "url": "https://video.twimg.example/1-720.mp4",
+      "vcodec": null,
+      "acodec": null,
+      "protocol": "https",
+      "width": 1280,
+      "height": 720,
+      "tbr": 2176
+     }
+    ]
+   },
+   {
+    "id": "2",
+    "title": "NASA - Two views of the same launch #2",
+    "description": "Two views of the same launch",
+    "uploader": "NASA",
+    "uploader_id": "NASA",
+    "timestamp": 1750000000,
+    "duration": 20.0,
+    "extractor": "twitter",
+    "extractor_key": "Twitter",
+    "webpage_url": "https://x.com/NASA/status/9",
+    "http_headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    },
+    "thumbnails": [
+     {
+      "url": "https://video.twimg.example/2.jpg",
+      "width": 1280,
+      "height": 720
+     }
+    ],
+    "formats": [
+     {
+      "format_id": "hls-1",
+      "ext": "mp4",
+      "url": "https://video.twimg.example/2.m3u8",
+      "vcodec": "avc1.640020",
+      "acodec": "none",
+      "protocol": "m3u8_native",
+      "width": 1280,
+      "height": 720,
+      "tbr": 2176
+     },
+     {
+      "format_id": "http-832",
+      "ext": "mp4",
+      "url": "https://video.twimg.example/2-360.mp4",
+      "vcodec": null,
+      "acodec": null,
+      "protocol": "https",
+      "width": 640,
+      "height": 360,
+      "tbr": 832
+     },
+     {
+      "format_id": "http-2176",
+      "ext": "mp4",
+      "url": "https://video.twimg.example/2-720.mp4",
+      "vcodec": null,
+      "acodec": null,
+      "protocol": "https",
+      "width": 1280,
+      "height": 720,
+      "tbr": 2176
+     }
+    ]
+   }
+  ]
+ },
+ "answer": {
+  "title": "NASA - Two views of the same launch",
+  "site": "Twitter",
+  "webpage_url": "https://x.com/NASA/status/9",
+  "caption": "Two views of the same launch",
+  "creator": "@NASA",
+  "posted": "2025-06-15",
+  "pictures": [
+   "https://video.twimg.example/1.jpg"
+  ],
+  "kind": "several",
+  "items": [
+   {
+    "title": "NASA - Two views of the same launch #1",
+    "caption": "Two views of the same launch",
+    "creator": "@NASA",
+    "site": "Twitter",
+    "webpage_url": "https://x.com/NASA/status/9",
+    "pictures": [
+     "https://video.twimg.example/1.jpg"
+    ],
+    "duration": 20.0,
+    "posted": "2025-06-15",
+    "formats": [
+     {
+      "format_id": "hls-1",
+      "ext": "mp4",
+      "protocol": "m3u8_native",
+      "url": "https://video.twimg.example/1.m3u8",
+      "vcodec": "avc1.640020",
+      "acodec": "none",
+      "width": 1280,
+      "height": 720,
+      "tbr": 2176,
+      "headers": {
+       "User-Agent": "Mozilla/5.0",
+       "Accept": "*/*"
+      }
+     },
+     {
+      "format_id": "http-832",
+      "ext": "mp4",
+      "protocol": "https",
+      "url": "https://video.twimg.example/1-360.mp4",
+      "width": 640,
+      "height": 360,
+      "tbr": 832,
+      "headers": {
+       "User-Agent": "Mozilla/5.0",
+       "Accept": "*/*"
+      }
+     },
+     {
+      "format_id": "http-2176",
+      "ext": "mp4",
+      "protocol": "https",
+      "url": "https://video.twimg.example/1-720.mp4",
+      "width": 1280,
+      "height": 720,
+      "tbr": 2176,
+      "headers": {
+       "User-Agent": "Mozilla/5.0",
+       "Accept": "*/*"
+      }
+     }
+    ]
+   },
+   {
+    "title": "NASA - Two views of the same launch #2",
+    "caption": "Two views of the same launch",
+    "creator": "@NASA",
+    "site": "Twitter",
+    "webpage_url": "https://x.com/NASA/status/9",
+    "pictures": [
+     "https://video.twimg.example/2.jpg"
+    ],
+    "duration": 20.0,
+    "posted": "2025-06-15",
+    "formats": [
+     {
+      "format_id": "hls-1",
+      "ext": "mp4",
+      "protocol": "m3u8_native",
+      "url": "https://video.twimg.example/2.m3u8",
+      "vcodec": "avc1.640020",
+      "acodec": "none",
+      "width": 1280,
+      "height": 720,
+      "tbr": 2176,
+      "headers": {
+       "User-Agent": "Mozilla/5.0",
+       "Accept": "*/*"
+      }
+     },
+     {
+      "format_id": "http-832",
+      "ext": "mp4",
+      "protocol": "https",
+      "url": "https://video.twimg.example/2-360.mp4",
+      "width": 640,
+      "height": 360,
+      "tbr": 832,
+      "headers": {
+       "User-Agent": "Mozilla/5.0",
+       "Accept": "*/*"
+      }
+     },
+     {
+      "format_id": "http-2176",
+      "ext": "mp4",
+      "protocol": "https",
+      "url": "https://video.twimg.example/2-720.mp4",
+      "width": 1280,
+      "height": 720,
+      "tbr": 2176,
+      "headers": {
+       "User-Agent": "Mozilla/5.0",
+       "Accept": "*/*"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

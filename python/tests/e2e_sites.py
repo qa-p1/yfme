@@ -96,7 +96,12 @@ def plan(info, want):
         return [part(vonly[-1]), part(m4a[0])], True, 'mp4'
     if muxed:
         f = muxed[-1]
-        return [part(f)], False, 'ts' if proto_kind(f) == 'hls' and f.get('ext') != 'mp4' else (f.get('ext') or 'mp4')
+        return [part(f)], False, 'mp4' if proto_kind(f) == 'hls' else (f.get('ext') or 'mp4')
+    # Picture and sound as two streams: the engine puts them into MP4 and joins them.
+    streams = [f for f in fmts if has_video(f) and small(f) and proto_kind(f) == 'hls']
+    sounds = [f for f in fmts if has_audio(f) and not has_video(f) and proto_kind(f) == 'hls']
+    if streams and sounds:
+        return [part(max(streams, key=lambda f: f.get('height') or 0)), part(sounds[-1])], True, 'mp4'
     return None
 
 
@@ -117,8 +122,8 @@ def main():
         status, detail = 'fail', ''
         try:
             info = svc.probe(url)
-            if info['kind'] == 'playlist':
-                info = svc.probe(info['entries'][0]['url'])
+            if info['kind'] == 'several':
+                info = next(i for i in info['items'] if i.get('formats'))
             p = plan(info, want)
             if not p:
                 status, detail = 'no plan', f"{len(info.get('formats') or [])} formats"

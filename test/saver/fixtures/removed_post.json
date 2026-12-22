@@ -1,0 +1,16 @@
+{
+ "info": {
+  "id": "gone",
+  "title": "youtube video #gone",
+  "extractor_key": "Youtube",
+  "webpage_url": "https://www.youtube.com/watch?v=gone",
+  "formats": []
+ },
+ "warnings": [
+  "[youtube] gone: Video unavailable. This video has been removed by the uploader"
+ ],
+ "error": {
+  "code": "unavailable",
+  "message": "[youtube] gone: Video unavailable. This video has been removed by the uploader"
+ }
+}

@@ -1,0 +1,118 @@
+{
+ "info": {
+  "id": "2",
+  "title": "Slow Sunday",
+  "uploader": "Forss",
+  "track": "Slow Sunday",
+  "artists": [
+   "Forss"
+  ],
+  "description": "Recorded in one take.",
+  "duration": 214.9,
+  "extractor": "soundcloud",
+  "extractor_key": "Soundcloud",
+  "webpage_url": "https://soundcloud.com/forss/slow-sunday",
+  "timestamp": 1590000000,
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*"
+  },
+  "thumbnails": [
+   {
+    "url": "https://i1.sndcdn.example/a-t500x500.jpg",
+    "width": 500,
+    "height": 500
+   },
+   {
+    "url": "https://i1.sndcdn.example/a-original.jpg",
+    "preference": 10
+   }
+  ],
+  "formats": [
+   {
+    "format_id": "hls_aac_160k",
+    "ext": "m4a",
+    "url": "https://cf-media.sndcdn.example/x.m4a/playlist.m3u8",
+    "vcodec": "none",
+    "acodec": "mp4a.40.2",
+    "protocol": "m3u8_native",
+    "abr": 160
+   },
+   {
+    "format_id": "hls_opus",
+    "ext": "opus",
+    "url": "https://cf-media.sndcdn.example/x.opus/playlist.m3u8",
+    "vcodec": "none",
+    "acodec": "opus",
+    "protocol": "m3u8_native",
+    "abr": 64
+   },
+   {
+    "format_id": "http_mp3_128",
+    "ext": "mp3",
+    "url": "https://cf-media.sndcdn.example/x.128.mp3",
+    "vcodec": "none",
+    "acodec": "mp3",
+    "protocol": "https",
+    "abr": 128
+   }
+  ]
+ },
+ "answer": {
+  "title": "Slow Sunday",
+  "caption": "Recorded in one take.",
+  "creator": "Forss",
+  "site": "Soundcloud",
+  "webpage_url": "https://soundcloud.com/forss/slow-sunday",
+  "pictures": [
+   "https://i1.sndcdn.example/a-original.jpg",
+   "https://i1.sndcdn.example/a-t500x500.jpg"
+  ],
+  "duration": 214.9,
+  "posted": "2020-05-20",
+  "track": "Slow Sunday",
+  "artist": "Forss",
+  "kind": "media",
+  "formats": [
+   {
+    "format_id": "hls_aac_160k",
+    "ext": "m4a",
+    "protocol": "m3u8_native",
+    "url": "https://cf-media.sndcdn.example/x.m4a/playlist.m3u8",
+    "vcodec": "none",
+    "acodec": "mp4a.40.2",
+    "abr": 160,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "hls_opus",
+    "ext": "opus",
+    "protocol": "m3u8_native",
+    "url": "https://cf-media.sndcdn.example/x.opus/playlist.m3u8",
+    "vcodec": "none",
+    "acodec": "opus",
+    "abr": 64,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "http_mp3_128",
+    "ext": "mp3",
+    "protocol": "https",
+    "url": "https://cf-media.sndcdn.example/x.128.mp3",
+    "vcodec": "none",
+    "acodec": "mp3",
+    "abr": 128,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   }
+  ]
+ }
+}

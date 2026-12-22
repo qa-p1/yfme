@@ -1,0 +1,15 @@
+{
+ "info": {
+  "id": "l",
+  "title": "Live now",
+  "extractor_key": "Youtube",
+  "webpage_url": "https://www.youtube.com/watch?v=l",
+  "live_status": "is_upcoming",
+  "formats": []
+ },
+ "warnings": [],
+ "error": {
+  "code": "unavailable",
+  "message": "live"
+ }
+}

@@ -1,0 +1,193 @@
+{
+ "info": {
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*",
+   "Referer": "https://www.instagram.com/"
+  },
+  "extractor": "Instagram",
+  "extractor_key": "Instagram",
+  "webpage_url": "https://www.instagram.com/reel/Cxyzreel001/",
+  "original_url": "https://www.instagram.com/reel/Cxyzreel001/?igsh=abc",
+  "id": "Cxyzreel001",
+  "title": "Video by nonna.cooks",
+  "description": "One-pot tomato pasta, 15 minutes\n400 g pasta, 600 g tomatoes.\nSave this for a lazy Sunday.",
+  "channel": "nonna.cooks",
+  "uploader": "Nonna Cooks",
+  "uploader_id": "123",
+  "timestamp": 1772870400,
+  "upload_date": "20260307",
+  "duration": 42.3,
+  "formats": [
+   {
+    "format_id": "0",
+    "ext": "mp4",
+    "url": "https://scontent.cdninstagram.example/reel-prog.mp4",
+    "vcodec": null,
+    "acodec": null,
+    "protocol": "https",
+    "width": 720,
+    "height": 1280,
+    "tbr": null
+   },
+   {
+    "format_id": "dash-v1",
+    "ext": "mp4",
+    "url": "https://scontent.cdninstagram.example/reel-v720.mp4",
+    "vcodec": "avc1.64001f",
+    "acodec": "none",
+    "protocol": "https",
+    "width": 720,
+    "height": 1280,
+    "tbr": 1500.2,
+    "filesize": 7932000
+   },
+   {
+    "format_id": "dash-v2",
+    "ext": "mp4",
+    "url": "https://scontent.cdninstagram.example/reel-v1080.mp4",
+    "vcodec": "avc1.640028",
+    "acodec": "none",
+    "protocol": "https",
+    "width": 1080,
+    "height": 1920,
+    "tbr": 3000.1,
+    "filesize": 15862500
+   },
+   {
+    "format_id": "dash-v3",
+    "ext": "mp4",
+    "url": "https://scontent.cdninstagram.example/reel-vp9.mp4",
+    "vcodec": "vp09.00.40.08",
+    "acodec": "none",
+    "protocol": "https",
+    "width": 1080,
+    "height": 1920,
+    "tbr": 2100.0,
+    "filesize": 11100000
+   },
+   {
+    "format_id": "dash-a",
+    "ext": "m4a",
+    "url": "https://scontent.cdninstagram.example/reel-a.m4a",
+    "vcodec": "none",
+    "acodec": "mp4a.40.5",
+    "protocol": "https",
+    "abr": 66.1,
+    "tbr": 66.1,
+    "filesize": 349500
+   }
+  ],
+  "thumbnails": [
+   {
+    "url": "https://scontent.cdninstagram.example/t640.jpg",
+    "width": 640,
+    "height": 1136,
+    "id": "0"
+   },
+   {
+    "url": "https://scontent.cdninstagram.example/t1080.jpg",
+    "width": 1080,
+    "height": 1920,
+    "id": "1"
+   }
+  ],
+  "thumbnail": "https://scontent.cdninstagram.example/t1080.jpg"
+ },
+ "answer": {
+  "title": "Video by nonna.cooks",
+  "caption": "One-pot tomato pasta, 15 minutes\n400 g pasta, 600 g tomatoes.\nSave this for a lazy Sunday.",
+  "creator": "@nonna.cooks",
+  "site": "Instagram",
+  "webpage_url": "https://www.instagram.com/reel/Cxyzreel001/",
+  "pictures": [
+   "https://scontent.cdninstagram.example/t1080.jpg",
+   "https://scontent.cdninstagram.example/t640.jpg"
+  ],
+  "duration": 42.3,
+  "posted": "2026-03-07",
+  "kind": "media",
+  "formats": [
+   {
+    "format_id": "0",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://scontent.cdninstagram.example/reel-prog.mp4",
+    "width": 720,
+    "height": 1280,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*",
+     "Referer": "https://www.instagram.com/"
+    }
+   },
+   {
+    "format_id": "dash-v1",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://scontent.cdninstagram.example/reel-v720.mp4",
+    "vcodec": "avc1.64001f",
+    "acodec": "none",
+    "width": 720,
+    "height": 1280,
+    "tbr": 1500.2,
+    "filesize": 7932000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*",
+     "Referer": "https://www.instagram.com/"
+    }
+   },
+   {
+    "format_id": "dash-v2",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://scontent.cdninstagram.example/reel-v1080.mp4",
+    "vcodec": "avc1.640028",
+    "acodec": "none",
+    "width": 1080,
+    "height": 1920,
+    "tbr": 3000.1,
+    "filesize": 15862500,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*",
+     "Referer": "https://www.instagram.com/"
+    }
+   },
+   {
+    "format_id": "dash-v3",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://scontent.cdninstagram.example/reel-vp9.mp4",
+    "vcodec": "vp09.00.40.08",
+    "acodec": "none",
+    "width": 1080,
+    "height": 1920,
+    "tbr": 2100.0,
+    "filesize": 11100000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*",
+     "Referer": "https://www.instagram.com/"
+    }
+   },
+   {
+    "format_id": "dash-a",
+    "ext": "m4a",
+    "protocol": "https",
+    "url": "https://scontent.cdninstagram.example/reel-a.m4a",
+    "vcodec": "none",
+    "acodec": "mp4a.40.5",
+    "tbr": 66.1,
+    "abr": 66.1,
+    "filesize": 349500,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*",
+     "Referer": "https://www.instagram.com/"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,334 @@
+{
+ "info": {
+  "id": "Music000001",
+  "title": "Forss - Slow Sunday (Official Video)",
+  "description": "",
+  "uploader": "Names, Inc.",
+  "channel": "Names, Inc.",
+  "duration": 600,
+  "extractor": "youtube",
+  "extractor_key": "Youtube",
+  "webpage_url": "https://www.youtube.com/watch?v=Music000001",
+  "timestamp": 1700000000,
+  "categories": [
+   "Music"
+  ],
+  "live_status": "not_live",
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*"
+  },
+  "thumbnails": [
+   {
+    "url": "https://i.ytimg.example/vi/x/hq.jpg",
+    "width": 480,
+    "height": 360,
+    "preference": -7
+   },
+   {
+    "url": "https://i.ytimg.example/vi_webp/x/maxres.webp",
+    "width": 1920,
+    "height": 1080,
+    "preference": 0
+   },
+   {
+    "url": "https://i.ytimg.example/vi/x/maxres.jpg",
+    "preference": -1
+   }
+  ],
+  "formats": [
+   {
+    "format_id": "sb0",
+    "ext": "mhtml",
+    "protocol": "mhtml",
+    "url": "https://i.ytimg.example/sb",
+    "vcodec": "none",
+    "acodec": "none"
+   },
+   {
+    "format_id": "139",
+    "ext": "m4a",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=139",
+    "vcodec": "none",
+    "acodec": "mp4a.40.5",
+    "protocol": "https",
+    "abr": 48,
+    "tbr": 48,
+    "filesize": 3660000
+   },
+   {
+    "format_id": "140",
+    "ext": "m4a",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=140",
+    "vcodec": "none",
+    "acodec": "mp4a.40.2",
+    "protocol": "https",
+    "abr": 129,
+    "tbr": 129,
+    "filesize": 9710000,
+    "format_note": "medium"
+   },
+   {
+    "format_id": "251",
+    "ext": "webm",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=251",
+    "vcodec": "none",
+    "acodec": "opus",
+    "protocol": "https",
+    "abr": 130,
+    "tbr": 130,
+    "filesize": 9800000
+   },
+   {
+    "format_id": "18",
+    "ext": "mp4",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=18",
+    "vcodec": "avc1.42001E",
+    "acodec": "mp4a.40.2",
+    "protocol": "https",
+    "width": 640,
+    "height": 360,
+    "tbr": 500,
+    "fps": 30,
+    "filesize": null
+   },
+   {
+    "format_id": "136",
+    "ext": "mp4",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=136",
+    "vcodec": "avc1.4d401f",
+    "acodec": "none",
+    "protocol": "https",
+    "width": 1280,
+    "height": 720,
+    "tbr": 1200,
+    "fps": 30,
+    "filesize": 90000000
+   },
+   {
+    "format_id": "137",
+    "ext": "mp4",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=137",
+    "vcodec": "avc1.640028",
+    "acodec": "none",
+    "protocol": "https",
+    "width": 1920,
+    "height": 1080,
+    "tbr": 2500,
+    "fps": 30,
+    "filesize": 187500000
+   },
+   {
+    "format_id": "248",
+    "ext": "webm",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=248",
+    "vcodec": "vp9",
+    "acodec": "none",
+    "protocol": "https",
+    "width": 1920,
+    "height": 1080,
+    "tbr": 1800,
+    "fps": 30,
+    "filesize": 135000000
+   },
+   {
+    "format_id": "401",
+    "ext": "mp4",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=401",
+    "vcodec": "av01.0.12M.08",
+    "acodec": "none",
+    "protocol": "https",
+    "width": 3840,
+    "height": 2160,
+    "tbr": 9000,
+    "fps": 30,
+    "filesize": 675000000
+   },
+   {
+    "format_id": "313",
+    "ext": "webm",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=313",
+    "vcodec": "vp9",
+    "acodec": "none",
+    "protocol": "https",
+    "width": 3840,
+    "height": 2160,
+    "tbr": 15000,
+    "fps": 30,
+    "filesize": 1125000000
+   }
+  ],
+  "track": "Slow Sunday",
+  "artists": [
+   "Forss"
+  ]
+ },
+ "answer": {
+  "title": "Forss - Slow Sunday (Official Video)",
+  "creator": "Names, Inc.",
+  "site": "Youtube",
+  "webpage_url": "https://www.youtube.com/watch?v=Music000001",
+  "pictures": [
+   "https://i.ytimg.example/vi/x/maxres.jpg",
+   "https://i.ytimg.example/vi/x/hq.jpg",
+   "https://i.ytimg.example/vi_webp/x/maxres.webp"
+  ],
+  "duration": 600,
+  "posted": "2023-11-14",
+  "track": "Slow Sunday",
+  "artist": "Forss",
+  "categories": [
+   "Music"
+  ],
+  "kind": "media",
+  "formats": [
+   {
+    "format_id": "139",
+    "ext": "m4a",
+    "protocol": "https",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=139",
+    "vcodec": "none",
+    "acodec": "mp4a.40.5",
+    "tbr": 48,
+    "abr": 48,
+    "filesize": 3660000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "140",
+    "ext": "m4a",
+    "protocol": "https",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=140",
+    "vcodec": "none",
+    "acodec": "mp4a.40.2",
+    "tbr": 129,
+    "abr": 129,
+    "filesize": 9710000,
+    "format_note": "medium",
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "251",
+    "ext": "webm",
+    "protocol": "https",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=251",
+    "vcodec": "none",
+    "acodec": "opus",
+    "tbr": 130,
+    "abr": 130,
+    "filesize": 9800000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "18",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=18",
+    "vcodec": "avc1.42001E",
+    "acodec": "mp4a.40.2",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "tbr": 500,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "136",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=136",
+    "vcodec": "avc1.4d401f",
+    "acodec": "none",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "tbr": 1200,
+    "filesize": 90000000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "137",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=137",
+    "vcodec": "avc1.640028",
+    "acodec": "none",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "tbr": 2500,
+    "filesize": 187500000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "248",
+    "ext": "webm",
+    "protocol": "https",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=248",
+    "vcodec": "vp9",
+    "acodec": "none",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "tbr": 1800,
+    "filesize": 135000000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "401",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=401",
+    "vcodec": "av01.0.12M.08",
+    "acodec": "none",
+    "width": 3840,
+    "height": 2160,
+    "fps": 30,
+    "tbr": 9000,
+    "filesize": 675000000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "313",
+    "ext": "webm",
+    "protocol": "https",
+    "url": "https://rr1.googlevideo.example/videoplayback?itag=313",
+    "vcodec": "vp9",
+    "acodec": "none",
+    "width": 3840,
+    "height": 2160,
+    "fps": 30,
+    "tbr": 15000,
+    "filesize": 1125000000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   }
+  ]
+ }
+}

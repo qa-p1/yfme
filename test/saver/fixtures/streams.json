@@ -1,0 +1,109 @@
+{
+ "info": {
+  "id": "76979871",
+  "title": "The mountain",
+  "uploader": "TSO",
+  "description": "Filmed in April.",
+  "duration": 62,
+  "extractor": "vimeo",
+  "extractor_key": "Vimeo",
+  "webpage_url": "https://vimeo.com/76979871",
+  "timestamp": 1382000000,
+  "thumbnail": "https://vod-adaptive.example/t.jpg",
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*"
+  },
+  "formats": [
+   {
+    "format_id": "hls-audio",
+    "ext": "mp4",
+    "url": "https://vod-adaptive.example/a.m3u8",
+    "vcodec": "none",
+    "acodec": "mp4a.40.2",
+    "protocol": "m3u8_native",
+    "tbr": 128
+   },
+   {
+    "format_id": "hls-720",
+    "ext": "mp4",
+    "url": "https://vod-adaptive.example/720.m3u8",
+    "vcodec": "avc1.64001f",
+    "acodec": "none",
+    "protocol": "m3u8_native",
+    "width": 1280,
+    "height": 720,
+    "tbr": 2200
+   },
+   {
+    "format_id": "hls-1080",
+    "ext": "mp4",
+    "url": "https://vod-adaptive.example/1080.m3u8",
+    "vcodec": "avc1.640028",
+    "acodec": "none",
+    "protocol": "m3u8_native",
+    "width": 1920,
+    "height": 1080,
+    "tbr": 4800
+   }
+  ]
+ },
+ "answer": {
+  "title": "The mountain",
+  "caption": "Filmed in April.",
+  "creator": "TSO",
+  "site": "Vimeo",
+  "webpage_url": "https://vimeo.com/76979871",
+  "pictures": [
+   "https://vod-adaptive.example/t.jpg"
+  ],
+  "duration": 62,
+  "posted": "2013-10-17",
+  "kind": "media",
+  "formats": [
+   {
+    "format_id": "hls-audio",
+    "ext": "mp4",
+    "protocol": "m3u8_native",
+    "url": "https://vod-adaptive.example/a.m3u8",
+    "vcodec": "none",
+    "acodec": "mp4a.40.2",
+    "tbr": 128,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "hls-720",
+    "ext": "mp4",
+    "protocol": "m3u8_native",
+    "url": "https://vod-adaptive.example/720.m3u8",
+    "vcodec": "avc1.64001f",
+    "acodec": "none",
+    "width": 1280,
+    "height": 720,
+    "tbr": 2200,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "hls-1080",
+    "ext": "mp4",
+    "protocol": "m3u8_native",
+    "url": "https://vod-adaptive.example/1080.m3u8",
+    "vcodec": "avc1.640028",
+    "acodec": "none",
+    "width": 1920,
+    "height": 1080,
+    "tbr": 4800,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   }
+  ]
+ }
+}

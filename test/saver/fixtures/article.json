@@ -1,0 +1,43 @@
+{
+ "info": {
+  "id": "news",
+  "title": "Harbour opens again",
+  "description": "Words about it",
+  "extractor": "html5",
+  "extractor_key": "HTML5MediaEmbed",
+  "webpage_url": "https://news.example/harbour",
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*"
+  },
+  "formats": [
+   {
+    "format_id": "0",
+    "ext": "mp4",
+    "url": "https://news.example/ad.mp4",
+    "vcodec": null,
+    "acodec": null,
+    "protocol": "https"
+   }
+  ]
+ },
+ "answer": {
+  "title": "Harbour opens again",
+  "caption": "Words about it",
+  "site": "HTML5MediaEmbed",
+  "webpage_url": "https://news.example/harbour",
+  "kind": "media",
+  "formats": [
+   {
+    "format_id": "0",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://news.example/ad.mp4",
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "info": {
+  "id": "odd",
+  "title": "Old broadcast",
+  "extractor": "oldsite",
+  "extractor_key": "OldSite",
+  "webpage_url": "https://old.example/1",
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*"
+  },
+  "formats": [
+   {
+    "format_id": "rtmp",
+    "ext": "flv",
+    "url": "rtmp://old.example/1",
+    "vcodec": "h264",
+    "acodec": "aac",
+    "protocol": "rtmp",
+    "height": 480
+   }
+  ]
+ },
+ "answer": {
+  "title": "Old broadcast",
+  "site": "OldSite",
+  "webpage_url": "https://old.example/1",
+  "kind": "media",
+  "formats": [
+   {
+    "format_id": "rtmp",
+    "ext": "flv",
+    "protocol": "rtmp",
+    "url": "rtmp://old.example/1",
+    "vcodec": "h264",
+    "acodec": "aac",
+    "height": 480,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   }
+  ]
+ }
+}

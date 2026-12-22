@@ -1,0 +1,28 @@
+{
+ "info": {
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*",
+   "Referer": "https://www.instagram.com/"
+  },
+  "extractor": "Instagram",
+  "extractor_key": "Instagram",
+  "webpage_url": "https://www.instagram.com/reel/Cprivate01/",
+  "original_url": "https://www.instagram.com/reel/Cprivate01/?igsh=abc",
+  "id": "Cprivate01",
+  "title": "Video by someone",
+  "formats": [],
+  "thumbnails": [
+   {
+    "url": "https://scontent.cdninstagram.example/p.jpg"
+   }
+  ]
+ },
+ "warnings": [
+  "[Instagram] Cprivate01: This content is only available for registered users who follow this account. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies"
+ ],
+ "error": {
+  "code": "login",
+  "message": "[Instagram] Cprivate01: This content is only available for registered users who follow this account"
+ }
+}

@@ -1,0 +1,148 @@
+{
+ "info": {
+  "id": "700",
+  "title": "Wait for it #cat",
+  "description": "Wait for it #cat #fyp",
+  "uploader": "catsofporto",
+  "channel": "Cats of Porto",
+  "track": "original sound",
+  "artists": [
+   "Cats of Porto"
+  ],
+  "duration": 13,
+  "extractor": "TikTok",
+  "extractor_key": "TikTok",
+  "webpage_url": "https://www.tiktok.com/@catsofporto/video/700",
+  "timestamp": 1760000000,
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*",
+   "Referer": "https://www.tiktok.com/"
+  },
+  "cookies": "tt_chain_token=abc; Domain=.tiktok.com; Path=/; Secure",
+  "thumbnails": [
+   {
+    "url": "https://p16.tiktokcdn.example/cover.image",
+    "preference": -1
+   },
+   {
+    "url": "https://p16.tiktokcdn.example/dynamic.image",
+    "preference": -2
+   }
+  ],
+  "formats": [
+   {
+    "format_id": "download",
+    "ext": "mp4",
+    "url": "https://v16.tiktokcdn.example/wm.mp4",
+    "vcodec": "h264",
+    "acodec": "aac",
+    "protocol": "https",
+    "width": 576,
+    "height": 1024,
+    "tbr": 800,
+    "filesize": 1500000,
+    "format_note": "watermarked",
+    "quality": -2
+   },
+   {
+    "format_id": "h264_540p_1",
+    "ext": "mp4",
+    "url": "https://v16.tiktokcdn.example/540.mp4",
+    "vcodec": "h264",
+    "acodec": "aac",
+    "protocol": "https",
+    "width": 576,
+    "height": 1024,
+    "tbr": 900,
+    "filesize": 1600000
+   },
+   {
+    "format_id": "bytevc1_1080p_1",
+    "ext": "mp4",
+    "url": "https://v16.tiktokcdn.example/1080.mp4",
+    "vcodec": "h265",
+    "acodec": "aac",
+    "protocol": "https",
+    "width": 1080,
+    "height": 1920,
+    "tbr": 1500,
+    "filesize": 2500000
+   }
+  ]
+ },
+ "answer": {
+  "title": "Wait for it #cat",
+  "caption": "Wait for it #cat #fyp",
+  "creator": "@catsofporto",
+  "site": "TikTok",
+  "webpage_url": "https://www.tiktok.com/@catsofporto/video/700",
+  "pictures": [
+   "https://p16.tiktokcdn.example/cover.image",
+   "https://p16.tiktokcdn.example/dynamic.image"
+  ],
+  "duration": 13,
+  "posted": "2025-10-09",
+  "track": "original sound",
+  "artist": "Cats of Porto",
+  "kind": "media",
+  "formats": [
+   {
+    "format_id": "download",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://v16.tiktokcdn.example/wm.mp4",
+    "vcodec": "h264",
+    "acodec": "aac",
+    "width": 576,
+    "height": 1024,
+    "tbr": 800,
+    "filesize": 1500000,
+    "format_note": "watermarked",
+    "quality": -2,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*",
+     "Referer": "https://www.tiktok.com/",
+     "Cookie": "tt_chain_token=abc"
+    }
+   },
+   {
+    "format_id": "h264_540p_1",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://v16.tiktokcdn.example/540.mp4",
+    "vcodec": "h264",
+    "acodec": "aac",
+    "width": 576,
+    "height": 1024,
+    "tbr": 900,
+    "filesize": 1600000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*",
+     "Referer": "https://www.tiktok.com/",
+     "Cookie": "tt_chain_token=abc"
+    }
+   },
+   {
+    "format_id": "bytevc1_1080p_1",
+    "ext": "mp4",
+    "protocol": "https",
+    "url": "https://v16.tiktokcdn.example/1080.mp4",
+    "vcodec": "h265",
+    "acodec": "aac",
+    "width": 1080,
+    "height": 1920,
+    "tbr": 1500,
+    "filesize": 2500000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*",
+     "Referer": "https://www.tiktok.com/",
+     "Cookie": "tt_chain_token=abc"
+    }
+   }
+  ]
+ }
+}

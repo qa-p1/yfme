@@ -1,0 +1,41 @@
+{
+ "info": {
+  "_type": "playlist",
+  "id": "PL1",
+  "title": "Holiday",
+  "uploader": "Names, Inc.",
+  "extractor_key": "YoutubeTab",
+  "webpage_url": "https://www.youtube.com/playlist?list=PL1",
+  "entries": [
+   {
+    "_type": "url",
+    "ie_key": "Youtube",
+    "id": "0",
+    "url": "https://www.youtube.com/watch?v=0",
+    "title": "Day 0"
+   },
+   {
+    "_type": "url",
+    "ie_key": "Youtube",
+    "id": "1",
+    "url": "https://www.youtube.com/watch?v=1",
+    "title": "Day 1"
+   },
+   {
+    "_type": "url",
+    "ie_key": "Youtube",
+    "id": "2",
+    "url": "https://www.youtube.com/watch?v=2",
+    "title": "Day 2"
+   }
+  ]
+ },
+ "answer": {
+  "title": "Holiday",
+  "creator": "Names, Inc.",
+  "site": "YoutubeTab",
+  "webpage_url": "https://www.youtube.com/playlist?list=PL1",
+  "kind": "playlist",
+  "count": 3
+ }
+}

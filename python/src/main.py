@@ -29,7 +29,7 @@ def main() -> None:
     port_file = os.environ.get('YFME_PORT_FILE') or os.path.join(os.getcwd(), 'yfme.port')
     token = os.environ.get('YFME_TOKEN', '')
     data_dir = os.environ.get('YFME_DATA_DIR') or os.getcwd()
-    service = yfme_service.Service(data_dir=data_dir)
+    service = yfme_service.Service(data_dir=data_dir, newer=os.environ.get('YFME_YTDLP'))
 
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

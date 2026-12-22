@@ -1,0 +1,53 @@
+{
+ "info": {
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*",
+   "Referer": "https://www.instagram.com/"
+  },
+  "extractor": "Instagram",
+  "extractor_key": "Instagram",
+  "webpage_url": "https://www.instagram.com/p/CpostAll/",
+  "original_url": "https://www.instagram.com/reel/Cpost000004/?igsh=abc",
+  "id": "Cpost000004",
+  "title": "Video by lisbon.trails",
+  "description": "Four days in Lisbon",
+  "channel": "lisbon.trails",
+  "uploader": "Lisbon Trails",
+  "timestamp": 1772956800,
+  "formats": [],
+  "thumbnails": [
+   {
+    "url": "https://scontent.cdninstagram.example/one.webp",
+    "width": 1080,
+    "height": 1080
+   }
+  ]
+ },
+ "answer": {
+  "title": "Video by lisbon.trails",
+  "caption": "Four days in Lisbon",
+  "creator": "@lisbon.trails",
+  "site": "Instagram",
+  "webpage_url": "https://www.instagram.com/p/CpostAll/",
+  "pictures": [
+   "https://scontent.cdninstagram.example/one.webp"
+  ],
+  "posted": "2026-03-08",
+  "kind": "several",
+  "items": [
+   {
+    "picture": {
+     "url": "https://scontent.cdninstagram.example/one.webp",
+     "width": 1080,
+     "height": 1080,
+     "headers": {
+      "User-Agent": "Mozilla/5.0",
+      "Accept": "*/*",
+      "Referer": "https://www.instagram.com/"
+     }
+    }
+   }
+  ]
+ }
+}

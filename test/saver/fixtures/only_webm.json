@@ -1,0 +1,73 @@
+{
+ "info": {
+  "id": "w",
+  "title": "Only WebM",
+  "extractor": "peertube",
+  "extractor_key": "PeerTube",
+  "webpage_url": "https://tube.example/w",
+  "http_headers": {
+   "User-Agent": "Mozilla/5.0",
+   "Accept": "*/*"
+  },
+  "duration": 30,
+  "formats": [
+   {
+    "format_id": "v",
+    "ext": "webm",
+    "url": "https://tube.example/v.webm",
+    "vcodec": "vp9",
+    "acodec": "none",
+    "protocol": "https",
+    "width": 1280,
+    "height": 720,
+    "tbr": 1000
+   },
+   {
+    "format_id": "a",
+    "ext": "webm",
+    "url": "https://tube.example/a.webm",
+    "vcodec": "none",
+    "acodec": "opus",
+    "protocol": "https",
+    "abr": 96
+   }
+  ]
+ },
+ "answer": {
+  "title": "Only WebM",
+  "site": "PeerTube",
+  "webpage_url": "https://tube.example/w",
+  "duration": 30,
+  "kind": "media",
+  "formats": [
+   {
+    "format_id": "v",
+    "ext": "webm",
+    "protocol": "https",
+    "url": "https://tube.example/v.webm",
+    "vcodec": "vp9",
+    "acodec": "none",
+    "width": 1280,
+    "height": 720,
+    "tbr": 1000,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   },
+   {
+    "format_id": "a",
+    "ext": "webm",
+    "protocol": "https",
+    "url": "https://tube.example/a.webm",
+    "vcodec": "none",
+    "acodec": "opus",
+    "abr": 96,
+    "headers": {
+     "User-Agent": "Mozilla/5.0",
+     "Accept": "*/*"
+    }
+   }
+  ]
+ }
+}

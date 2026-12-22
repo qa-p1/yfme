@@ -9,17 +9,28 @@ Wire protocol (one JSON object per line, UTF-8):
   service -> app   {"re": "a1", "event": "progress", ...}       (downloads)
   service -> app   {"id": "s1", "op": "js", "script": "..."}    (needs a JS engine)
   app -> service   {"re": "s1", "ok": true, "result": "<stdout>"}
+
+Other questions: download, cancel, unpack, use, signed, ping. What a site says in an error is handed on, but
+never written to a log: it can hold links.
 """
 from __future__ import annotations
 
+import contextlib
+import datetime
+import hashlib
 import hmac
+import importlib
+import io
 import itertools
 import json
 import os
 import shutil
 import socket
+import sys
 import threading
-import traceback
+import time
+import urllib.parse
+import zipfile
 from concurrent.futures import Future
 
 _local = threading.local()
@@ -118,7 +129,11 @@ def _handle(bridge: Bridge, service: 'Service', msg: dict) -> None:
         result = service.dispatch(msg, bridge)
         bridge.send({'re': rid, 'ok': True, 'result': result})
     except Exception as e:  # noqa: BLE001 - every failure goes back to the app
-        bridge.send({'re': rid, 'ok': False, 'error': classify_error(e)})
+        error = classify_error(e)
+        if msg.get('op') == 'probe':
+            error['known'] = known(str(msg.get('url')))
+        with contextlib.suppress(OSError):
+            bridge.send({'re': rid, 'ok': False, 'error': error})
     finally:
         _local.bridge = None
 
@@ -127,34 +142,60 @@ def _handle(bridge: Bridge, service: 'Service', msg: dict) -> None:
 # Errors
 # ---------------------------------------------------------------------------
 
+
+class Refused(Exception):
+    """A failure that already knows its code."""
+
+    def __init__(self, code: str, message: str = ''):
+        super().__init__(message or code)
+        self.code = code
+
+
 _ERROR_RULES = [
-    ('login', ('sign in', 'log in', 'login', 'logged-in', 'cookies', 'private', 'members-only',
+    ('protected', ('drm protected', 'drm-protected', 'is drm', 'use drm', 'uses drm')),
+    ('login', ('sign in', 'log in', 'login', 'logged-in', 'logged in', 'cookies', 'private', 'members-only',
                'age-restricted', 'confirm your age', 'inappropriate for some users', 'rate-limit',
-               'not a bot')),
-    ('geo', ('not available in your country', 'geo restrict', 'geo-restrict', 'your location')),
+               'not a bot', 'only available for registered users', 'followers')),
+    ('geo', ('not available in your country', 'geo restrict', 'geo-restrict', 'your location',
+             'from your location')),
     ('unavailable', ('video unavailable', 'has been removed', 'does not exist', 'no longer available',
-                     'deleted', 'not found', 'http error 404', 'premieres in', 'this live event')),
+                     'deleted', 'not found', 'http error 404', 'http error 410', 'premieres in',
+                     'this live event', 'video not available', 'is not available', 'been terminated')),
     ('unsupported', ('unsupported url', 'no video formats found', 'no media found',
-                     'unable to extract', 'no video could be found')),
+                     'no video could be found', 'there is no video', 'no video in this', 'not a video')),
     ('network', ('timed out', 'temporary failure', 'name or service not known', 'connection',
-                 'network is unreachable', 'ssl', 'getaddrinfo')),
+                 'network is unreachable', 'ssl', 'getaddrinfo', 'no route to host')),
 ]
 
 
 def classify_error(e: BaseException) -> dict:
-    text = str(e)
+    text = _clean(str(e))
+    if isinstance(e, Refused):
+        return {'code': e.code, 'message': text}
     low = text.lower()
     for code, needles in _ERROR_RULES:
         if any(n in low for n in needles):
-            return {'code': code, 'message': _clean(text)}
-    return {'code': 'failed', 'message': _clean(text)}
+            return {'code': code, 'message': text}
+    return {'code': 'failed', 'message': text}
 
 
 def _clean(text: str) -> str:
     text = text.replace('ERROR: ', '').strip()
-    # yt-dlp appends bug-report boilerplate; the app never shows it, but keep logs short.
-    cut = text.find('; please report this issue')
-    return text[:cut] if cut > 0 else text[:500]
+    # yt-dlp adds how to report a bug to it, and hints for its command line with words such as "cookies".
+    for mark in ('; please report this issue', '. Use --cookies', '. See  https://github.com/yt-dlp'):
+        cut = text.find(mark)
+        if cut > 0:
+            text = text[:cut]
+    return text[:500]
+
+
+def known(url: str) -> bool:
+    """Is there code for this very site, or would yt-dlp only look through the page?"""
+    try:
+        from yt_dlp.extractor import gen_extractor_classes
+        return any(ie.suitable(url) and ie.IE_NAME != 'generic' for ie in gen_extractor_classes())
+    except Exception:  # noqa: BLE001 - only a hint for the app
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -164,11 +205,12 @@ def _clean(text: str) -> str:
 _JCP_REGISTERED = False
 
 
-def register_js_provider() -> bool:
-    """Teach yt-dlp to run its JS challenge solver through the app."""
+def register_js_provider(again: bool = False) -> bool:
+    """Teach yt-dlp to run its JS challenge solver through the app. `again` after another yt-dlp was loaded."""
     global _JCP_REGISTERED
-    if _JCP_REGISTERED:
+    if _JCP_REGISTERED and not again:
         return True
+    _JCP_REGISTERED = False
     try:
         from yt_dlp.extractor.youtube.jsc._builtin.ejs import EJSBaseJCP
         from yt_dlp.extractor.youtube.jsc.provider import register_preference, register_provider
@@ -176,7 +218,7 @@ def register_js_provider() -> bool:
     except Exception:  # yt-dlp layout changed; YouTube falls back to formats without JS
         return False
 
-    class YfdmJCP(EJSBaseJCP):
+    class YfmeJCP(EJSBaseJCP):
         PROVIDER_NAME = 'yfme'
         JS_RUNTIME_NAME = 'yfme-quickjs'
         PROVIDER_VERSION = '1.0.0'
@@ -195,9 +237,9 @@ def register_js_provider() -> bool:
                 raise RuntimeError('no JS engine connected')
             return bridge.ask('js', timeout=90, script=stdin)
 
-    register_provider(YfdmJCP)
+    register_provider(YfmeJCP)
 
-    @register_preference(YfdmJCP)
+    @register_preference(YfmeJCP)
     def _prefer(provider, requests) -> int:
         return 10_000
 
@@ -217,68 +259,208 @@ _FORMAT_KEYS = (
 )
 
 
-class _QuietLogger:
+class _Notes:
+    """Nothing is printed. Warnings are kept for one question: they say why there is nothing to save."""
+
+    def __init__(self):
+        self.warnings: list[str] = []
+
     def debug(self, msg):
         pass
 
-    info = warning = debug
+    info = error = debug
 
-    def error(self, msg):
-        pass
+    def warning(self, msg):
+        self.warnings.append(str(msg))
+
+
+_OURS = ('yt_dlp', 'yt_dlp_ejs', 'yt_dlp_plugins')
+_LARGEST_WHEEL = 200 * 1024 * 1024
+
+
+def _offline(url: str) -> bool:
+    return (os.environ.get('YFME_OFFLINE') == '1'
+            and urllib.parse.urlsplit(url).hostname not in ('127.0.0.1', 'localhost'))
 
 
 class Service:
-    def __init__(self, data_dir: str):
+    def __init__(self, data_dir: str, newer: str | None = None):
         self.data_dir = data_dir
         os.makedirs(os.path.join(data_dir, 'cache'), exist_ok=True)
-        self.has_ffmpeg = shutil.which('ffmpeg') is not None
+        # Code that somebody put into yt-dlp's own plugin folders is not ours to run.
+        os.environ['YTDLP_NO_PLUGINS'] = '1'
+        self.ffmpeg = os.environ.get('YFME_FFMPEG') or shutil.which('ffmpeg')
         self._cancel: dict[str, threading.Event] = {}
-        self.js_ready = register_js_provider()
+        self._gate = threading.Condition()
+        self._busy = 0
+        self.folder: str | None = None
+        self.js_ready = False
+        if newer:
+            with contextlib.suppress(Exception):
+                self.use(newer)
+        if not self.folder:
+            self.js_ready = register_js_provider()
 
     def info(self) -> dict:
         try:
             import yt_dlp
             version = yt_dlp.version.__version__
-        except Exception:
+        except Exception:  # noqa: BLE001
             version = None
-        return {'ytdlp': version, 'ffmpeg': self.has_ffmpeg, 'js': self.js_ready}
+        return {'ytdlp': version, 'ffmpeg': bool(self.ffmpeg), 'js': self.js_ready,
+                'newer': self.folder is not None}
 
     def dispatch(self, msg: dict, bridge: Bridge):
         op = msg.get('op')
         if op == 'probe':
-            return self.probe(str(msg['url']), cookies=msg.get('cookies'), browser=msg.get('browser'))
+            with self._working():
+                return self.probe(str(msg['url']), cookies=msg.get('cookies'), browser=msg.get('browser'))
         if op == 'download':
-            return self.download(msg, bridge)
+            with self._working():
+                return self.download(msg, bridge)
         if op == 'cancel':
             ev = self._cancel.get(str(msg.get('target')))
             if ev:
                 ev.set()
             return True
+        if op == 'unpack':
+            return self.unpack(msg.get('wheels') or [], str(msg['to']))
+        if op == 'use':
+            return self.use(msg.get('folder'))
+        if op == 'signed':
+            with self._working():
+                return self.signed(str(msg['browser']), msg.get('sites') or {})
         if op == 'ping':
             return 'pong'
         raise ValueError(f'unknown op {op!r}')
 
+    # -- a newer yt-dlp -------------------------------------------------------
+
+    @contextlib.contextmanager
+    def _working(self):
+        with self._gate:
+            self._busy += 1
+        try:
+            yield
+        finally:
+            with self._gate:
+                self._busy -= 1
+                self._gate.notify_all()
+
+    def unpack(self, wheels: list[dict], to: str) -> bool:
+        """Checks every wheel against the hash that the package index gave, then unpacks them all into `to`."""
+        for w in wheels:
+            digest = hashlib.sha256()
+            with open(w['path'], 'rb') as f:
+                while block := f.read(1 << 20):
+                    digest.update(block)
+            if not hmac.compare_digest(digest.hexdigest(), str(w.get('sha256') or '').lower()):
+                raise Refused('wrong_hash')
+        tmp = to + '.part'
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        try:
+            for w in wheels:
+                with zipfile.ZipFile(w['path']) as z:
+                    if sum(i.file_size for i in z.infolist()) > _LARGEST_WHEEL:
+                        raise Refused('damaged')
+                    for name in z.namelist():
+                        parts = name.replace('\\', '/').split('/')
+                        if name.startswith('/') or ':' in name or '..' in parts:
+                            raise Refused('damaged')
+                    z.extractall(tmp)
+            shutil.rmtree(to, ignore_errors=True)
+            os.replace(tmp, to)
+        except zipfile.BadZipFile:
+            raise Refused('damaged') from None
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return True
+
+    def use(self, folder: str | None, wait: float = 60) -> dict:
+        """Loads yt-dlp from `folder`, or the one in the app. If it does not start, the one before stays."""
+        with self._gate:
+            end = time.monotonic() + wait
+            while self._busy:
+                if not self._gate.wait(max(0.0, end - time.monotonic())) and time.monotonic() >= end:
+                    raise Refused('busy')
+            before = self.folder
+            try:
+                self._load(folder)
+            except BaseException as e:  # noqa: BLE001 - a broken package can raise anything
+                self._load(before)
+                raise Refused('does_not_start') from e
+            return self.info()
+
+    def _load(self, folder: str | None) -> None:
+        for name in [n for n in sys.modules if n.split('.')[0] in _OURS]:
+            del sys.modules[name]
+        sys.meta_path[:] = [f for f in sys.meta_path if type(f).__module__.split('.')[0] not in _OURS]
+        if self.folder in sys.path:
+            sys.path.remove(self.folder)
+        self.folder = None
+        if folder:
+            sys.path.insert(0, folder)
+            self.folder = folder
+        importlib.invalidate_caches()
+        self.js_ready = register_js_provider(again=True)
+        if not folder:
+            return
+        import yt_dlp
+        if not os.path.abspath(yt_dlp.__file__).startswith(os.path.abspath(folder) + os.sep):
+            raise ImportError('it is not in that folder')
+        with yt_dlp.YoutubeDL(self._ydl_params(_Notes())):
+            pass
+        for url in ('https://www.youtube.com/watch?v=jNQXAC9IVRw', 'https://www.instagram.com/reel/Cabcdefghij/'):
+            if not known(url):
+                raise ImportError('it does not know the sites')
+
+    # -- sign-ins of the person's own browser -----------------------------------
+
+    def signed(self, browser: str, sites: dict) -> list[str]:
+        """Which sites that browser is signed in to. Only their names leave this function, never a cookie."""
+        from yt_dlp.cookies import extract_cookies_from_browser
+        jar = extract_cookies_from_browser(browser, logger=_BrowserNotes())
+        now = time.time()
+        have = {}
+        for c in jar:
+            if c.value and not (c.expires and c.expires < now):
+                have.setdefault(c.name, []).append(c.domain.lstrip('.'))
+        out = []
+        for site, want in sites.items():
+            def there(name, want=want):
+                return any(d == w or d.endswith('.' + w) for d in have.get(name, []) for w in want['domains'])
+            if any(all(there(n) for n in names) for names in want['proof']):
+                out.append(site)
+        return out
+
     # -- probing ------------------------------------------------------------
 
-    def _ydl_params(self, cookies: str | None = None, browser: str | None = None, **extra) -> dict:
+    def _ydl_params(self, notes: _Notes, cookies: str | None = None, browser: str | None = None, **extra) -> dict:
         params = {
             'quiet': True,
             'no_warnings': True,
             'noprogress': True,
-            'logger': _QuietLogger(),
+            'logger': notes,
             'skip_download': True,
             'noplaylist': True,
             'extract_flat': 'in_playlist',
-            'playlistend': 300,
+            'playlistend': 100,
             'socket_timeout': 20,
             'retries': 2,
             'cachedir': os.path.join(self.data_dir, 'cache'),
             'check_formats': False,
+            # A post can hold pictures beside its videos. They come without formats.
+            'ignore_no_formats_error': True,
         }
+        if self.ffmpeg:
+            params['ffmpeg_location'] = self.ffmpeg
         if cookies and os.path.exists(cookies):
-            params['cookiefile'] = cookies
+            # Handed over as text: yt-dlp writes its cookies back to a file it was given, and that could bring
+            # back a sign-in that was signed out of meanwhile.
+            with open(cookies, encoding='utf-8') as f:
+                params['cookiefile'] = io.StringIO(f.read())
         if browser:
-            # Desktop only: borrow the sign-in from the user's own browser.
             params['cookiesfrombrowser'] = (browser,)
         params.update(extra)
         return params
@@ -286,16 +468,21 @@ class Service:
     def probe(self, url: str, cookies: str | None = None, browser: str | None = None) -> dict:
         from yt_dlp import YoutubeDL
 
-        with YoutubeDL(self._ydl_params(cookies, browser)) as ydl:
+        if _offline(url):
+            raise Refused('network', 'offline')
+        notes = _Notes()
+        with YoutubeDL(self._ydl_params(notes, cookies, browser)) as ydl:
             info = ydl.extract_info(url, download=False)
             info = ydl.sanitize_info(info)
-        return normalize(info)
+        return answer(info, notes.warnings)
 
     # -- downloading (fallback for protocols the app engine does not speak) --
 
     def download(self, msg: dict, bridge: Bridge) -> dict:
         from yt_dlp import YoutubeDL
 
+        if _offline(str(msg['url'])):
+            raise Refused('network', 'offline')
         rid = str(msg.get('id'))
         key = str(msg.get('job') or rid)
         cancel = threading.Event()
@@ -313,13 +500,15 @@ class Service:
                 })
 
         out_dir = str(msg['dir'])
-        stem = str(msg.get('stem') or '%(title).150B')
+        # The name is the app's own and safe. A `%` in it would be read as a field.
+        stem = str(msg.get('stem') or 'video').replace('%', '%%')
         params = self._ydl_params(
+            _Notes(),
             msg.get('cookies'),
             msg.get('browser'),
             skip_download=False,
             format=str(msg.get('format') or 'best'),
-            outtmpl={'default': os.path.join(out_dir, stem + '.%(ext)s')},
+            outtmpl={'default': os.path.join(out_dir.replace('%', '%%'), stem + '.%(ext)s')},
             progress_hooks=[hook],
             concurrent_fragment_downloads=4,
             overwrites=False,
@@ -327,13 +516,10 @@ class Service:
             restrictfilenames=False,
             windowsfilenames=True,
             extract_flat=False,
+            ignore_no_formats_error=False,
         )
-        audio = msg.get('audio_format')
-        if audio and self.has_ffmpeg:
-            params['postprocessors'] = [{
-                'key': 'FFmpegExtractAudio', 'preferredcodec': audio, 'preferredquality': '0'}]
-        elif self.has_ffmpeg:
-            params['merge_output_format'] = msg.get('merge_ext') or 'mp4'
+        if self.ffmpeg:
+            params['merge_output_format'] = 'mp4/mkv'
         try:
             with YoutubeDL(params) as ydl:
                 info = ydl.extract_info(str(msg['url']), download=True)
@@ -343,9 +529,19 @@ class Service:
                     path = item.get('filepath') or path
                 return {'path': path or ydl.prepare_filename(info)}
         except KeyboardInterrupt:
-            raise RuntimeError('cancelled')
+            raise Refused('cancelled') from None
         finally:
             self._cancel.pop(key, None)
+
+
+class _BrowserNotes:
+    def debug(self, message, *a, **k):
+        pass
+
+    info = warning = error = debug
+
+    def progress_bar(self):
+        return None
 
 
 def _pick(d: dict, keys) -> dict:
@@ -381,46 +577,67 @@ def cookie_header(value: str | None) -> str | None:
     return '; '.join(pairs) or None
 
 
-def _best_thumbnail(info: dict) -> str | None:
+def _pictures(info: dict) -> list[str]:
+    """Addresses of the small picture, best first. JPEG goes before WebP, which not every part of yfme reads."""
     thumbs = [t for t in (info.get('thumbnails') or []) if t.get('url')]
-    if thumbs:
-        def score(t):
-            return ((t.get('preference') or 0), (t.get('width') or 0) * (t.get('height') or 0))
-        # Avoid webp-only giants when a jpg of similar size exists; Flutter decodes both.
-        return max(thumbs, key=score)['url']
-    return info.get('thumbnail')
+
+    def score(t):
+        path = urllib.parse.urlsplit(t['url']).path.lower()
+        area = (t.get('width') or 0) * (t.get('height') or 0)
+        return (not path.endswith(('.webp', '.avif')), t.get('preference') or 0, area)
+
+    urls = [t['url'] for t in sorted(thumbs, key=score, reverse=True)]
+    if info.get('thumbnail'):
+        urls.append(info['thumbnail'])
+    return list(dict.fromkeys(urls))[:4]
 
 
-def normalize(info: dict) -> dict:
-    kind = info.get('_type') or 'video'
-    base = {
-        'title': info.get('title') or info.get('fulltitle') or info.get('id') or 'Untitled',
-        'uploader': info.get('uploader') or info.get('channel') or info.get('creator'),
-        'site': info.get('extractor_key') or info.get('ie_key') or info.get('extractor'),
+# Sites whose "thumbnails" of a post without a video are the post's own pictures in full size.
+_PICTURE_SITES = {'Instagram', 'InstagramStory', 'Pinterest'}
+# Sites where people go by their handle.
+_HANDLES = {'Instagram': 'channel', 'InstagramStory': 'channel', 'TikTok': 'uploader', 'Twitter': 'uploader_id',
+            'Threads': 'uploader_id', 'Bluesky': 'uploader_id'}
+
+
+def _creator(info: dict, site: str) -> str | None:
+    handle = info.get(_HANDLES.get(site, '')) if site in _HANDLES else None
+    if handle:
+        return '@' + str(handle).lstrip('@')
+    for k in ('uploader', 'channel', 'creator', 'artist', 'uploader_id'):
+        if info.get(k):
+            return str(info[k])
+    return None
+
+
+def _posted(info: dict) -> str | None:
+    if info.get('timestamp'):
+        with contextlib.suppress(ValueError, OverflowError, OSError):
+            return datetime.datetime.fromtimestamp(info['timestamp'], datetime.timezone.utc).strftime('%Y-%m-%d')
+    d = str(info.get('upload_date') or info.get('release_date') or '')
+    return f'{d[:4]}-{d[4:6]}-{d[6:]}' if len(d) == 8 and d.isdigit() else None
+
+
+def _about(info: dict) -> dict:
+    site = info.get('extractor_key') or info.get('ie_key') or info.get('extractor') or ''
+    artists = info.get('artists') or ([info['artist']] if info.get('artist') else [])
+    out = {
+        'title': info.get('title') or info.get('fulltitle') or info.get('id') or '',
+        'caption': info.get('description'),
+        'creator': _creator(info, site),
+        'site': site,
         'webpage_url': info.get('webpage_url') or info.get('original_url') or info.get('url'),
-        'thumbnail': _best_thumbnail(info),
+        'pictures': _pictures(info),
         'duration': info.get('duration'),
-        'is_live': bool(info.get('is_live')),
+        'posted': _posted(info),
+        'track': info.get('track'),
+        'artist': ', '.join(str(a) for a in artists if a),
+        'categories': info.get('categories'),
+        'is_live': bool(info.get('is_live')) or info.get('live_status') in ('is_live', 'is_upcoming'),
     }
-    if kind in ('playlist', 'multi_video'):
-        entries = []
-        for e in info.get('entries') or []:
-            if not e:
-                continue
-            entries.append({
-                'title': e.get('title') or e.get('id') or 'Untitled',
-                'url': e.get('webpage_url') or e.get('url') or e.get('original_url'),
-                'thumbnail': _best_thumbnail(e),
-                'duration': e.get('duration'),
-                'uploader': e.get('uploader') or e.get('channel'),
-            })
-        base.update(kind='playlist', entries=[e for e in entries if e['url']])
-        return base
+    return {k: v for k, v in out.items() if v not in (None, '', [], False)}
 
-    if kind == 'url' and info.get('url') and not info.get('formats'):
-        base.update(kind='redirect', target=info['url'])
-        return base
 
+def _formats(info: dict) -> list[dict]:
     formats = info.get('formats') or ([info] if info.get('url') else [])
     out = []
     for f in formats:
@@ -435,5 +652,73 @@ def normalize(info: dict) -> dict:
         if frags and proto in ('http_dash_segments', 'http_dash_segments_generator'):
             item['fragments'] = [_pick(fr, ('url', 'path', 'duration')) for fr in frags]
         out.append(item)
-    base.update(kind='media', formats=out)
-    return base
+    return out
+
+
+def _picture(info: dict) -> dict | None:
+    """The picture that a post without a video is about."""
+    thumbs = [t for t in (info.get('thumbnails') or []) if t.get('url')]
+    if not thumbs:
+        return {'url': info['thumbnail']} if info.get('thumbnail') else None
+    best = max(thumbs, key=lambda t: (t.get('width') or 0) * (t.get('height') or 0))
+    return _pick(best, ('url', 'width', 'height')) | {'headers': dict(info.get('http_headers') or {})}
+
+
+def _is_video_address(url: str | None) -> bool:
+    parts = urllib.parse.urlsplit(url or '').path.split('/')
+    return any(p in ('reel', 'reels', 'tv', 'video') for p in parts)
+
+
+def answer(info: dict, warnings=()) -> dict:
+    """What the app is told about a link: `media`, `several`, `playlist` or `redirect`. Raises when there is
+    nothing, with the reason that yt-dlp gave as a warning."""
+    kind = info.get('_type') or 'video'
+    base = _about(info)
+    if kind in ('playlist', 'multi_video'):
+        entries = [e for e in info.get('entries') or [] if e]
+        whole = [e for e in entries if e.get('_type') not in ('url', 'url_transparent')]
+        if entries and len(whole) == len(entries):
+            items = []
+            for e in entries:
+                item = _about(e) | {'formats': _formats(e)}
+                if not item['formats']:
+                    del item['formats']
+                    picture = _picture(e) if item.get('site') in _PICTURE_SITES else None
+                    if not picture:
+                        continue
+                    item['picture'] = picture
+                items.append(item)
+            if items:
+                first = items[0]
+                for k in ('caption', 'creator', 'posted', 'pictures', 'title'):
+                    if k not in base and k in first:
+                        base[k] = first[k]
+                return base | {'kind': 'several', 'items': items}
+            raise _why(info, warnings)
+        return base | {'kind': 'playlist', 'count': len(entries)}
+
+    if kind in ('url', 'url_transparent') and info.get('url') and not info.get('formats'):
+        return base | {'kind': 'redirect', 'target': info['url']}
+
+    formats = _formats(info)
+    if formats:
+        return base | {'kind': 'media', 'formats': formats}
+    if base.get('is_live'):
+        raise Refused('unavailable', 'live')
+    error = _why(info, warnings)
+    if (base.get('site') in _PICTURE_SITES and error.code not in ('login', 'unavailable', 'protected')
+            and not _is_video_address(base.get('webpage_url'))):
+        picture = _picture(info)
+        if picture:
+            return base | {'kind': 'several', 'items': [{'picture': picture}]}
+    raise error
+
+
+def _why(info: dict, warnings) -> Refused:
+    if any(f.get('has_drm') for f in info.get('formats') or []) or info.get('_has_drm'):
+        return Refused('protected')
+    for w in reversed(list(warnings)):
+        c = classify_error(Exception(w))
+        if c['code'] not in ('failed', 'unsupported'):
+            return Refused(c['code'], c['message'])
+    return Refused('unsupported', 'no media found')

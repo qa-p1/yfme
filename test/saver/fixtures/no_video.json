@@ -1,0 +1,16 @@
+{
+ "info": {
+  "id": "q",
+  "title": "Words only",
+  "extractor_key": "Twitter",
+  "webpage_url": "https://x.com/a/status/1",
+  "formats": []
+ },
+ "warnings": [
+  "[twitter] 1: No video could be found in this tweet"
+ ],
+ "error": {
+  "code": "unsupported",
+  "message": "no media found"
+ }
+}
