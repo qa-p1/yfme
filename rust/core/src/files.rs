@@ -1,17 +1,45 @@
 //! Files of any size, in pieces of 4 MiB. The root is the hash of the list of piece hashes, so a
 //! damaged or false piece is refused, and an interrupted file goes on where it stopped.
+use crate::seal::fill;
 use crate::{hex, log::Log, unhex, CoreError, Result};
 use rusqlite::{params, OptionalExtension};
+use std::collections::HashSet;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 pub const PIECE: usize = 4 * 1024 * 1024;
+/// Dropped files up to this size are copied. Larger ones stay where they are.
+pub const COPY_UP_TO: u64 = 1024 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Got {
     pub root: String,
     pub size: u64,
+}
+
+/// How a file is taken in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum How {
+    /// Copied into yfme's folder (as a clone where the disk can).
+    Copy,
+    /// Moved into yfme's folder: it was made for yfme.
+    Take,
+    /// Left where it is and read from there.
+    Stay,
+}
+
+/// What is known about one file.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Known {
+    pub size: u64,
+    pub list: Vec<u8>,
+    pub path: PathBuf,
+    pub name: String,
+    pub stays: bool,
+    pub whole: bool,
+    pub checked: u64,
 }
 
 pub fn pieces(size: u64) -> u64 {
@@ -22,28 +50,225 @@ pub fn root_of(list: &[u8]) -> String {
     hex(blake3::hash(list).as_bytes())
 }
 
-impl Log {
-    /// Reads a file once, in little memory, and remembers where it is. It is not copied.
-    pub fn keep_file(&self, path: &Path) -> Result<Got> {
-        let (mut f, mut list, mut size, mut buf) = (File::open(path)?, Vec::new(), 0u64, vec![0u8; PIECE]);
-        loop {
-            let mut n = 0;
-            while n < PIECE {
-                match f.read(&mut buf[n..])? {
-                    0 => break,
-                    k => n += k,
+/// Used by the link: a root from another device is text we did not make.
+pub fn valid_root(s: &str) -> bool {
+    s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        && unhex(s).is_some()
+}
+
+/// Hashes a file in little memory. `out` gets a copy at the same time.
+fn hash(from: &mut impl Read, mut out: Option<&mut File>) -> Result<(Vec<u8>, u64)> {
+    let (mut list, mut size, mut buf) = (Vec::new(), 0u64, vec![0u8; PIECE]);
+    loop {
+        let n = fill(from, &mut buf)?;
+        if n == 0 {
+            return Ok((list, size));
+        }
+        list.extend_from_slice(blake3::hash(&buf[..n]).as_bytes());
+        if let Some(o) = out.as_deref_mut() {
+            o.write_all(&buf[..n])?;
+        }
+        size += n as u64;
+    }
+}
+
+fn stamp(path: &Path) -> Result<(u64, i64)> {
+    let m = std::fs::metadata(path)?;
+    let t = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as i64);
+    Ok((m.len(), t.unwrap_or(0)))
+}
+
+/// Names a file may have on every system, close to what it was called.
+pub fn safe_name(name: &str) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or("");
+    let mut s: String = base
+        .chars()
+        .filter(|c| {
+            !c.is_control()
+                && !matches!(*c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        })
+        .map(|c| if "<>:\"|?*".contains(c) { '-' } else { c })
+        .collect();
+    s = s
+        .trim_matches(|c: char| c == ' ')
+        .trim_end_matches(['.', ' '])
+        .to_string();
+    let stem = s.split('.').next().unwrap_or("").trim().to_lowercase();
+    let taken = ["con", "prn", "aux", "nul"].contains(&stem.as_str())
+        || ((stem.starts_with("com") || stem.starts_with("lpt"))
+            && stem.len() == 4
+            && stem.ends_with(|c: char| c.is_ascii_digit()));
+    if taken {
+        s.insert(0, '_');
+    }
+    if s.is_empty() {
+        s = "file".into();
+    }
+    // 255 bytes is the most a name may have. The end is kept: it says what the file is.
+    if s.len() > 200 {
+        let ext = s
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_string())
+            .filter(|e| e.len() <= 12);
+        let keep = 200 - ext.as_ref().map(|e| e.len() + 1).unwrap_or(0);
+        let mut cut = keep;
+        while !s.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        s.truncate(cut);
+        if let Some(e) = ext {
+            s = format!("{}.{e}", s.trim_end());
+        }
+    }
+    s
+}
+
+/// A free name in a folder: `a.txt`, `a (2).txt`.
+pub fn free_name(dir: &Path, name: &str) -> PathBuf {
+    let name = safe_name(name);
+    let first = dir.join(&name);
+    if std::fs::symlink_metadata(&first).is_err() {
+        return first;
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+        _ => (name, String::new()),
+    };
+    (2..)
+        .map(|n| dir.join(format!("{stem} ({n}){ext}")))
+        .find(|p| std::fs::symlink_metadata(p).is_err())
+        .unwrap_or(first)
+}
+
+/// Where the files of one chat are on this disk, and which pieces of them are here.
+pub struct Files {
+    pub log: std::sync::Arc<Log>,
+    dir: std::sync::RwLock<PathBuf>,
+}
+
+impl Files {
+    pub fn new(log: std::sync::Arc<Log>, dir: PathBuf) -> Result<Files> {
+        std::fs::create_dir_all(dir.join("coming"))?;
+        Ok(Files {
+            log,
+            dir: std::sync::RwLock::new(dir),
+        })
+    }
+
+    pub fn dir(&self) -> PathBuf {
+        self.dir.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn coming(&self, root: &str) -> PathBuf {
+        self.dir().join("coming").join(format!("{root}.part"))
+    }
+
+    /// `files/2026-03/Rent contract.pdf`, so that a person can find it.
+    fn home(&self, name: &str) -> Result<PathBuf> {
+        let (y, m, _) = crate::time::civil((self.log.now() / crate::log::DAY) as i64);
+        let d = self.dir().join(format!("{y:04}-{m:02}"));
+        std::fs::create_dir_all(&d)?;
+        Ok(free_name(&d, name))
+    }
+
+    /// Takes a file in. It counts as here only when it is whole on the disk.
+    pub fn keep(&self, path: &Path, name: &str, how: How) -> Result<Got> {
+        if how == How::Stay {
+            for _ in 0..3 {
+                let before = stamp(path)?;
+                let (list, size) = hash(&mut File::open(path)?.take(before.0), None)?;
+                if stamp(path)? == before && size == before.0 {
+                    return self.note(&list, size, &std::path::absolute(path)?, name, true, before.1);
                 }
             }
-            if n == 0 {
-                break;
-            }
-            list.extend_from_slice(blake3::hash(&buf[..n]).as_bytes());
-            size += n as u64;
+            return Err(CoreError::Changed); // it is still being written
         }
-        let root = root_of(&list);
-        self.note_file(&root, size, &list, path)?;
-        let mut db = self.lock();
+        let tmp = self
+            .dir()
+            .join("coming")
+            .join(format!("{}.new", crate::log::new_id()));
+        let done = (|| {
+            let (list, size) = if how == How::Take && std::fs::rename(path, &tmp).is_ok() {
+                hash(&mut File::open(&tmp)?, None)?
+            } else {
+                // A clone takes no space where the disk can do it. What was copied is what is hashed.
+                std::fs::copy(path, &tmp)?;
+                hash(&mut File::open(&tmp)?, None)?
+            };
+            writable(&tmp);
+            self.place(&tmp, &list, size, name)
+        })();
+        if done.is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        } else if how == How::Take {
+            let _ = std::fs::remove_file(path);
+        }
+        done
+    }
+
+    /// Takes in bytes that come from somewhere else than a file, like an Android address.
+    pub fn keep_from(&self, from: &mut impl Read, name: &str) -> Result<Got> {
+        let tmp = self
+            .dir()
+            .join("coming")
+            .join(format!("{}.new", crate::log::new_id()));
+        let done = (|| {
+            let mut out = File::create(&tmp)?;
+            let (list, size) = hash(from, Some(&mut out))?;
+            drop(out);
+            self.place(&tmp, &list, size, name)
+        })();
+        if done.is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
+        done
+    }
+
+    pub fn keep_bytes(&self, bytes: &[u8], name: &str) -> Result<Got> {
+        self.keep_from(&mut std::io::Cursor::new(bytes), name)
+    }
+
+    fn place(&self, tmp: &Path, list: &[u8], size: u64, name: &str) -> Result<Got> {
+        let root = root_of(list);
+        if let Some(k) = self.known(&root)? {
+            if k.whole && !k.stays && k.path.exists() {
+                std::fs::remove_file(tmp)?; // the same file is here already
+                return Ok(Got { root, size });
+            }
+        }
+        OpenOptions::new().write(true).open(tmp)?.sync_all()?;
+        let to = self.home(name)?;
+        std::fs::rename(tmp, &to)?;
+        sync_dir(&to);
+        let at = stamp(&to)?.1;
+        self.note(list, size, &to, name, false, at)
+    }
+
+    /// Writes down a whole file.
+    fn note(&self, list: &[u8], size: u64, path: &Path, name: &str, stays: bool, mtime: i64) -> Result<Got> {
+        let root = root_of(list);
+        let mut db = self.log.lock();
         let tx = db.transaction()?;
+        tx.execute(
+            "INSERT INTO files VALUES(?1,?2,?3,?4,?5,?6,1,?7,?8,NULL) ON CONFLICT(root) DO UPDATE
+               SET path=?4, name=?5, stays=?6, whole=1, checked=?7, mtime=?8, problem=NULL",
+            params![
+                root,
+                size,
+                list,
+                path.to_string_lossy(),
+                name,
+                stays,
+                self.log.now(),
+                mtime
+            ],
+        )?;
         for i in 0..pieces(size) {
             tx.execute("INSERT OR IGNORE INTO pieces VALUES(?1,?2)", params![root, i])?;
         }
@@ -51,75 +276,366 @@ impl Log {
         Ok(Got { root, size })
     }
 
-    pub(crate) fn note_file(&self, root: &str, size: u64, list: &[u8], path: &Path) -> Result<()> {
-        if root_of(list) != root || list.len() as u64 != pieces(size) * 32 {
-            return Err(CoreError::Damaged);
-        }
-        self.lock().execute(
-            "INSERT INTO files VALUES(?1,?2,?3,?4) ON CONFLICT(root) DO UPDATE SET path=?4",
-            params![root, size, list, path.to_string_lossy()],
-        )?;
-        Ok(())
-    }
-
-    pub(crate) fn file(&self, root: &str) -> Result<Option<(u64, Vec<u8>, PathBuf)>> {
+    pub fn known(&self, root: &str) -> Result<Option<Known>> {
         Ok(self
+            .log
             .lock()
-            .query_row("SELECT size,list,path FROM files WHERE root=?1", [root], |r| {
-                Ok((r.get(0)?, r.get(1)?, PathBuf::from(r.get::<_, String>(2)?)))
+            .prepare_cached("SELECT size,list,path,name,stays,whole,checked FROM files WHERE root=?1")?
+            .query_row([root], |r| {
+                Ok(Known {
+                    size: r.get(0)?,
+                    list: r.get(1)?,
+                    path: PathBuf::from(r.get::<_, String>(2)?),
+                    name: r.get(3)?,
+                    stays: r.get(4)?,
+                    whole: r.get(5)?,
+                    checked: r.get(6)?,
+                })
             })
             .optional()?)
     }
 
+    pub fn whole(&self, root: &str) -> Result<bool> {
+        Ok(self
+            .log
+            .lock()
+            .prepare_cached("SELECT EXISTS(SELECT 1 FROM files WHERE root=?1 AND whole=1)")?
+            .query_row([root], |r| r.get(0))?)
+    }
+
+    /// How many pieces of it are here, of how many.
+    pub fn progress(&self, root: &str) -> Result<(u64, u64)> {
+        let db = self.log.lock();
+        let size: Option<(u64, bool)> = db
+            .prepare_cached("SELECT size, whole FROM files WHERE root=?1")?
+            .query_row([root], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        Ok(match size {
+            None => (0, 0),
+            Some((s, true)) => (pieces(s), pieces(s)),
+            Some((s, _)) => (
+                db.prepare_cached("SELECT COUNT(*) FROM pieces WHERE root=?1")?
+                    .query_row([root], |r| r.get(0))?,
+                pieces(s),
+            ),
+        })
+    }
+
+    /// A file that is about to arrive: its list was checked against its root.
+    pub fn expect(&self, root: &str, size: u64, list: &[u8], name: &str) -> Result<()> {
+        if root_of(list) != root || list.len() as u64 != pieces(size) * 32 {
+            return Err(CoreError::Damaged);
+        }
+        self.log.lock().execute(
+            "INSERT INTO files VALUES(?1,?2,?3,?4,?5,0,0,0,0,NULL) ON CONFLICT(root) DO NOTHING",
+            params![root, size, list, self.coming(root).to_string_lossy(), name],
+        )?;
+        Ok(())
+    }
+
     /// The pieces still to fetch.
     pub fn wanted(&self, root: &str) -> Result<Vec<u64>> {
-        let Some((size, _, _)) = self.file(root)? else {
-            return Err(CoreError::Missing);
-        };
-        let db = self.lock();
-        let mut q = db.prepare("SELECT i FROM pieces WHERE root=?1")?;
-        let have: std::collections::HashSet<u64> = q
+        let db = self.log.lock();
+        let size: Option<u64> = db
+            .prepare_cached("SELECT size FROM files WHERE root=?1")?
+            .query_row([root], |r| r.get(0))
+            .optional()?;
+        let size = size.ok_or(CoreError::Missing)?;
+        let mut q = db.prepare_cached("SELECT i FROM pieces WHERE root=?1")?;
+        let have: HashSet<u64> = q
             .query_map([root], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         Ok((0..pieces(size)).filter(|i| !have.contains(i)).collect())
     }
 
-    /// A piece for another device. The file may have changed since, so it is checked again.
+    pub fn has_piece(&self, root: &str, i: u64) -> Result<bool> {
+        Ok(self
+            .log
+            .lock()
+            .prepare_cached("SELECT EXISTS(SELECT 1 FROM pieces WHERE root=?1 AND i=?2)")?
+            .query_row(params![root, i], |r| r.get(0))?)
+    }
+
+    /// A piece for another device or a player. The file may have changed since, so it is checked again.
     pub fn piece(&self, root: &str, i: u64) -> Result<Vec<u8>> {
-        let (size, list, path) = self.file(root)?.ok_or(CoreError::Missing)?;
-        let has: bool = self.lock().query_row(
-            "SELECT EXISTS(SELECT 1 FROM pieces WHERE root=?1 AND i=?2)",
-            params![root, i],
-            |r| r.get(0),
-        )?;
-        if !has {
+        let k = self.known(root)?.ok_or(CoreError::Missing)?;
+        if !self.has_piece(root, i)? {
             return Err(CoreError::Missing);
         }
         let at = i * PIECE as u64;
-        let mut buf = vec![0u8; (size - at).min(PIECE as u64) as usize];
-        let mut f = File::open(path)?;
-        f.seek(SeekFrom::Start(at))?;
-        f.read_exact(&mut buf)?;
-        check(&list, i, &buf)?;
-        Ok(buf)
+        let mut buf = vec![0u8; k.size.saturating_sub(at).min(PIECE as u64) as usize];
+        let read = (|| -> Result<()> {
+            let mut f = File::open(&k.path)?;
+            f.seek(SeekFrom::Start(at))?;
+            f.read_exact(&mut buf)?;
+            check(&k.list, i, &buf)
+        })();
+        match read {
+            Ok(()) => Ok(buf),
+            Err(CoreError::Io(e))
+                if !matches!(
+                    e.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::UnexpectedEof
+                ) =>
+            {
+                Err(CoreError::Io(e)) // the disk is busy or asleep: the file is not to blame
+            }
+            Err(_) => {
+                self.lost(root)?;
+                Err(CoreError::Changed)
+            }
+        }
+    }
+
+    /// The file is not what it was: it no longer counts as here, and another device may have it.
+    pub fn lost(&self, root: &str) -> Result<()> {
+        let db = self.log.lock();
+        db.execute("DELETE FROM pieces WHERE root=?1", [root])?;
+        db.execute(
+            "UPDATE files SET whole=0, stays=0, problem='changed', path=?2 WHERE root=?1",
+            params![root, self.coming(root).to_string_lossy()],
+        )?;
+        Ok(())
+    }
+
+    pub fn problem(&self, root: &str) -> Result<Option<String>> {
+        Ok(self
+            .log
+            .lock()
+            .prepare_cached("SELECT problem FROM files WHERE root=?1")?
+            .query_row([root], |r| r.get(0))
+            .optional()?
+            .flatten())
     }
 
     /// Checks a piece, writes it at its place, and only then counts it as here.
     pub fn put_piece(&self, root: &str, i: u64, bytes: &[u8]) -> Result<()> {
-        let (_, list, path) = self.file(root)?.ok_or(CoreError::Missing)?;
-        check(&list, i, bytes)?;
+        let k = self.known(root)?.ok_or(CoreError::Missing)?;
+        check(&k.list, i, bytes)?;
+        if k.whole {
+            return Ok(());
+        }
+        if let Some(d) = k.path.parent() {
+            std::fs::create_dir_all(d)?;
+        }
         let mut f = OpenOptions::new()
             .create(true)
             .write(true)
             .truncate(false)
-            .open(path)?;
+            .open(&k.path)?;
         f.seek(SeekFrom::Start(i * PIECE as u64))?;
         f.write_all(bytes)?;
         f.sync_data()?;
-        self.lock()
+        self.log
+            .lock()
             .execute("INSERT OR IGNORE INTO pieces VALUES(?1,?2)", params![root, i])?;
         Ok(())
     }
+
+    /// Gives a file its name when all of it is here.
+    pub fn finish(&self, root: &str) -> Result<bool> {
+        let k = self.known(root)?.ok_or(CoreError::Missing)?;
+        if k.whole {
+            return Ok(true);
+        }
+        if !self.wanted(root)?.is_empty() {
+            return Ok(false);
+        }
+        if k.size == 0 {
+            File::create(&k.path)?;
+        }
+        let to = self.home(if k.name.is_empty() { "file" } else { &k.name })?;
+        // The name is written down first. A stop in between is put right by `mend`.
+        self.log.lock().execute(
+            "UPDATE files SET problem=?2 WHERE root=?1",
+            params![root, format!("to:{}", to.to_string_lossy())],
+        )?;
+        std::fs::rename(&k.path, &to)?;
+        sync_dir(&to);
+        self.named(root, &to)?;
+        Ok(true)
+    }
+
+    fn named(&self, root: &str, to: &Path) -> Result<()> {
+        self.log.lock().execute(
+            "UPDATE files SET path=?2, whole=1, stays=0, checked=?3, mtime=?4, problem=NULL WHERE root=?1",
+            params![root, to.to_string_lossy(), self.log.now(), stamp(to)?.1],
+        )?;
+        Ok(())
+    }
+
+    /// Puts right what a sudden stop left behind: half renames, forgotten pieces, stray files.
+    pub fn mend(&self) -> Result<()> {
+        let half: Vec<(String, String)> = {
+            let db = self.log.lock();
+            let mut q = db.prepare("SELECT root, substr(problem,4) FROM files WHERE problem LIKE 'to:%'")?;
+            let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        for (root, to) in half {
+            let to = PathBuf::from(to);
+            if to.exists() && !self.coming(&root).exists() {
+                self.named(&root, &to)?;
+            } else {
+                self.log
+                    .lock()
+                    .execute("UPDATE files SET problem=NULL WHERE root=?1", [&root])?;
+            }
+        }
+        // A `.new` file was being copied in. Its original is where it was.
+        for e in std::fs::read_dir(self.dir().join("coming"))?.flatten() {
+            let p = e.path();
+            if p.extension().is_some_and(|x| x == "new") {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+        // Pieces written down for a file that is not there any more.
+        let part: Vec<(String, String)> = {
+            let db = self.log.lock();
+            let mut q = db.prepare(
+                "SELECT DISTINCT f.root, f.path FROM files f JOIN pieces p ON p.root=f.root WHERE f.whole=0",
+            )?;
+            let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        for (root, path) in part {
+            if !Path::new(&path).exists() {
+                self.log
+                    .lock()
+                    .execute("DELETE FROM pieces WHERE root=?1", [&root])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Reads all of a file again. True when it is whole and right.
+    pub fn verify(&self, root: &str) -> Result<bool> {
+        let Some(k) = self.known(root)? else {
+            return Ok(false);
+        };
+        if !k.whole {
+            return Ok(false);
+        }
+        let right = File::open(&k.path)
+            .map_err(CoreError::from)
+            .and_then(|mut f| hash(&mut f, None));
+        match right {
+            Ok((list, size)) if size == k.size && list == k.list => {
+                self.log.lock().execute(
+                    "UPDATE files SET checked=?2 WHERE root=?1",
+                    params![root, self.log.now()],
+                )?;
+                Ok(true)
+            }
+            _ => {
+                self.lost(root)?;
+                Ok(false)
+            }
+        }
+    }
+
+    /// Removes the bytes from this disk. What the person left in its own place is not touched.
+    pub fn forget(&self, root: &str) -> Result<u64> {
+        let Some(k) = self.known(root)? else { return Ok(0) };
+        {
+            let db = self.log.lock();
+            db.execute("DELETE FROM pieces WHERE root=?1", [root])?;
+            db.execute("DELETE FROM files WHERE root=?1", [root])?;
+            db.execute("DELETE FROM counted_on WHERE root=?1", [root])?;
+        }
+        if k.stays {
+            return Ok(0);
+        }
+        match std::fs::remove_file(&k.path) {
+            Ok(()) => Ok(k.size),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Roots on this disk that no thing speaks of any more.
+    pub fn orphans(&self) -> Result<Vec<String>> {
+        let db = self.log.lock();
+        let mut q = db.prepare_cached(
+            "SELECT root FROM files f WHERE NOT EXISTS(SELECT 1 FROM roots r WHERE r.root=f.root)
+               AND NOT EXISTS(SELECT 1 FROM trees t JOIN roots r ON r.root=t.tree WHERE t.root=f.root)",
+        )?;
+        let rows = q.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Bytes of whole and half files in yfme's own folder.
+    pub fn used(&self) -> Result<u64> {
+        Ok(self.log.lock().prepare_cached(
+            "SELECT COALESCE(SUM(CASE WHEN whole=1 THEN size ELSE (SELECT COUNT(*) FROM pieces p WHERE p.root=f.root)*4194304 END),0)
+               FROM files f WHERE stays=0",
+        )?.query_row([], |r| r.get(0))?)
+    }
+
+    /// Moves everything to another folder, file by file, and goes on after a stop.
+    pub fn move_to(&self, to: &Path, mut said: impl FnMut(u64, u64)) -> Result<()> {
+        let old = self.dir();
+        if to.starts_with(&old) || old.starts_with(to) {
+            return Err(CoreError::Refused("inside itself"));
+        }
+        std::fs::create_dir_all(to.join("coming"))?;
+        let all: Vec<(String, String)> = {
+            let db = self.log.lock();
+            let mut q = db.prepare("SELECT root, path FROM files WHERE stays=0")?;
+            let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let n = all.len() as u64;
+        for (i, (root, path)) in all.into_iter().enumerate() {
+            let from = PathBuf::from(&path);
+            if let Ok(rest) = from.strip_prefix(&old) {
+                let dest = to.join(rest);
+                if from.exists() {
+                    if let Some(d) = dest.parent() {
+                        std::fs::create_dir_all(d)?;
+                    }
+                    if std::fs::rename(&from, &dest).is_err() {
+                        let tmp = dest.with_extension("moving");
+                        std::fs::copy(&from, &tmp)?;
+                        OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
+                        std::fs::rename(&tmp, &dest)?;
+                    }
+                }
+                self.log.lock().execute(
+                    "UPDATE files SET path=?2 WHERE root=?1",
+                    params![root, dest.to_string_lossy()],
+                )?;
+                let _ = std::fs::remove_file(&from);
+            }
+            said(i as u64 + 1, n);
+        }
+        *self.dir.write().unwrap_or_else(|e| e.into_inner()) = to.to_path_buf();
+        Ok(())
+    }
+}
+
+/// A copy of a read-only file must not stay read-only, or it can never be removed.
+fn writable(path: &Path) {
+    if let Ok(m) = std::fs::metadata(path) {
+        let mut p = m.permissions();
+        if p.readonly() {
+            #[allow(clippy::permissions_set_readonly_false)]
+            p.set_readonly(false);
+            let _ = std::fs::set_permissions(path, p);
+        }
+    }
+}
+
+/// Makes a rename last through a power cut, where the system has a way.
+fn sync_dir(path: &Path) {
+    #[cfg(unix)]
+    if let Some(d) = path.parent() {
+        if let Ok(f) = File::open(d) {
+            let _ = f.sync_all();
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = path;
 }
 
 fn check(list: &[u8], i: u64, bytes: &[u8]) -> Result<()> {
@@ -131,7 +647,31 @@ fn check(list: &[u8], i: u64, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Used by the link: a root from another device is text we did not make.
-pub fn valid_root(s: &str) -> bool {
-    s.len() == 64 && unhex(s).is_some()
+/// Free space on the disk that holds `path`.
+pub fn free_space(path: &Path) -> Option<u64> {
+    fs4::available_space(path).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_every_system_takes() {
+        for (from, to) in [
+            ("../../etc/passwd", "passwd"),
+            ("C:\\Users\\x\\a:b?.txt", "a-b-.txt"),
+            ("con.txt", "_con.txt"),
+            ("LPT1", "_LPT1"),
+            ("  .. ", "file"),
+            ("photo\u{202e}gpj.exe", "photogpj.exe"),
+            ("Größe 10 €.pdf", "Größe 10 €.pdf"),
+            ("a\nb.txt", "ab.txt"),
+        ] {
+            assert_eq!(safe_name(from), to, "{from:?}");
+        }
+        let long = format!("{}.tar.gz", "ü".repeat(300));
+        let s = safe_name(&long);
+        assert!(s.len() <= 210 && s.ends_with(".gz"), "{s}");
+    }
 }

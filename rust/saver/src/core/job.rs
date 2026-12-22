@@ -367,7 +367,7 @@ mod tests {
 
     #[test]
     fn downloads_and_merges_a_two_part_job() {
-        let engine = Engine::new(tempfile::tempdir().unwrap().into_path()).unwrap();
+        let engine = Engine::new(tempfile::tempdir().unwrap().keep()).unwrap();
         let out_dir = tempfile::tempdir().unwrap();
         let v = crate::core::mp4mux::tests::synth(1, 90000, 4, 10, 3000, 1);
         let a = crate::core::mp4mux::tests::synth(1, 48000, 4, 10, 1024, 0xa0);

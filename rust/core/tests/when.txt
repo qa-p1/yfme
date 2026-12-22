@@ -1,0 +1,217 @@
+# Thursday, 12 March 2026, 10:00.
+en_GB | dentist tomorrow at half nine | 2026-03-13 09:30 | | dentist
+en_GB | in 20 minutes | 2026-03-12 10:20 | |
+en_GB | call Sam in 2 hours | 2026-03-12 12:00 | | call Sam
+en_GB | in an hour | 2026-03-12 11:00 | |
+en_GB | in half an hour | 2026-03-12 10:30 | |
+en_GB | in an hour and a half check the oven | 2026-03-12 11:30 | | check the oven
+en_GB | in 3 days | 2026-03-15 09:00 | |
+en_GB | in a week pay rent | 2026-03-19 09:00 | | pay rent
+en_GB | in two weeks | 2026-03-26 09:00 | |
+en_GB | in 2 months at 5pm | 2026-05-12 17:00 | |
+en_GB | in a year | 2027-03-12 09:00 | |
+en_GB | next Friday | 2026-03-20 09:00 | |
+en_GB | Friday | 2026-03-13 09:00 | |
+en_GB | Thursday | 2026-03-19 09:00 | |
+en_GB | on Thursday at 18:00 yoga | 2026-03-19 18:00 | | yoga
+en_GB | this Friday at noon | 2026-03-13 12:00 | |
+en_GB | Buy basil on Sunday at 11 | 2026-03-15 11:00 | | Buy basil
+en_GB | every weekday at 7 | 2026-03-13 07:00 | weekdays |
+en_GB | every weekday at 11:30 stand up | 2026-03-12 11:30 | weekdays | stand up
+en_GB | every day at 8 take vitamins | 2026-03-13 08:00 | day | take vitamins
+en_GB | every Monday water the plants | 2026-03-16 09:00 | week | water the plants
+en_GB | every Thursday at 12:30 | 2026-03-12 12:30 | week |
+en_GB | Mondays at 6 pm gym | 2026-03-16 18:00 | week | gym
+en_GB | every month on 1 April rent | 2026-04-01 09:00 | month | rent
+en_GB | every year on 14 March Mum's birthday | 2026-03-14 09:00 | year | Mum's birthday
+en_GB | weekly review tomorrow at 4 | 2026-03-13 16:00 | week | review
+en_GB | tonight | 2026-03-12 20:00 | |
+en_GB | tonight at 9 film | 2026-03-12 21:00 | | film
+en_GB | tomorrow morning | 2026-03-13 09:00 | |
+en_GB | tomorrow morning at 6 run | 2026-03-13 06:00 | | run
+en_GB | tomorrow evening at 8 | 2026-03-13 20:00 | |
+en_GB | tomorrow afternoon | 2026-03-13 15:00 | |
+en_GB | this evening call Dad | 2026-03-12 19:00 | | call Dad
+en_GB | the day after tomorrow at 10 | 2026-03-14 10:00 | |
+en_GB | at 5 | 2026-03-12 17:00 | |
+en_GB | at 8 | 2026-03-12 20:00 | |
+en_GB | at 11 | 2026-03-12 11:00 | |
+en_GB | at 5am | 2026-03-13 05:00 | |
+en_GB | 5 pm pick up Leo | 2026-03-12 17:00 | | pick up Leo
+en_GB | 7pm | 2026-03-12 19:00 | |
+en_GB | 7.30pm cinema | 2026-03-12 19:30 | | cinema
+en_GB | at 9.30 tomorrow | 2026-03-13 09:30 | |
+en_GB | 21:15 | 2026-03-12 21:15 | |
+en_GB | 09:15 | 2026-03-13 09:15 | |
+en_GB | 9:15 | 2026-03-12 21:15 | |
+en_GB | quarter past three | 2026-03-12 15:15 | |
+en_GB | a quarter to six | 2026-03-12 17:45 | |
+en_GB | ten past eleven | 2026-03-12 11:10 | |
+en_GB | twenty to twelve | 2026-03-12 11:40 | |
+en_GB | half past one lunch | 2026-03-12 13:30 | | lunch
+en_GB | six o'clock | 2026-03-12 18:00 | |
+en_GB | at midnight | 2026-03-13 00:00 | |
+en_GB | noon | 2026-03-12 12:00 | |
+en_GB | 3/12 | 2026-12-03 09:00 | |
+en_US | 3/12 | 2026-03-12 09:00 | |
+en_US | 4/15 at 2pm taxes | 2026-04-15 14:00 | | taxes
+en_US | 12/25/2026 | 2026-12-25 09:00 | |
+en_GB | 25/12/26 at 9am | 2026-12-25 09:00 | |
+en_GB | 2026-04-01 14:00 | 2026-04-01 14:00 | |
+en_GB | 14 March | 2026-03-14 09:00 | |
+en_GB | March 14 at 3 | 2026-03-14 15:00 | |
+en_US | March 14th, 2027 | 2027-03-14 09:00 | |
+en_GB | on the 1st of April at 10 | 2026-04-01 10:00 | |
+en_GB | 11 March | 2027-03-11 09:00 | |
+en_GB | 29 February | 2028-02-29 09:00 | |
+en_GB | 1 January open me | 2027-01-01 09:00 | | open me
+en_GB | 12 Feb 2028 warranty | 2028-02-12 09:00 | | warranty
+en_GB | at the weekend clean the bikes | 2026-03-14 09:00 | | clean the bikes
+en_GB | next week | 2026-03-19 09:00 | |
+en_GB | next month | 2026-04-12 09:00 | |
+en_GB | next year | 2027-03-12 09:00 | |
+en_GB | remind me to call Mum tomorrow | 2026-03-13 09:00 | | call Mum
+en_GB | meet at the bakery tomorrow at eight | 2026-03-13 08:00 | | meet at the bakery
+en_GB | Friday 9 | 2026-03-13 09:00 | |
+en_GB | tomorrow | 2026-03-13 09:00 | |
+en_GB | today at 4 | 2026-03-12 16:00 | |
+en_GB | today | 2026-03-12 09:00 | |
+en_GB | train on Friday at 16:12 | 2026-03-13 16:12 | | train
+en_GB | by Friday send the contract | 2026-03-13 09:00 | | send the contract
+en_GB | daily at 21:00 | 2026-03-12 21:00 | day |
+en_GB | every morning stretch | 2026-03-13 09:00 | day | stretch
+en_GB | buy 5 apples | - | |
+en_GB | version 2.5 is out | - | |
+en_GB | call me | - | |
+en_GB | I may go | - | |
+en_GB | one more thing | - | |
+en_GB | room 12 | - | |
+en_GB | pay 20 to Sam | - | |
+en_GB | in the box | - | |
+en_GB | half a melon | - | |
+en_GB | 400 g pasta | - | |
+en_GB | 14 Mill Lane, Northbridge | - | |
+de_DE | morgen um halb neun Zahnarzt | 2026-03-13 08:30 | | Zahnarzt
+de_DE | Zahnarzt morgen um 9 Uhr | 2026-03-13 09:00 | | Zahnarzt
+de_DE | übermorgen | 2026-03-14 09:00 | |
+de_DE | heute abend um 8 | 2026-03-12 20:00 | |
+de_DE | heute um 15 Uhr | 2026-03-12 15:00 | |
+de_DE | in 20 Minuten | 2026-03-12 10:20 | |
+de_DE | in einer halben Stunde Nudeln | 2026-03-12 10:30 | | Nudeln
+de_DE | in einer Stunde | 2026-03-12 11:00 | |
+de_DE | in zwei Wochen | 2026-03-26 09:00 | |
+de_DE | am 12.03. um 14:30 | 2026-03-12 14:30 | |
+de_DE | 12.04. | 2026-04-12 09:00 | |
+de_DE | 24.12.2026 Bescherung | 2026-12-24 09:00 | | Bescherung
+de_DE | am 1. April um 10 Uhr | 2026-04-01 10:00 | |
+de_DE | am Freitag um viertel nach drei | 2026-03-13 15:15 | |
+de_DE | viertel vor sechs | 2026-03-12 17:45 | |
+de_DE | nächsten Freitag | 2026-03-20 09:00 | |
+de_DE | jeden Montag um 18 Uhr Sport | 2026-03-16 18:00 | week | Sport
+de_DE | jeden Tag um 7 | 2026-03-13 07:00 | day |
+de_DE | täglich um 21:00 | 2026-03-12 21:00 | day |
+de_DE | werktags um 6:30 | 2026-03-13 06:30 | weekdays |
+de_DE | jeden Monat am 1. April Miete | 2026-04-01 09:00 | month | Miete
+de_DE | am Wochenende | 2026-03-14 09:00 | |
+de_DE | Sonntag um 11 Brunch | 2026-03-15 11:00 | | Brunch
+de_DE | mittags | 2026-03-12 12:00 | |
+de_DE | um neun Uhr dreißig | 2026-03-12 21:30 | |
+de_DE | 3 Eier kaufen | - | |
+de_DE | nach Hause gehen | - | |
+es_ES | mañana a las nueve y media dentista | 2026-03-13 09:30 | | dentista
+es_ES | hoy a las 5 | 2026-03-12 17:00 | |
+es_ES | en 20 minutos | 2026-03-12 10:20 | |
+es_ES | dentro de una hora | 2026-03-12 11:00 | |
+es_ES | dentro de una hora y media | 2026-03-12 11:30 | |
+es_ES | pasado mañana | 2026-03-14 09:00 | |
+es_ES | el viernes a las 16:12 tren | 2026-03-13 16:12 | | tren
+es_ES | el 14 de marzo | 2026-03-14 09:00 | |
+es_ES | 14 de abril de 2027 | 2027-04-14 09:00 | |
+es_ES | esta noche | 2026-03-12 21:00 | |
+es_ES | a las ocho de la tarde | 2026-03-12 20:00 | |
+es_ES | a las 7 de la mañana correr | 2026-03-13 07:00 | | correr
+es_ES | todos los días a las 8 | 2026-03-13 08:00 | day |
+es_ES | cada lunes yoga | 2026-03-16 09:00 | week | yoga
+es_ES | a las cinco menos cuarto | 2026-03-12 16:45 | |
+es_ES | el fin de semana | 2026-03-14 09:00 | |
+es_ES | cada mes el 1 de abril alquiler | 2026-04-01 09:00 | month | alquiler
+es_ES | al mediodía | 2026-03-12 12:00 | |
+es_ES | 3/12 | 2026-12-03 09:00 | |
+es_ES | comprar 6 huevos | - | |
+fr_FR | demain à neuf heures et demie dentiste | 2026-03-13 09:30 | | dentiste
+fr_FR | demain à 9h30 | 2026-03-13 09:30 | |
+fr_FR | dans 20 minutes | 2026-03-12 10:20 | |
+fr_FR | dans une heure | 2026-03-12 11:00 | |
+fr_FR | dans deux semaines | 2026-03-26 09:00 | |
+fr_FR | après-demain | 2026-03-14 09:00 | |
+fr_FR | ce soir à 8 heures cinéma | 2026-03-12 20:00 | | cinéma
+fr_FR | vendredi à 16h12 train | 2026-03-13 16:12 | | train
+fr_FR | vendredi prochain | 2026-03-13 09:00 | |
+fr_FR | le 14 mars | 2026-03-14 09:00 | |
+fr_FR | 1er avril | 2026-04-01 09:00 | |
+fr_FR | à midi | 2026-03-12 12:00 | |
+fr_FR | à minuit | 2026-03-13 00:00 | |
+fr_FR | tous les jours à 21h | 2026-03-12 21:00 | day |
+fr_FR | tous les lundis sport | - | |
+fr_FR | chaque lundi sport | 2026-03-16 09:00 | week | sport
+fr_FR | en semaine à 7h | 2026-03-13 07:00 | weekdays |
+fr_FR | à six heures moins le quart | 2026-03-12 17:45 | |
+fr_FR | ce week-end | 2026-03-14 09:00 | |
+fr_FR | trois œufs | - | |
+pt_BR | amanhã às nove e meia dentista | 2026-03-13 09:30 | | dentista
+pt_BR | hoje às 17h | 2026-03-12 17:00 | |
+pt_BR | em 20 minutos | 2026-03-12 10:20 | |
+pt_BR | daqui a uma hora | 2026-03-12 11:00 | |
+pt_BR | depois de amanhã | 2026-03-14 09:00 | |
+pt_BR | sexta-feira às 16:12 | 2026-03-13 16:12 | |
+pt_BR | sexta às 9 | 2026-03-13 09:00 | |
+pt_BR | hoje à noite | 2026-03-12 20:00 | |
+pt_BR | 14 de março | 2026-03-14 09:00 | |
+pt_BR | todos os dias às 8 | 2026-03-13 08:00 | day |
+pt_BR | toda segunda yoga | 2026-03-16 09:00 | week | yoga
+pt_BR | ao meio-dia | 2026-03-12 12:00 | |
+pt_BR | às 8 da noite | 2026-03-12 20:00 | |
+pt_BR | 12/04 | 2026-04-12 09:00 | |
+pt_BR | comprar pão | - | |
+it_IT | domani alle nove e mezza dentista | 2026-03-13 09:30 | | dentista
+it_IT | oggi alle 17 | 2026-03-12 17:00 | |
+it_IT | tra 20 minuti | 2026-03-12 10:20 | |
+it_IT | fra un'ora | - | |
+it_IT | tra due ore | 2026-03-12 12:00 | |
+it_IT | dopodomani | 2026-03-14 09:00 | |
+it_IT | venerdì alle 16:12 treno | 2026-03-13 16:12 | | treno
+it_IT | stasera alle 8 | 2026-03-12 20:00 | |
+it_IT | il 14 marzo | 2026-03-14 09:00 | |
+it_IT | ogni giorno alle 8 | 2026-03-13 08:00 | day |
+it_IT | ogni lunedì palestra | 2026-03-16 09:00 | week | palestra
+it_IT | alle sei meno un quarto | 2026-03-12 17:45 | |
+it_IT | a mezzogiorno | 2026-03-12 12:00 | |
+it_IT | nel weekend | 2026-03-14 09:00 | |
+it_IT | comprare il pane | - | |
+hi_IN | kal subah saadhe nau baje dentist | 2026-03-13 09:30 | | dentist
+hi_IN | kal shaam 5 baje | 2026-03-13 17:00 | |
+hi_IN | aaj raat 8 baje | 2026-03-12 20:00 | |
+hi_IN | 20 minute mein | 2026-03-12 10:20 | |
+hi_IN | do ghante mein | 2026-03-12 12:00 | |
+hi_IN | parson | 2026-03-14 09:00 | |
+hi_IN | shukravaar ko 4 baje | 2026-03-13 16:00 | |
+hi_IN | har roz subah 7 baje dawai | 2026-03-13 07:00 | day | dawai
+hi_IN | har somvaar yoga | 2026-03-16 09:00 | week | yoga
+hi_IN | sava teen baje | 2026-03-12 15:15 | |
+hi_IN | paune chaar baje | 2026-03-12 15:45 | |
+hi_IN | कल सुबह साढ़े नौ बजे डेंटिस्ट | 2026-03-13 09:30 | | डेंटिस्ट
+hi_IN | आज रात 8 बजे | 2026-03-12 20:00 | |
+hi_IN | २० मिनट में | 2026-03-12 10:20 | |
+hi_IN | शुक्रवार को शाम 5 बजे | 2026-03-13 17:00 | |
+hi_IN | हर रोज सुबह ७ बजे दवाई | 2026-03-13 07:00 | day | दवाई
+hi_IN | 14 मार्च | 2026-03-14 09:00 | |
+hi_IN | परसों दोपहर को खाना | 2026-03-14 13:00 | | खाना
+hi_IN | doodh lao | - | |
+en_GB | lunch with Ana Saturday at one | 2026-03-14 13:00 | | lunch with Ana
+en_GB | in 90 minutes | 2026-03-12 11:30 | |
+en_GB | water plants every 3 days | - | |
+en_GB | Sun 5pm | 2026-03-15 17:00 | |
+en_GB | Dec 24 at 6pm | 2026-12-24 18:00 | |
+en_GB | in five minutes tea | 2026-03-12 10:05 | | tea
+en_GB | monthly on 15 April | 2026-04-15 09:00 | month |
+en_GB | at 12:00 | 2026-03-12 12:00 | |

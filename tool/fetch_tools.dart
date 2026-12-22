@@ -2,7 +2,7 @@ import 'dart:io';
 
 /// Puts the LGPL build of ffmpeg next to the app on Windows and Linux: the same file every time, checked
 /// against its SHA-256. Run by the builds: `dart run tool/fetch_tools.dart <folder>`.
-const _tag = 'TAG';
+const _tag = 'autobuild-2026-11-30-12-45';
 const _from = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/$_tag';
 
 class Tool {
@@ -11,8 +11,8 @@ class Tool {
 }
 
 const _tools = <String, Tool>{
-  'windows': Tool('WINFILE', 'WINSUM'),
-  'linux': Tool('LINFILE', 'LINSUM'),
+  'windows': Tool('ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip', 'a38f0e8a61686838186ac51e7b81afe3e23a5950b5e9346b38114689da8e02bc'),
+  'linux': Tool('ffmpeg-n8.1.3-1018-g945159fc5b-linux64-lgpl-8.1.tar.xz', '254dbd9798cfd2248168239121a3385f06c6d41919051ebe11a5317c2ac2af5e'),
 };
 
 Future<void> main(List<String> args) async {
@@ -49,7 +49,7 @@ Future<void> main(List<String> args) async {
     exitCode = 1;
     return;
   }
-  final names = Platform.isWindows ? {'ffmpeg.exe', 'ffprobe.exe'} : {'ffmpeg', 'ffprobe'};
+  final names = Platform.isWindows ? {'ffmpeg.exe'} : {'ffmpeg'};
   for (final f in out.listSync(recursive: true).whereType<File>()) {
     final name = f.uri.pathSegments.last;
     if (names.contains(name)) f.copySync('${to.path}/$name');

@@ -655,6 +655,7 @@ pub(crate) mod tests {
         out
     }
 
+    #[allow(clippy::type_complexity)]
     fn parse_out(bytes: &[u8]) -> (Vec<u8>, Vec<(Vec<u8>, Vec<u8>)>) {
         let mut moov = Vec::new();
         let mut pairs = Vec::new();

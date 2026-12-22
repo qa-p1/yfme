@@ -106,7 +106,7 @@ async fn handle(
     if let Some(s) = b.status {
         return Response::builder().status(s).body(full(Bytes::new())).unwrap();
     }
-    if b.fail_every > 0 && n > 1 && n % b.fail_every == 0 {
+    if b.fail_every > 0 && n > 1 && n.is_multiple_of(b.fail_every) {
         return Response::builder().status(500).body(full(Bytes::new())).unwrap();
     }
     let path = req.uri().path().to_string();
