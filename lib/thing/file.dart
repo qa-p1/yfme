@@ -5,6 +5,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/drag_out.dart';
 import '../system/open_file.dart';
 import '../system/sound.dart';
 import '../ui/kind.dart';
@@ -85,7 +86,7 @@ class _FilePageState extends ConsumerState<FilePage> {
           ),
         ],
         head: [
-          _Head(t, devices),
+          DragOut(things: () => [t.id], child: _Head(t, devices)),
           if (bad.isNotEmpty) _Trouble(t, bad, where.value!, devices),
           if (t.words.trim().isNotEmpty)
             YfCard(

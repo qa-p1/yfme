@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/drag_out.dart';
 import '../system/save_again.dart';
 import '../system/sound.dart';
 import '../ui/thing_card.dart';
@@ -63,17 +64,22 @@ class ChatThing extends ConsumerWidget {
       short: short,
       selected: picked.isEmpty ? null : picked.contains(t.id),
     );
-    if (!voice) return card();
+    // What is picked goes along.
+    Widget out(Widget card) =>
+        DragOut(things: () => picked.contains(t.id) ? [...picked] : [t.id], child: card);
+    if (!voice) return out(card());
     return ValueListenableBuilder(
       valueListenable: ref.watch(soundProvider).now,
       builder: (_, now, _) {
         final its = now.thing == t.id;
         final ms = t.main?.ms ?? 0;
-        return card(
-          played: its && now.length > Duration.zero
-              ? now.part
-              : (ms == 0 ? 0 : whole(t.f['played']) / ms),
-          playing: its && now.playing,
+        return out(
+          card(
+            played: its && now.length > Duration.zero
+                ? now.part
+                : (ms == 0 ? 0 : whole(t.f['played']) / ms),
+            playing: its && now.playing,
+          ),
         );
       },
     );

@@ -202,7 +202,10 @@ Look at: `lib/desk/`, `lib/system/windows.dart`.
 
 1. Into yfme: a folder, several files, a link from a browser. Let go over "Only my phone". Press Esc while dragging.
 2. Out of yfme: a photo to the desktop, a file into a mail, three chosen ones into a folder. One that is only on the phone is fetched first and then
-   can be dragged.
+   can be dragged. A link goes out as its address, a note as its text.
+3. Right after dragging out, one click on something else in yfme works. On Linux the system may keep back that the button was let go, and the first click
+   does nothing.
+4. Dragging something of yfme over its own window and letting go there does nothing.
 
 Look at: `lib/desk/`, `lib/system/drag_out.dart`.
 

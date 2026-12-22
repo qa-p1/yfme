@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/models.dart';
+import '../system/drag_out.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
 import '../ui/thing_body.dart';
@@ -88,39 +89,42 @@ class PictureTile extends StatelessWidget {
         : named && t.kind == 'photo'
         ? const YfPill('Photo', icon: Ph.image, onPicture: true)
         : null;
-    return YfPress(
-      onTap: () => openThing(context, t, ms: ms),
-      onLongPress: () => holdThing(context, t),
-      radius: radius,
-      label: '${nameOfKind(t.kind)}: $name${length == null ? '' : ', ${sayLength(length)}'}',
-      child: ExcludeSemantics(
-        child: picture != null || film
-            ? ThingPicture.of(t, radius: radius, pills: [?pill])
-            : Container(
-                padding: const EdgeInsets.all(YfSpace.l),
-                color: p.surface,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: YfSpace.s,
-                  children: [
-                    Icon(iconOfKind(t.kind), size: 26, color: p.accentText),
-                    Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: YfType.strong.copyWith(color: p.ink),
-                    ),
-                    Expanded(
-                      child: Text(
-                        _words,
-                        maxLines: 6,
+    return DragOut(
+      things: () => [t.id],
+      child: YfPress(
+        onTap: () => openThing(context, t, ms: ms),
+        onLongPress: () => holdThing(context, t),
+        radius: radius,
+        label: '${nameOfKind(t.kind)}: $name${length == null ? '' : ', ${sayLength(length)}'}',
+        child: ExcludeSemantics(
+          child: picture != null || film
+              ? ThingPicture.of(t, radius: radius, pills: [?pill])
+              : Container(
+                  padding: const EdgeInsets.all(YfSpace.l),
+                  color: p.surface,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: YfSpace.s,
+                    children: [
+                      Icon(iconOfKind(t.kind), size: 26, color: p.accentText),
+                      Text(
+                        name,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: YfType.caption.copyWith(color: p.inkSoft),
+                        style: YfType.strong.copyWith(color: p.ink),
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: Text(
+                          _words,
+                          maxLines: 6,
+                          overflow: TextOverflow.ellipsis,
+                          style: YfType.caption.copyWith(color: p.inkSoft),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -147,38 +151,41 @@ class ThingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.yf;
-    return YfPress(
-      onTap: () => openThing(context, t),
-      onLongPress: () => holdThing(context, t),
-      radius: YfRadii.badge,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Row(
-          spacing: YfSpace.m,
-          children: [
-            if (icon != null)
-              YfBadge(icon!)
-            else if (t.kind == 'folder')
-              const YfBadge(Ph.folder, size: FileBadge.size, filled: true)
-            else
-              FileBadge(t.main?.ext ?? ''),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Text(
-                    t.name.isEmpty ? nameOfKind(t.kind) : t.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: YfType.strong.copyWith(color: p.ink),
-                  ),
-                  if (detail.isNotEmpty)
-                    Text(detail, style: YfType.caption.copyWith(color: p.inkSoft)),
-                ],
+    return DragOut(
+      things: () => [t.id],
+      child: YfPress(
+        onTap: () => openThing(context, t),
+        onLongPress: () => holdThing(context, t),
+        radius: YfRadii.badge,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            spacing: YfSpace.m,
+            children: [
+              if (icon != null)
+                YfBadge(icon!)
+              else if (t.kind == 'folder')
+                const YfBadge(Ph.folder, size: FileBadge.size, filled: true)
+              else
+                FileBadge(t.main?.ext ?? ''),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      t.name.isEmpty ? nameOfKind(t.kind) : t.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: YfType.strong.copyWith(color: p.ink),
+                    ),
+                    if (detail.isNotEmpty)
+                      Text(detail, style: YfType.caption.copyWith(color: p.inkSoft)),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

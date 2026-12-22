@@ -11,6 +11,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/drag_out.dart';
 import '../system/next_drop.dart';
 import '../ui/amounts.dart';
 
@@ -122,8 +123,11 @@ class _DropAreaState extends ConsumerState<DropArea> {
     if (mounted) setState(() => _step = _Step.none);
   }
 
+  /// It is yfme's own, on its way out.
+  bool get _own => ref.read(dragOutProvider)?.now.value ?? false;
+
   void _over(Offset at) {
-    if (_left) return;
+    if (_left || _own) return;
     _away?.cancel();
     final to = _view.currentState?.deviceAt(at);
     if (_step == _Step.over && to == _to) return;
@@ -134,6 +138,7 @@ class _DropAreaState extends ConsumerState<DropArea> {
   }
 
   Future<void> _done(DropDoneDetails d) async {
+    if (_own) return;
     if (_left) {
       _left = false;
       return;
