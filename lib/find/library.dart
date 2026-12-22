@@ -361,7 +361,8 @@ class _Count extends ConsumerWidget {
   /// How large they are together, wherever they lie, where the core knows it.
   String _files(WidgetRef ref, int n) {
     final storage = ref.watch(askProvider(const Ask('storage'))).value ?? const {};
-    final all = whole(object(storage['all_kinds'])['file']);
+    final kinds = object(storage['all_kinds']);
+    final all = Shelf.files.kinds.fold(0, (n, k) => n + whole(kinds[k]));
     return [sayCount(n, 'file'), if (all > 0 && plain) sayBytes(all)].join(', ');
   }
 }

@@ -12,6 +12,9 @@ pub struct Words {
     pub text: String,
     #[serde(rename = "box")]
     pub at: [f32; 4],
+    /// It stands on the same line as the one before it, further right.
+    #[serde(skip)]
+    pub goes_on: bool,
 }
 
 fn bad(e: lopdf::Error) -> CoreError {
@@ -427,6 +430,7 @@ mod tests {
             vec![Words {
                 text: format!("Page number {n}, Größe 10 €"),
                 at: [0.1, 0.1, 0.6, 0.04],
+                goes_on: false,
             }],
         )
     }

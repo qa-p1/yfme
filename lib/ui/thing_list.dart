@@ -212,8 +212,13 @@ class _ThingListState extends State<ThingList> {
     for (var i = 0; i < 5; i++) {
       if (!mounted || !_follow || !_scroll.hasClients) break;
       final at = _scroll.position;
-      if (at.pixels <= at.minScrollExtent + .5) break;
-      await _go(at.minScrollExtent);
+      if ((at.pixels - at.minScrollExtent).abs() <= .5) break;
+      // The end was guessed further down than it is: nothing else brings the list back from there.
+      if (at.pixels < at.minScrollExtent) {
+        at.jumpTo(at.minScrollExtent);
+      } else {
+        await _go(at.minScrollExtent);
+      }
     }
     _going = false;
   }
@@ -255,7 +260,8 @@ class _ThingListState extends State<ThingList> {
   bool _onMetrics(ScrollMetricsNotification n) {
     if (n.depth != 0) return false;
     final m = n.metrics;
-    if (_follow && m.pixels > m.minScrollExtent + .5) {
+    final past = m.pixels < m.minScrollExtent - .5 && !_scroll.position.isScrollingNotifier.value;
+    if (_follow && (past || m.pixels > m.minScrollExtent + .5)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _keepUp().ignore();
       });

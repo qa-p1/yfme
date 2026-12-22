@@ -47,6 +47,7 @@ fn once(i: &DynamicImage) -> Result<Vec<Words>> {
     let found = e.detect_words(&input).map_err(odd)?;
     let lines = e.find_text_lines(&input, &found);
     let mut out = vec![];
+    let mut leaning = vec![];
     for l in e
         .recognize_text(&input, &lines)
         .map_err(odd)?
@@ -58,6 +59,14 @@ fn once(i: &DynamicImage) -> Result<Vec<Words>> {
         if !sense(text) {
             continue;
         }
+        let c = l.chars();
+        if let (Some(a), Some(b), true) = (c.first(), c.last(), c.len() >= 6) {
+            let wide = (b.rect.left() - a.rect.left()) as f32;
+            if wide > 0.0 {
+                let down = (b.rect.top() + b.rect.bottom() - a.rect.top() - a.rect.bottom()) as f32 / 2.0;
+                leaning.push(down / wide);
+            }
+        }
         let r = l.bounding_rect();
         let (x, y) = (r.left() as f32 / w, r.top() as f32 / h);
         out.push(Words {
@@ -68,9 +77,62 @@ fn once(i: &DynamicImage) -> Result<Vec<Words>> {
                 (r.width() as f32 / w).min(1.0),
                 (r.height() as f32 / h).min(1.0),
             ],
+            goes_on: false,
         });
     }
-    Ok(out)
+    leaning.sort_by(f32::total_cmp);
+    let lean = leaning.get(leaning.len() / 2).copied().unwrap_or(0.0);
+    Ok(in_rows(out, lean * w / h))
+}
+
+/// An amount at the right edge of a receipt is a piece of its own for the reader, far from the word it belongs to.
+fn amount(t: &str) -> bool {
+    t.chars().any(|c| c.is_ascii_digit())
+        && t.chars().count() <= 16
+        && t.chars().filter(|c| c.is_alphabetic()).count() <= 3
+}
+
+/// Puts amounts right after what stands left of them on the same line. Everything else keeps its order: in a text in
+/// columns the lines beside each other have nothing to do with each other. `lean` is how much a line falls from the left
+/// edge of the picture to the right one, as a part of its height.
+pub fn in_rows(all: Vec<Words>, lean: f32) -> Vec<Words> {
+    let line = |w: &Words| w.at[1] + w.at[3] / 2.0 - lean * (w.at[0] + w.at[2] / 2.0);
+    let high = |w: &Words| (w.at[3] - (lean * w.at[2]).abs()).max(w.at[3] / 3.0);
+    let mut after: Vec<Option<usize>> = vec![None; all.len()];
+    for (i, a) in all.iter().enumerate().filter(|(_, a)| amount(&a.text)) {
+        after[i] = all
+            .iter()
+            .enumerate()
+            .filter(|(j, b)| {
+                *j != i
+                    && b.at[0] + b.at[2] <= a.at[0] + 0.01
+                    && (line(a) - line(b)).abs() < 0.6 * high(a).min(high(b))
+            })
+            .max_by(|x, y| (x.1.at[0] + x.1.at[2]).total_cmp(&(y.1.at[0] + y.1.at[2])))
+            .map(|x| x.0);
+    }
+    fn put(i: usize, after: &[Option<usize>], goes_on: bool, out: &mut Vec<(usize, bool)>) {
+        out.push((i, goes_on));
+        for (n, _) in after.iter().enumerate().filter(|(_, a)| **a == Some(i)) {
+            put(n, after, true, out);
+        }
+    }
+    let mut order = vec![];
+    for i in 0..all.len() {
+        if after[i].is_none() {
+            put(i, &after, false, &mut order);
+        }
+    }
+    let mut all: Vec<Option<Words>> = all.into_iter().map(Some).collect();
+    order
+        .into_iter()
+        .filter_map(|(i, goes_on)| {
+            Some(Words {
+                goes_on,
+                ..all[i].take()?
+            })
+        })
+        .collect()
 }
 
 /// Specks and grain read as single signs. They are no words.
@@ -134,5 +196,57 @@ fn dull(i: &DynamicImage) -> bool {
 }
 
 pub fn text_of(w: &[Words]) -> String {
-    w.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join("\n")
+    let mut out = String::new();
+    for (i, w) in w.iter().enumerate() {
+        if i > 0 {
+            out.push(if w.goes_on { ' ' } else { '\n' });
+        }
+        out += &w.text;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn w(text: &str, at: [f32; 4]) -> Words {
+        Words {
+            text: text.into(),
+            at,
+            goes_on: false,
+        }
+    }
+
+    #[test]
+    fn amounts_stand_beside_their_words() {
+        // As a photo gives it that is held a little crooked: the right side stands lower by more than half a line.
+        let all = vec![
+            w("Hardware Store", [0.2, 0.10, 0.3, 0.030]),
+            w("119.00", [0.7, 0.268, 0.1, 0.020]),
+            w("10.00", [0.7, 0.298, 0.1, 0.020]),
+            w("129.00", [0.7, 0.348, 0.1, 0.020]),
+            w("Cordless drill", [0.2, 0.250, 0.3, 0.026]),
+            w("Drill bits set", [0.2, 0.280, 0.3, 0.026]),
+            w("TOTAL", [0.2, 0.329, 0.1, 0.022]),
+            w(
+                "Card ending in 1234 stands on a line of its own",
+                [0.2, 0.40, 0.6, 0.04],
+            ),
+        ];
+        assert_eq!(
+            text_of(&in_rows(all, 0.04)),
+            "Hardware Store\nCordless drill 119.00\nDrill bits set 10.00\nTOTAL 129.00\n\
+             Card ending in 1234 stands on a line of its own"
+        );
+        // Two columns of a page stay as they are.
+        let page = vec![
+            w("It was a dark night", [0.1, 0.1, 0.3, 0.02]),
+            w("and nobody was there", [0.6, 0.1, 0.3, 0.02]),
+        ];
+        assert_eq!(
+            text_of(&in_rows(page, 0.0)),
+            "It was a dark night\nand nobody was there"
+        );
+    }
 }

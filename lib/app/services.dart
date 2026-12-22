@@ -38,9 +38,13 @@ class Service {
 /// Everything that runs beside the screens. Each part stands alone: one that does not start leaves the others as they are.
 /// Only yfme's own window has them.
 class AppServices {
-  AppServices(this._all, {this.overrides = const []});
+  AppServices(this._all, {this.overrides = const [], this.patience = const Duration(seconds: 5)});
 
   final List<Service> _all;
+
+  /// How long the next one waits for the one before. A system without some service of its own may never answer, and links
+  /// have to be saved there too.
+  final Duration patience;
 
   /// What screens find in place of the providers' own answers.
   final List<Override> overrides;
@@ -53,7 +57,10 @@ class AppServices {
       if (_over) return;
       _running.add(s);
       try {
-        await s.start();
+        await Future.sync(s.start).timeout(
+          patience,
+          onTimeout: () => Log.info('service ${s.name}: the others do not wait for it'),
+        );
       } on Object catch (e) {
         Log.error('service ${s.name}', e);
       }

@@ -638,7 +638,7 @@ pub fn storage(files: &Files, k: &Keep) -> Result<Value> {
             *all_kinds.entry(r.thing).or_default() += r.size;
         }
     }
-    let all: u64 = all_kinds.values().sum::<u64>() + pages;
+    let all: u64 = all_kinds.values().sum();
     Ok(json!({
         "all": all, "all_kinds": all_kinds,
         "used": used + pages, "files": used, "chat": pages, "could_go": free, "twice": twice,

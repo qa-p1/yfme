@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -112,8 +114,9 @@ class _DrawingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Drawn on a field of 350 by 300, which fills the place it gets.
-    final scale = size.width / 350 > size.height / 300 ? size.width / 350 : size.height / 300;
+    // Drawn on a field of 350 by 300, which fills the width of a phone. In a wider place all of it is shown.
+    final (wide, high) = (size.width / 350, size.height / 300);
+    final scale = wide > 1.25 ? high : math.max(wide, high);
     canvas
       ..clipRect(Offset.zero & size)
       ..translate((size.width - 350 * scale) / 2, (size.height - 300 * scale) / 2)

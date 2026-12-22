@@ -39,7 +39,15 @@ fn shape(v: &Value, under: &str) -> Value {
         Value::Object(m) if OPEN.contains(&under) => {
             json!({ "*": m.values().map(|x| shape(x, "")).fold(json!("?"), both) })
         }
-        Value::Object(m) => m.iter().map(|(k, x)| (k.clone(), shape(x, k))).collect(),
+        // Which jobs were done and what is where depends on the moment.
+        Value::Object(m) => m
+            .iter()
+            .filter(|(k, _)| !k.starts_with("job/") && !k.starts_with("on/"))
+            .map(|(k, x)| match k.strip_prefix("ver/") {
+                Some(_) => ("ver/*".into(), shape(x, "")),
+                None => (k.clone(), shape(x, k)),
+            })
+            .collect(),
     }
 }
 
@@ -136,6 +144,11 @@ async fn what_the_pages_get() {
     a.run(json!({ "t": "setting", "name": "set_up", "value": true }))
         .await
         .unwrap();
+    for x in [&a, &b] {
+        x.run(json!({ "t": "setting", "name": "words", "value": false }))
+            .await
+            .unwrap();
+    }
     b.run(json!({ "t": "setting", "name": "set_up", "value": true }))
         .await
         .unwrap();

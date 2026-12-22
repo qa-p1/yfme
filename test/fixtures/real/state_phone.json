@@ -1,7 +1,7 @@
 {
   "backup": null,
   "clip": {
-    "at": 1797981105663,
+    "at": 1797982632261,
     "by": "pc",
     "clip": "text",
     "colour": null,
@@ -38,8 +38,8 @@
   "devices": [
     {
       "bytes": 0,
-      "checked": 1797981106339,
-      "clock": 0,
+      "checked": 1797982632798,
+      "clock": -1,
       "home": false,
       "id": "pc",
       "keep": {
@@ -49,7 +49,7 @@
       },
       "kind": "linux",
       "name": "Desk PC",
-      "seen": 1797981106446,
+      "seen": 1797982632911,
       "things": 0,
       "waiting": 0,
       "wants": {
@@ -88,7 +88,7 @@
       "busy": false,
       "getting": false,
       "here": 0,
-      "on": true,
+      "on": false,
       "problem": null,
       "size": 0
     }
@@ -125,7 +125,7 @@
     "albums": [],
     "away": false,
     "background": true,
-    "backup_seen": 1797981106298,
+    "backup_seen": 1797982632777,
     "big_from": 52428800,
     "big_on_wifi": true,
     "blur": true,
@@ -171,10 +171,22 @@
     "video_size": "1080",
     "watched": [],
     "week_start": null,
-    "words": true
+    "words": false
   },
   "taking": {},
   "transfers": [
+    {
+      "done": 9319,
+      "files": 1,
+      "from": "pc",
+      "id": "photo",
+      "size": 9319,
+      "speed": 0,
+      "state": "done",
+      "thing": "photo",
+      "title": "Kitchen.png",
+      "way": "nearby"
+    },
     {
       "done": 90005,
       "files": 2,
@@ -188,27 +200,15 @@
       "way": "nearby"
     },
     {
-      "done": 40952,
-      "files": 2,
-      "from": "pc",
-      "id": "photo",
-      "size": 40952,
-      "speed": 0,
-      "state": "done",
-      "thing": "photo",
-      "title": "Kitchen.png",
-      "way": "nearby"
-    },
-    {
-      "done": 65,
+      "done": 9051,
       "files": 1,
       "from": "pc",
-      "id": "page",
-      "size": 65,
+      "id": "pdf",
+      "size": 9051,
       "speed": 0,
       "state": "done",
-      "thing": "page",
-      "title": "A tiny cabin",
+      "thing": "pdf",
+      "title": "Lease.pdf",
       "way": "nearby"
     },
     {
@@ -224,6 +224,18 @@
       "way": "nearby"
     },
     {
+      "done": 65,
+      "files": 1,
+      "from": "pc",
+      "id": "page",
+      "size": 65,
+      "speed": 0,
+      "state": "done",
+      "thing": "page",
+      "title": "A tiny cabin",
+      "way": "nearby"
+    },
+    {
       "done": 38029,
       "files": 2,
       "from": "pc",
@@ -233,18 +245,6 @@
       "state": "done",
       "thing": "photos",
       "title": "Garden.png",
-      "way": "nearby"
-    },
-    {
-      "done": 9051,
-      "files": 1,
-      "from": "pc",
-      "id": "pdf",
-      "size": 9051,
-      "speed": 0,
-      "state": "done",
-      "thing": "pdf",
-      "title": "Lease.pdf",
       "way": "nearby"
     },
     {

@@ -2,7 +2,7 @@
   "before": null,
   "things": [
     {
-      "at": 1797981106406,
+      "at": 1797982632864,
       "by": "phone",
       "devices": 1,
       "f": {
@@ -26,7 +26,7 @@
       "kind": "file"
     },
     {
-      "at": 1797981105663,
+      "at": 1797982632261,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -39,7 +39,7 @@
       "kind": "clip"
     },
     {
-      "at": 1797981105658,
+      "at": 1797982632259,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -68,7 +68,7 @@
       "kind": "text"
     },
     {
-      "at": 1797981105657,
+      "at": 1797982632256,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -93,7 +93,7 @@
       "kind": "text"
     },
     {
-      "at": 1797981105656,
+      "at": 1797982632255,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -133,7 +133,7 @@
       "kind": "link"
     },
     {
-      "at": 1797981105654,
+      "at": 1797982632254,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -151,7 +151,27 @@
       "kind": "reel"
     },
     {
-      "at": 1797981105653,
+      "at": 1797982632253,
+      "by": "pc",
+      "devices": 2,
+      "f": {
+        "contact": {
+          "emails": [
+            "sam@example.org"
+          ],
+          "name": "Sam Reed",
+          "phones": [
+            "+44 20 7946 0000"
+          ]
+        },
+        "title": "Sam Reed"
+      },
+      "here": 1.0,
+      "id": "contact",
+      "kind": "contact"
+    },
+    {
+      "at": 1797982632253,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -221,27 +241,7 @@
       "kind": "reel"
     },
     {
-      "at": 1797981105652,
-      "by": "pc",
-      "devices": 2,
-      "f": {
-        "contact": {
-          "emails": [
-            "sam@example.org"
-          ],
-          "name": "Sam Reed",
-          "phones": [
-            "+44 20 7946 0000"
-          ]
-        },
-        "title": "Sam Reed"
-      },
-      "here": 1.0,
-      "id": "contact",
-      "kind": "contact"
-    },
-    {
-      "at": 1797981105645,
+      "at": 1797982632251,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -258,11 +258,11 @@
       "kind": "place"
     },
     {
-      "at": 1797981105642,
+      "at": 1797982632249,
       "by": "pc",
       "devices": 2,
       "f": {
-        "opens": 1798758705587,
+        "opens": 1798760232199,
         "text": "For the birthday"
       },
       "here": 1.0,
@@ -270,7 +270,21 @@
       "kind": "note"
     },
     {
-      "at": 1797981105638,
+      "at": 1797982632248,
+      "by": "pc",
+      "devices": 2,
+      "f": {
+        "remind": {
+          "text": "Call Sam"
+        },
+        "text": "Call Sam"
+      },
+      "here": 1.0,
+      "id": "todo",
+      "kind": "event"
+    },
+    {
+      "at": 1797982632246,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -285,21 +299,7 @@
       "kind": "event"
     },
     {
-      "at": 1797981105638,
-      "by": "pc",
-      "devices": 2,
-      "f": {
-        "remind": {
-          "text": "Call Sam"
-        },
-        "text": "Call Sam"
-      },
-      "here": 1.0,
-      "id": "todo",
-      "kind": "event"
-    },
-    {
-      "at": 1797981105637,
+      "at": 1797982632244,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -319,12 +319,12 @@
       "kind": "event"
     },
     {
-      "at": 1797981105636,
+      "at": 1797982632243,
       "by": "pc",
       "devices": 2,
       "f": {
         "remind": {
-          "at": 1797991905587,
+          "at": 1797993432199,
           "every": "week",
           "text": "Dentist"
         },
@@ -335,7 +335,7 @@
       "kind": "event"
     },
     {
-      "at": 1797981105635,
+      "at": 1797982632243,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -357,7 +357,7 @@
       "kind": "note"
     },
     {
-      "at": 1797981105634,
+      "at": 1797982632242,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -370,7 +370,7 @@
       "kind": "list"
     },
     {
-      "at": 1797981105634,
+      "at": 1797982632241,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -380,7 +380,7 @@
             "count": 2,
             "name": "Studio",
             "role": "main",
-            "root": "2fe75de8e72cb1a8f0011deddb1239b1437398939b35ab38942250f7c1656791",
+            "root": "7c18618e10caf1558a62258f3482aee7c007fc82e042a2a14ed8a8054c9f8267",
             "size": 268,
             "tree": true
           }
@@ -401,41 +401,7 @@
       "kind": "folder"
     },
     {
-      "at": 1797981105633,
-      "by": "pc",
-      "devices": 2,
-      "f": {
-        "files": [
-          {
-            "count": 2,
-            "mime": "application/pdf",
-            "name": "Lease.pdf",
-            "role": "main",
-            "root": "e254fa5c5e3f8e5a5d6b4514d0ea35f23f1dbaa66b5307ed250fa7fcd42ded99",
-            "size": 9051
-          }
-        ],
-        "job/words": {
-          "dev": "pc",
-          "until": 1797982005656
-        },
-        "on/pc": {
-          "all": true,
-          "bytes": 9051,
-          "files": 1
-        },
-        "on/phone": {
-          "all": true,
-          "bytes": 9051,
-          "files": 1
-        }
-      },
-      "here": 1.0,
-      "id": "pdf",
-      "kind": "file"
-    },
-    {
-      "at": 1797981105633,
+      "at": 1797982632241,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -464,22 +430,37 @@
       "kind": "voice"
     },
     {
-      "at": 1797981105632,
+      "at": 1797982632240,
       "by": "pc",
       "devices": 2,
       "f": {
-        "answer": {
-          "text": "23.22",
-          "value": 23.22
+        "files": [
+          {
+            "count": 2,
+            "mime": "application/pdf",
+            "name": "Lease.pdf",
+            "role": "main",
+            "root": "e254fa5c5e3f8e5a5d6b4514d0ea35f23f1dbaa66b5307ed250fa7fcd42ded99",
+            "size": 9051
+          }
+        ],
+        "on/pc": {
+          "all": true,
+          "bytes": 9051,
+          "files": 1
         },
-        "text": "18% of 129"
+        "on/phone": {
+          "all": true,
+          "bytes": 9051,
+          "files": 1
+        }
       },
       "here": 1.0,
-      "id": "sum",
-      "kind": "sum"
+      "id": "pdf",
+      "kind": "file"
     },
     {
-      "at": 1797981105632,
+      "at": 1797982632240,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -528,7 +509,22 @@
       "kind": "photo"
     },
     {
-      "at": 1797981105632,
+      "at": 1797982632239,
+      "by": "pc",
+      "devices": 2,
+      "f": {
+        "answer": {
+          "text": "23.22",
+          "value": 23.22
+        },
+        "text": "18% of 129"
+      },
+      "here": 1.0,
+      "id": "sum",
+      "kind": "sum"
+    },
+    {
+      "at": 1797982632239,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -569,7 +565,7 @@
       "kind": "photo"
     },
     {
-      "at": 1797981105631,
+      "at": 1797982632238,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -580,7 +576,7 @@
       "kind": "code"
     },
     {
-      "at": 1797981105629,
+      "at": 1797982632237,
       "by": "pc",
       "devices": 2,
       "f": {
@@ -591,7 +587,7 @@
       "kind": "text"
     },
     {
-      "at": 1763421105587,
+      "at": 1763422632199,
       "by": "pc",
       "devices": 2,
       "f": {

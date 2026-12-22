@@ -197,6 +197,17 @@ void main() {
     expect(find.textContaining('Rent contract.pdf'), findsWidgets);
   });
 
+  test('one that never answers holds up nobody', () async {
+    final came = <String>[];
+    final services = AppServices([
+      Service('network', start: () => Completer<void>().future),
+      Service('saver', start: () => came.add('saver')),
+    ], patience: const Duration(milliseconds: 20));
+    await services.start();
+    expect(came, ['saver']);
+    await services.dispose();
+  });
+
   test('what yfme was started with', () {
     final dir = Directory.systemTemp.createTempSync('yfme given');
     addTearDown(() => dir.deleteSync(recursive: true));

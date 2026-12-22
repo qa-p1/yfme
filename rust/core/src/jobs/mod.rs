@@ -587,6 +587,7 @@ impl Jobs {
         let Some(t) = core.log.thing(id)? else {
             return Err(CoreError::Missing);
         };
+        let lines = &words::in_rows(lines.to_vec(), 0.0)[..];
         let text = words::text_of(lines);
         let count = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).count();
         if t.yes("sealed") || count(&text) <= count(t.text("read")) {
