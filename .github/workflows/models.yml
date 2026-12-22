@@ -1,0 +1,14 @@
+# Lists the revisions and hashes of the models on Hugging Face, when the list changes or by hand.
+name: Models
+on:
+  workflow_dispatch:
+  push:
+    paths: [tool/list_models.py]
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tool/list_models.py
