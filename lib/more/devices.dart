@@ -5,8 +5,9 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
-import '../ui/device_card.dart';
+import '../ui/amounts.dart';
 import '../ui/say.dart';
+import '../ui/device_card.dart';
 import '../ui/wide_page.dart';
 import 'away.dart';
 
@@ -107,7 +108,7 @@ class _State extends StatelessWidget {
     return _Banner(
       icon: Ph.arrowsClockwise,
       title: '${listText([for (final d in behind) d.name])} still catching up',
-      detail: '${many(context, n, 'thing')} on the way',
+      detail: '${sayCount(n, 'thing')} on the way',
       onTap: () => context.push('/transfers'),
     );
   }

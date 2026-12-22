@@ -4,7 +4,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
-import '../ui/say.dart';
+import '../ui/amounts.dart';
 
 const _gb = 1024 * 1024 * 1024;
 

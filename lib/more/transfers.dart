@@ -5,7 +5,8 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
-import '../ui/kind_icon.dart';
+import '../ui/amounts.dart';
+import '../ui/kind.dart';
 import '../ui/say.dart';
 
 /// What is on its way, how fast, and what stopped.
@@ -129,8 +130,9 @@ bool _isSave(Transfer t) => t.id.startsWith('save/');
 IconData _icon(WidgetRef ref, Transfer t) {
   final thing = ref.watch(thingProvider(t.thing)).value;
   if (thing == null) return t.files > 1 ? Ph.folder : Ph.file;
-  if (thing.link?.host.endsWith('instagram.com') ?? false) return Ph.instagramLogo;
-  return iconOf(thing);
+  final host = thing.link?.host ?? '';
+  if (thing.kind == 'reel' && host.isNotEmpty) return iconOfHost(host);
+  return iconOfKind(thing.kind);
 }
 
 class _Going extends ConsumerWidget {
@@ -229,7 +231,7 @@ class _Going extends ConsumerWidget {
     switch (t.state) {
       case TransferState.moving:
         final left = t.left;
-        return left == null ? where : '$where, ${leftText(left)}';
+        return left == null ? where : '$where, ${sayLeft(left)} left';
       case TransferState.paused:
         return '$where, paused at ${(t.part * 100).round().clamp(0, 99)}%';
       case TransferState.waiting:

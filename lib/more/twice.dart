@@ -4,6 +4,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../ui/amounts.dart';
 import '../ui/say.dart';
 import 'pick_thing.dart';
 
@@ -31,7 +32,7 @@ class TwiceRow extends ConsumerWidget {
     final bytes = groups?.fold(0, (n, g) => n + later(g).fold(0, (n, t) => n + t.size));
     return YfRow(
       icon: Ph.copySimple,
-      title: '${many(context, count, 'thing')} saved twice',
+      title: '${sayCount(count, 'thing')} saved twice',
       detail: bytes == null ? 'Look at them' : sizeText(bytes),
       onTap: () => showYfSheet<void>(context, builder: (_) => const TwiceSheet()),
     );
@@ -71,7 +72,7 @@ class TwiceSheet extends ConsumerWidget {
           ),
         if (groups.length > 30)
           Text(
-            'And ${countText(context, groups.length - 30)} more',
+            'And ${sayNumber(groups.length - 30)} more',
             style: YfType.caption.copyWith(color: p.inkSoft),
           ),
         if (extra.isNotEmpty)
@@ -82,7 +83,7 @@ class TwiceSheet extends ConsumerWidget {
               final done = await ref.run(Remove(extra));
               if (done == null || !context.mounted) return;
               Navigator.of(context).pop();
-              showYfToast(context, '${many(context, extra.length, 'thing')} went to Removed');
+              showYfToast(context, '${sayCount(extra.length, 'thing')} went to Removed');
             },
           ),
       ],

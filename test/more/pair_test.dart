@@ -10,7 +10,7 @@ import 'package:yfme/ui/qr_card.dart';
 
 import '../support/pump.dart';
 import '../support/shots.dart';
-import '../support/stand_ins.dart';
+import '../support/told.dart';
 
 class _Scanner implements CodeScanner {
   _Scanner({this.can = true});

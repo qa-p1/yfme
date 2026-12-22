@@ -7,11 +7,12 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../ui/amounts.dart';
+import '../ui/kind.dart';
 import '../system/scanner.dart';
 import '../ui/digits_card.dart';
 import '../ui/night.dart';
 import '../ui/qr_card.dart';
-import '../ui/say.dart';
 import '../ui/wide_page.dart';
 
 /// Adds a device: the camera on its code, this one's code for its camera, or six digits.
@@ -502,7 +503,7 @@ class _NearCard extends StatelessWidget {
     return YfCard.rows([
       for (final n in near)
         YfRow(
-          icon: deviceIcon(n.kind),
+          icon: iconOfDevice(n.kind),
           title: n.name,
           detail: n.name == kindName(n.kind) ? 'Same Wi-Fi' : '${kindName(n.kind)}, same Wi-Fi',
           trailing: n.id == picked ? Icon(Ph.check, color: context.yf.accentText) : null,

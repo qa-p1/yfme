@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/models.dart';
+import 'amounts.dart';
+import 'kind.dart';
 import 'say.dart';
 
 /// One device, its state and what it keeps. [wide] is the computer's one, filled with as much tide as it has of the chat.
@@ -34,7 +36,7 @@ class DeviceCard extends StatelessWidget {
     final p = context.yf;
     final d = device;
     final size = wide ? 52.0 : 48.0;
-    final icon = deviceIcon(d.kind, home: d.home);
+    final icon = iconOfDevice(d.kind, home: d.home);
     return YfCard(
       onTap: onTap,
       padding: EdgeInsets.all(wide ? 18 : YfSpace.l),
@@ -111,8 +113,8 @@ class DeviceCard extends StatelessWidget {
     final d = device;
     if (mine) {
       return things <= d.things
-          ? 'Keeps all ${many(context, things, 'thing')} here'
-          : 'Shows all ${countText(context, things)} things, keeps ${countText(context, d.things)} here';
+          ? 'Keeps all ${sayCount(things, 'thing')} here'
+          : 'Shows all ${sayNumber(things)} things, keeps ${sayNumber(d.things)} here';
     }
     if (d.home) return 'Keeps a full copy and sends it to the others';
     if (!d.connected) {

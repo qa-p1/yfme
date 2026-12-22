@@ -1,99 +1,94 @@
-import 'dart:ui' show SemanticsAction;
+import 'dart:async';
 
-import 'package:flutter/semantics.dart' show SemanticsNode;
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:yfme/core/core_api.dart';
-import 'package:yfme/core/fake_core.dart';
+import 'package:yfme/system/open_file.dart';
+import 'package:yfme/system/paste.dart';
+import 'package:yfme/system/recorder.dart';
+import 'package:yfme/system/sound.dart';
 
-/// Puts a page behind [page], so that it has its way back, and the clock counts to 24 as on the pictures.
-Widget behind(Widget page) => _Behind(page);
+/// A microphone that hears what a test says.
+class FakeRecorder implements Recorder {
+  bool may = true;
+  bool refuses = false;
+  final did = <String>[];
+  final _levels = StreamController<double>.broadcast();
 
-class _Behind extends StatelessWidget {
-  const _Behind(this.page);
-  final Widget page;
-
-  @override
-  Widget build(BuildContext context) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-    child: Navigator(
-      onGenerateInitialRoutes: (_, _) => [
-        PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Scaffold()),
-        PageRouteBuilder<void>(pageBuilder: (_, _, _) => page, transitionDuration: Duration.zero),
-      ],
-    ),
-  );
-}
-
-/// The story, and every command it was told.
-class ToldCore extends FakeCore {
-  ToldCore({String on = 'phone', bool empty = false})
-    : super.of(empty ? Story.empty() : Story.full(on: on));
-
-  final told = <Command>[];
-
-  /// What the next command fails with.
-  AppFailure? fails;
+  void hear(double x) => _levels.add(x);
 
   @override
-  Future<Map<String, Object?>> run(Command c) async {
-    told.add(c);
-    final f = fails;
-    if (f != null) {
-      fails = null;
-      throw f;
-    }
-    return super.run(c);
+  Future<bool> get allowed async => may;
+  @override
+  Stream<double> get levels => _levels.stream;
+
+  @override
+  Future<void> start() async {
+    if (refuses) throw const AppFailure('no_permission');
+    may = true;
+    did.add('start');
   }
 
-  T last<T extends Command>() => told.whereType<T>().last;
-}
+  @override
+  Future<void> pause() async => did.add('pause');
+  @override
+  Future<void> resume() async => did.add('resume');
+  @override
+  Future<void> cancel() async => did.add('cancel');
 
-/// What is copied, as text.
-List<String> watchCopies(WidgetTester t) {
-  final out = <String>[];
-  t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-    if (call.method == 'Clipboard.setData') out.add((call.arguments as Map)['text'] as String);
-    return null;
-  });
-  addTearDown(
-    () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
-  );
-  return out;
-}
-
-/// Every button that is only an icon says what it does, and nothing to tap is smaller than 44.
-void checkButtons(WidgetTester t) {
-  final node = t.getSemantics(find.byType(View).first);
-  final bad = <String>[];
-  void look(SemanticsNode n) {
-    final d = n.getSemanticsData();
-    if (d.hasAction(SemanticsAction.tap) && !d.flagsCollection.isHidden) {
-      final name = '${d.label}${d.value}${d.hint}${d.tooltip}'.trim();
-      if (name.isEmpty) bad.add('${d.rect.size} at ${d.rect} has no name');
-    }
-    n.visitChildren((c) {
-      look(c);
-      return true;
-    });
+  @override
+  Future<String?> stop() async {
+    did.add('stop');
+    return '/tmp/Voice.m4a';
   }
-
-  look(node);
-  expect(bad, isEmpty);
 }
 
-/// Every page is tried like this: small, with large letters, light and dark. Nothing may run over its edge.
-Future<void> squeeze(
-  WidgetTester t,
-  Future<void> Function({required Size size, required double text, required bool dark}) pump,
-) async {
-  for (final (size, text) in const [
-    (Size(320, 640), 1.0),
-    (Size(390, 844), 1.6),
-    (Size(320, 640), 1.6),
-  ]) {
-    await pump(size: size, text: text, dark: text > 1);
-    expect(t.takeException(), isNull, reason: '$size at $text');
+/// A clipboard that holds what a test puts in it.
+class FakePaste implements PasteBoard {
+  Pasted holds = const Pasted();
+  Map<String, Object?>? got;
+
+  @override
+  Future<Pasted> read() async => holds;
+
+  @override
+  Future<bool> put(Map<String, Object?> copied) async {
+    got = copied;
+    return str(copied['text']).isNotEmpty;
   }
+}
+
+/// A player without a sound. [now] says what it was told.
+class FakeSound extends SoundPlayer {
+  @override
+  Future<void> play(String thing, Uri address, {Duration from = Duration.zero}) async =>
+      now.value = SoundNow(
+        thing: thing,
+        playing: true,
+        at: from,
+        length: const Duration(seconds: 38),
+        speed: now.value.speed,
+      );
+
+  @override
+  Future<void> resume() async => now.value = now.value.copyWith(playing: true);
+  @override
+  Future<void> pause() async => now.value = now.value.copyWith(playing: false);
+  @override
+  Future<void> seek(Duration to) async => now.value = now.value.copyWith(at: to);
+  @override
+  Future<void> speed(double x) async => now.value = now.value.copyWith(speed: x);
+}
+
+/// Remembers what was opened.
+class FakeOpener implements FileOpener {
+  FakeOpener({this.canShow = true});
+  @override
+  final bool canShow;
+  final did = <String>[];
+
+  @override
+  Future<void> open(String file) async => did.add('open $file');
+  @override
+  Future<void> show(String file) async => did.add('show $file');
+  @override
+  Future<void> link(Uri to) async => did.add('link $to');
 }

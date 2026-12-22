@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yfme/core/core_api.dart';
@@ -9,6 +10,7 @@ import 'package:yfme/core/core_api.dart';
 import 'pump.dart';
 
 /// Writes `build/shots/<name>-light.png` and `-dark.png` at double size. Compare one with its picture:
+/// [before] does something on the page first, like a tap.
 /// `python3 test/support/side_by_side.py Library`.
 Future<void> shoot(
   WidgetTester t,
@@ -19,6 +21,8 @@ Future<void> shoot(
   double text = 1,
   bool light = true,
   bool dark = true,
+  List<Override> overrides = const [],
+  Future<void> Function()? before,
 }) async {
   for (final night in [if (light) false, if (dark) true]) {
     final shot = GlobalKey();
@@ -29,7 +33,9 @@ Future<void> shoot(
       size: size,
       dark: night,
       text: text,
+      overrides: overrides,
     );
+    await before?.call();
     await save(t, shot, '$name-${night ? 'dark' : 'light'}');
   }
 }

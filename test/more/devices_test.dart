@@ -9,7 +9,7 @@ import 'package:yfme/ui/device_card.dart';
 
 import '../support/pump.dart';
 import '../support/shots.dart';
-import '../support/stand_ins.dart';
+import '../support/told.dart';
 
 void main() {
   late ToldCore core;

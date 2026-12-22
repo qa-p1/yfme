@@ -6,6 +6,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../ui/amounts.dart';
 import '../ui/say.dart';
 import 'space.dart';
 import 'twice.dart';
@@ -102,7 +103,7 @@ class StoragePage extends ConsumerWidget {
       bytes == 0
           ? 'Nothing went. No device that is awake is sure to have a copy.'
           : kept > 0
-          ? '${sizeText(bytes)} freed. ${many(context, kept, 'file')} stayed, no sure copy elsewhere.'
+          ? '${sizeText(bytes)} freed. ${sayCount(kept, 'file')} stayed, no sure copy elsewhere.'
           : '${sizeText(bytes)} freed',
     );
   }

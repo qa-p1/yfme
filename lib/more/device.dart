@@ -5,7 +5,8 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
-import '../ui/say.dart';
+import '../ui/amounts.dart';
+import '../ui/kind.dart';
 import 'pick_thing.dart';
 import 'space.dart';
 
@@ -139,7 +140,7 @@ class _Head extends ConsumerWidget {
           Row(
             spacing: YfSpace.blocks,
             children: [
-              YfBadge(deviceIcon(d.kind, home: d.home), size: 64, filled: true),
+              YfBadge(iconOfDevice(d.kind, home: d.home), size: 64, filled: true),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

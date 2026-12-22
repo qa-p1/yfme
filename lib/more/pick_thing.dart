@@ -4,9 +4,9 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
-import '../ui/kind_icon.dart';
+import '../ui/amounts.dart';
+import '../ui/kind.dart';
 import '../ui/pictures.dart';
-import '../ui/say.dart';
 
 /// Lets the person pick one of their things: the newest, or what a word finds.
 Future<Thing?> pickThing(BuildContext context, String title) =>
@@ -83,7 +83,7 @@ class ThingRow extends StatelessWidget {
         spacing: YfSpace.m,
         children: [
           if (picture == null)
-            YfBadge(iconOf(thing))
+            YfBadge(iconOfKind(thing.kind))
           else
             ClipRRect(
               borderRadius: BorderRadius.circular(YfRadii.badge),
@@ -93,7 +93,7 @@ class ThingRow extends StatelessWidget {
                 height: YfSize.badge,
                 fit: BoxFit.cover,
                 excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => YfBadge(iconOf(thing)),
+                errorBuilder: (_, _, _) => YfBadge(iconOfKind(thing.kind)),
               ),
             ),
           Expanded(

@@ -110,7 +110,8 @@ void main() {
     testWidgets('has every part with its number, and the devices', (t) async {
       await open(t, FakeCore.full(on: 'pc'), size: size);
       for (final text in ['4,218', '312', '2,907', '841', '158', '5', '4 devices', 'My phone']) {
-        expect(find.text(text), findsOneWidget, reason: text);
+        final here = find.descendant(of: find.byType(DeskSidebar), matching: find.text(text));
+        expect(here, findsOneWidget, reason: text);
       }
       // The name stands at the top and the settings at the bottom, without scrolling.
       expect(t.getTopLeft(find.text('Everything')).dy, lessThan(130));
