@@ -241,6 +241,7 @@ class FakeCore implements CoreApi {
               clip: clip.text('clip'),
               text: clip.words,
               colour: clip.f['colour'] as String?,
+              problem: now.clip?.problem,
               order: _order.length,
             ),
     );
