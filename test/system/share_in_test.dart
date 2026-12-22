@@ -179,7 +179,7 @@ void main() {
       put('3', null);
       File('${(Directory('${box.path}/4')..createSync()).path}/share.json').writeAsStringSync('{');
       into.inbox = box.path;
-      await into.look();
+      await Future.wait([into.look(), into.look()]); // the start and coming to the front, at once
       final d = core.drops.single;
       expect(d.files.single.path, '${box.path}/1/a.jpg', reason: 'never outside of its folder');
       expect((d.note, d.collections.single, d.files.single.take), ('The house', 'cabin', true));

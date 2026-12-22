@@ -316,7 +316,12 @@ class ShareIn {
   }
 
   /// Takes what the iPhone's share sheet left in the Inbox. Call it when yfme comes to the front.
-  Future<void> look() async {
+  Future<void> look() => _looking ??= _look().whenComplete(() => _looking = null);
+
+  // Two that look at the same time would take the same thing twice.
+  Future<void>? _looking;
+
+  Future<void> _look() async {
     final at = _inbox;
     if (at == null || !Directory(at).existsSync()) return;
     final all = Directory(at).listSync().whereType<Directory>().toList()
