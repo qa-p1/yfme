@@ -64,7 +64,19 @@ fn online(url: &str) -> Result<()> {
 
 /// Answers go to `out`: `{"ok": …}` or `{"error": …}`; for `events` one line for each change.
 /// Work that takes time goes on in the saver's own threads.
+///
+/// A question that cannot be asked at all is answered with an error too: an `Err` would reach nobody, because the
+/// app listens to the answers only.
 pub fn call(question: &str, out: impl Fn(String) + Send + Sync + 'static) -> Result<()> {
+    let out = Arc::new(out);
+    let answers = out.clone();
+    if let Err(e) = answer_to(question, move |s| answers(s)) {
+        out(json!({ "error": format!("{e:#}") }).to_string());
+    }
+    Ok(())
+}
+
+fn answer_to(question: &str, out: impl Fn(String) + Send + Sync + 'static) -> Result<()> {
     let ask: Ask = serde_json::from_str(question)?;
     let answer = |r: Result<Value>| match r {
         Ok(v) => json!({ "ok": v }).to_string(),
@@ -240,6 +252,6 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o600);
         }
-        assert!(call("{\"op\":\"nothing\"}", |_| {}).is_err());
+        assert!(ask(json!({"op": "nothing"}))["error"].is_string());
     }
 }
