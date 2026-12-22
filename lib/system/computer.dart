@@ -173,6 +173,71 @@ class SystemComputer implements ComputerWays {
       '<key>workflowTypeIdentifier</key><string>com.apple.Automator.servicesMenu</string>'
       '</dict></dict></plist>\n';
 
+  // ---- links that begin with `yfme:` ----
+
+  static const _scheme = r'HKCU\Software\Classes\yfme';
+
+  /// What Linux calls the app, as in `linux/runner`.
+  static const _id = 'io.github.qap1.yfme';
+
+  /// Makes this yfme the one that opens `yfme:` links, for this person only. macOS reads it from the app itself, and installers have
+  /// done it already; this is for a yfme that was only unpacked. It changes nothing that is right.
+  Future<void> openLinks() async {
+    try {
+      if (_system == 'windows') return await _linksOnWindows();
+      if (_system == 'linux') return await _linksOnLinux();
+    } on Object catch (e) {
+      // Pairing by the camera inside yfme works without it.
+      Log.error('computer: yfme: links', e);
+    }
+  }
+
+  Future<void> _linksOnWindows() async {
+    final now = '"$_app" "%1"';
+    final had = await _run('reg', ['query', '$_scheme\\shell\\open\\command', '/ve']);
+    if (had.exitCode == 0 && '${had.stdout}'.contains(now)) return;
+    for (final args in [
+      [_scheme, '/ve', '/d', 'URL:yfme'],
+      [_scheme, '/v', 'URL Protocol', '/d', ''],
+      ['$_scheme\\shell\\open\\command', '/ve', '/d', now],
+    ]) {
+      if ((await _run('reg', ['add', ...args, '/f'])).exitCode != 0) {
+        throw const AppFailure('no_permission', why: 'registry');
+      }
+    }
+  }
+
+  Future<void> _linksOnLinux() async {
+    // A package put its own there for everybody.
+    final all = (_env['XDG_DATA_DIRS'] ?? '').split(':').where((d) => d.isNotEmpty);
+    final dirs = [...all, '/usr/local/share', '/usr/share'];
+    if (dirs.any((d) => File(_path.join(d, 'applications', '$_id.desktop')).existsSync())) return;
+    final apps = _path.join(_data, 'applications');
+    final entry = File(_path.join(apps, '$_id.desktop'));
+    final program = _env['APPIMAGE'] ?? _app;
+    // In these files `%` begins a field, and a program with spaces stands in quotes.
+    final exec = '"${_quoted(program).replaceAll(r'\', r'\\').replaceAll('%', '%%')}"';
+    final icon = _path.join(_path.dirname(_app), 'yfme.png');
+    final text =
+        '[Desktop Entry]\nType=Application\nName=yfme\nComment=One chat with yourself, on every device\n'
+        'Exec=$exec %u\nIcon=${File(icon).existsSync() && _env['APPIMAGE'] == null ? icon : _id}\n'
+        'Categories=Utility;Network;\nTerminal=false\nMimeType=x-scheme-handler/yfme;\nStartupWMClass=$_id\n';
+    if (entry.existsSync() && entry.readAsStringSync() == text) return;
+    await entry.parent.create(recursive: true);
+    await entry.writeAsString(text);
+    // Not every desktop has these. Most read the folder by themselves.
+    for (final (program, args) in [
+      ('update-desktop-database', [apps]),
+      ('xdg-mime', ['default', '$_id.desktop', 'x-scheme-handler/yfme']),
+    ]) {
+      try {
+        await _run(program, args);
+      } on ProcessException {
+        continue;
+      }
+    }
+  }
+
   /// The keys the installer writes too.
   static const _keys = [
     r'HKCU\Software\Classes\*\shell\yfme',

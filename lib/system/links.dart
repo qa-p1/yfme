@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:quick_actions/quick_actions.dart';
 
 import '../core/core_api.dart';
 import '../core/log.dart';
+import 'computer.dart';
 import 'share_in.dart';
 
 /// Where a link into yfme leads.
@@ -103,6 +105,10 @@ class SystemLinks implements LinksIn {
   @override
   Stream<Uri> get links async* {
     if (first case final f?) yield f;
+    // Only a yfme that somebody uses: not one that is being written or tested.
+    if (kReleaseMode && Platform.environment['YFME_DIR'] == null) {
+      SystemComputer().openLinks().ignore();
+    }
     try {
       yield* AppLinks().uriLinkStream.map(handOver);
     } on Object catch (e) {

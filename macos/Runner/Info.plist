@@ -4,6 +4,10 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>yfme</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconFile</key>
@@ -36,6 +40,18 @@
 	<string>yfme talks to your other devices on this network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>To drop where you are.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>To drop where you are.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>To take in what you drop from there, and folders that send themselves.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>To take in what you drop from there, and folders that send themselves.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>To take in what you drop from there, and folders that send themselves.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>For your backup, and for files you drop from a disk.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>For your backup, and for files you drop from a network folder.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>To drop a contact in your chat.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -53,6 +69,27 @@
 			<array>
 				<string>yfme</string>
 			</array>
+		</dict>
+	</array>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Send to yfme</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>sendToYfme</string>
+			<key>NSPortName</key>
+			<string>yfme</string>
+			<key>NSSendTypes</key>
+			<array>
+				<string>public.utf8-plain-text</string>
+				<string>public.url</string>
+			</array>
+			<key>NSRequiredContext</key>
+			<dict/>
 		</dict>
 	</array>
 	<key>NSAppTransportSecurity</key>

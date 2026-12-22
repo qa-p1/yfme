@@ -100,6 +100,57 @@ void main() {
     await expectLater(c.setRightClick(on: true), throwsA(isA<AppFailure>()));
   });
 
+  test('Windows: links that begin with yfme: open this one, and it is written once', () async {
+    final did = <String>[];
+    var had = '';
+    final c = SystemComputer(
+      system: 'windows',
+      env: const {},
+      app: r'C:\Apps\yfme\yfme.exe',
+      run: (program, args) async {
+        did.add(args.join(' '));
+        return ProcessResult(1, args.first == 'query' && had.isEmpty ? 1 : 0, had, '');
+      },
+    );
+    await c.openLinks();
+    expect(did, hasLength(4));
+    expect(
+      did.last,
+      r'add HKCU\Software\Classes\yfme\shell\open\command /ve /d "C:\Apps\yfme\yfme.exe" "%1" /f',
+    );
+    did.clear();
+    had = r'    (Default)    REG_SZ    "C:\Apps\yfme\yfme.exe" "%1"';
+    await c.openLinks();
+    expect(did, hasLength(1), reason: 'it only looked');
+  });
+
+  test('Linux: links open the yfme that was only unpacked, but never beside a package', () async {
+    final ran = <String>[];
+    SystemComputer make({String dirs = '/nowhere', String? image}) => SystemComputer(
+      system: 'linux',
+      env: {'HOME': home.path, 'XDG_DATA_DIRS': dirs, 'APPIMAGE': ?image},
+      app: '${home.path}/100% mine/yfme',
+      run: (program, args) async {
+        ran.add(program);
+        return ProcessResult(1, 0, '', '');
+      },
+    );
+    final entry = File('${home.path}/.local/share/applications/io.github.qap1.yfme.desktop');
+    final own = Directory('${home.path}/packages/applications')..createSync(recursive: true);
+    final package = File('${own.path}/io.github.qap1.yfme.desktop')..writeAsStringSync('x');
+    await make(dirs: '${home.path}/packages').openLinks();
+    expect(entry.existsSync(), isFalse);
+    package.deleteSync();
+    await make().openLinks();
+    expect(entry.readAsStringSync(), contains('Exec="${home.path}/100%% mine/yfme" %u'));
+    expect(entry.readAsStringSync(), contains('MimeType=x-scheme-handler/yfme;'));
+    expect(ran, ['update-desktop-database', 'xdg-mime']);
+    await make().openLinks();
+    expect(ran, hasLength(2));
+    await make(image: '/home/me/yfme.AppImage').openLinks();
+    expect(entry.readAsStringSync(), contains('Exec="/home/me/yfme.AppImage" %u'));
+  }, skip: Platform.isWindows);
+
   test('the list of licences names what is not from Dart', () {
     final all = readLicences(File(licencesAsset).readAsStringSync());
     expect(all.length, greaterThan(100));
