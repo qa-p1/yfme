@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yfme/system/open_file.dart';
 import 'package:yfme/system/recorder.dart';
 import 'package:yfme/system/sound.dart';
 import 'package:yfme/thing/thing_page.dart';
@@ -40,6 +41,18 @@ void main() {
         }
         await settle(t);
       },
+    );
+  });
+  testWidgets('File', (t) async {
+    const page = Pushed(ThingPage(thing: 'studio'));
+    final here = fileOpenerProvider.overrideWithValue(FakeOpener(canShow: false));
+    await shoot(t, 'File', page, size: const Size(390, 1059), overrides: [here]);
+    await shoot(
+      t,
+      'File-one',
+      const Pushed(ThingPage(thing: 'ticket')),
+      dark: false,
+      overrides: [here],
     );
   });
 }

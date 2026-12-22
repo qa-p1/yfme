@@ -8,11 +8,11 @@ import '../core/live.dart';
 import '../system/map_tiles.dart';
 import '../system/open_file.dart';
 import '../system/paste.dart';
+import '../ui/long_page.dart';
 import '../ui/place_map.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
 import 'collections.dart';
-import 'frame.dart';
 import 'tiles.dart';
 
 /// The collections nobody made: what yfme read out of things.
@@ -64,7 +64,7 @@ class SortedPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(pageProvider(sorted.query));
     final pages = ref.read(pageProvider(sorted.query).notifier);
-    return FindFrame(
+    return LongPage(
       gap: YfSpace.blocks,
       title: sorted.title,
       head: [
@@ -183,7 +183,7 @@ class PlacesPage extends ConsumerWidget {
     if (list.ready && !list.end && !list.loading && list.problem == null && things.length < _most) {
       WidgetsBinding.instance.addPostFrameCallback((_) => pages.more().ignore());
     }
-    return FindFrame(
+    return LongPage(
       gap: YfSpace.blocks,
       title: 'Places',
       head: [

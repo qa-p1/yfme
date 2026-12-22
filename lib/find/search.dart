@@ -8,10 +8,10 @@ import '../ui/filter_chips.dart';
 import '../ui/hit_row.dart';
 import '../ui/kind.dart';
 import '../ui/kind_chips.dart';
+import '../ui/long_page.dart';
 import '../ui/say.dart';
 import '../ui/search_bar.dart';
 import '../ui/thing_card.dart';
-import 'frame.dart';
 import 'tiles.dart';
 
 /// Search: results while typing, best first, each with the reason why.
@@ -89,7 +89,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         : found != null && words.isEmpty && meaning.isEmpty && !(answer?.isLoading ?? false);
     final problem = answer?.hasError ?? false ? failureOf(answer!.error!) : list?.problem;
 
-    return FindFrame(
+    return LongPage(
       top: Row(
         children: [
           if (Navigator.of(context).canPop())

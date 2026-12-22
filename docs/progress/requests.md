@@ -21,6 +21,8 @@ For the core:
 - `Query.words`: only things that have words, for the Library's filter on a computer.
 - `collections`: how many of each kind and how many bytes are in one. The app reads all its things to know that now.
 - Words while one is still recording: an `ask` that takes the file so far. The page Voice has the place for them.
+- Where a file inside a folder lies on this device, to open it in its own app while the rest of the folder is elsewhere.
+- `attach` for a note's files (`role: 'part'`): it writes `image/jpeg` for everything, and tells nobody the new file.
 
 For the app's start:
 

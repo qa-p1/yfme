@@ -8,10 +8,10 @@ import '../core/live.dart';
 import '../ui/collection_look.dart';
 import '../ui/filter_chips.dart';
 import '../ui/kind.dart';
+import '../ui/long_page.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
 import 'collection_sheets.dart';
-import 'frame.dart';
 import 'sorted.dart';
 import 'tiles.dart';
 
@@ -82,7 +82,7 @@ class _OwnState extends ConsumerState<_Own> {
       object,
     ).where((c) => c['id'] == widget.id).firstOrNull;
     if (c == null) {
-      return FindFrame(
+      return LongPage(
         gap: YfSpace.blocks,
         title: '',
         head: [
@@ -113,7 +113,7 @@ class _OwnState extends ConsumerState<_Own> {
     );
     final list = ref.watch(pageProvider(q));
     final count = whole(c['count']);
-    return FindFrame(
+    return LongPage(
       gap: YfSpace.blocks,
       title: str(c['name']),
       actions: [

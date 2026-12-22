@@ -7,11 +7,11 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/filter_chips.dart';
 import '../ui/kind_chips.dart';
+import '../ui/long_page.dart';
 import '../ui/say.dart';
 import '../ui/search_bar.dart';
 import '../ui/thing_card.dart';
 import '../ui/thing_picture.dart';
-import 'frame.dart';
 import 'tiles.dart';
 
 /// How a list can be sorted, by the name the core knows.
@@ -120,7 +120,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               if (t.said.isNotEmpty || t.text('read').isNotEmpty) t,
           ]
         : list.things;
-    return FindFrame(
+    return LongPage(
       title: wide ? null : 'Library',
       actions: [
         sort,
@@ -210,7 +210,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     ];
     final maybe = [...?found?.meaning.where((h) => h.field == 'maybe').where(fits)];
     final byPicture = sure.isNotEmpty && sure.every((h) => h.field == 'picture');
-    return FindFrame(
+    return LongPage(
       top: _bar(),
       head: [
         _filters(phone),

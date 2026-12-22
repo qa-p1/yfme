@@ -6,10 +6,10 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/collection_look.dart';
+import '../ui/long_page.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
 import 'collection_sheets.dart';
-import 'frame.dart';
 import 'sorted.dart';
 import 'tiles.dart';
 
@@ -29,7 +29,7 @@ class CollectionsPage extends ConsumerWidget {
       if (id != null && context.mounted) context.push('/collections/$id').ignore();
     }
 
-    return FindFrame(
+    return LongPage(
       gap: YfSpace.blocks,
       title: 'Collections',
       actions: [YfIconButton(icon: Ph.plus, label: 'New collection', filled: true, onTap: add)],

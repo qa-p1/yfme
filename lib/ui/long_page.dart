@@ -3,8 +3,8 @@ import 'package:yf_kit/yf_kit.dart';
 
 /// A page with a list that can be very long: a title, some blocks, then slivers that build only what is seen. Near the
 /// end it asks for more.
-class FindFrame extends StatelessWidget {
-  const FindFrame({
+class LongPage extends StatelessWidget {
+  const LongPage({
     super.key,
     this.title,
     this.actions = const [],
@@ -140,5 +140,47 @@ class ListNote extends StatelessWidget {
           ? null
           : YfQuietButton(label: action!, expand: false, onPage: true, onTap: onAction),
     ),
+  );
+}
+
+/// Lines in one card, built only as they are seen. On wide screens they stand in columns.
+class RowsCard extends StatelessWidget {
+  const RowsCard({super.key, required this.count, required this.row});
+  final int count;
+  final IndexedWidgetBuilder row;
+
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, box) {
+      final columns = (box.crossAxisExtent / 420).floor().clamp(1, 3);
+      final lines = (count / columns).ceil();
+      return DecoratedSliver(
+        decoration: BoxDecoration(
+          color: context.yf.surface,
+          borderRadius: BorderRadius.circular(YfRadii.card),
+        ),
+        sliver: SliverPadding(
+          padding: const EdgeInsets.all(YfSpace.l),
+          sliver: SliverList.separated(
+            itemCount: lines,
+            separatorBuilder: (_, _) => const SizedBox(height: YfSpace.m),
+            itemBuilder: (context, i) => columns == 1
+                ? row(context, i)
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: YfSpace.xxl,
+                    children: [
+                      for (var c = 0; c < columns; c++)
+                        Expanded(
+                          child: i * columns + c < count
+                              ? row(context, i * columns + c)
+                              : const SizedBox.shrink(),
+                        ),
+                    ],
+                  ),
+          ),
+        ),
+      );
+    },
   );
 }

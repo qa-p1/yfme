@@ -5,9 +5,9 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/kind.dart';
+import '../ui/long_page.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
-import 'frame.dart';
 import 'tiles.dart';
 
 /// A calendar with the days that have things, the things of one day, and one old thing.
@@ -61,7 +61,7 @@ class _DaysPageState extends ConsumerState<DaysPage> {
           SizedBox(
             width: 400,
             child: SingleChildScrollView(
-              padding: FindFrame.edge(context).copyWith(right: 0),
+              padding: LongPage.edge(context).copyWith(right: 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: YfSpace.blocks,
@@ -85,7 +85,7 @@ class _DaysPageState extends ConsumerState<DaysPage> {
     final days = object(ref.watch(askProvider(_Calendar.ask(_day))).value?['days']);
     final n = wholeOr(days[_key(_day)]) ?? list.things.length;
     final all = _all || wide;
-    return FindFrame(
+    return LongPage(
       gap: YfSpace.blocks,
       title: wide ? null : 'Days',
       head: [
