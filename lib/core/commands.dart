@@ -92,12 +92,7 @@ final class SetField extends Command {
   final String field;
   final Object? value;
   @override
-  Map<String, Object?> toJson() => {
-    't': 'set',
-    'thing': thing,
-    'field': field,
-    if (value != null) 'value': value,
-  };
+  Map<String, Object?> toJson() => {'t': 'set', 'thing': thing, 'field': field, 'value': value};
 }
 
 /// Several fields of one thing at once, as when a note is written.
@@ -772,11 +767,7 @@ final class Setting extends Command {
   final String name;
   final Object? value;
   @override
-  Map<String, Object?> toJson() => {
-    't': 'setting',
-    'name': name,
-    if (value != null) 'value': value,
-  };
+  Map<String, Object?> toJson() => {'t': 'setting', 'name': name, 'value': value};
 }
 
 @immutable

@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+// `lib/ui` may use `core/models.dart` only, which hands these on.
+export 'clock.dart';
+export 'ticks.dart';
+
 /// Something that goes to the core or comes from it. Two are the same when they say the same.
 @immutable
 abstract class Json {

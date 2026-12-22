@@ -124,8 +124,10 @@ class RealCore implements CoreApi {
   Future<String> drop(Drop d) async => str(await _call({'q': 'drop', 'drop': d.toJson()}));
 
   @override
-  Future<Map<String, Object?>> run(Command c) async =>
-      object(await _call({'q': 'run', 'command': c.toJson()}));
+  Future<Map<String, Object?>> run(Command c) async {
+    final v = await _call({'q': 'run', 'command': c.toJson()});
+    return v is Map ? object(v) : {'value': ?v};
+  }
 
   @override
   Future<void> dispose() async {
