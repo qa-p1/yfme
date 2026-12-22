@@ -1,0 +1,2 @@
+// Version numbers from Flutter, without the app's CocoaPods settings.
+#include "../Flutter/Generated.xcconfig"
