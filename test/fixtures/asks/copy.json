@@ -1,0 +1,7 @@
+{
+  "name": "copy",
+  "args": {
+    "thing": "00112233445566778899aabbccddeeff",
+    "plain": true
+  }
+}

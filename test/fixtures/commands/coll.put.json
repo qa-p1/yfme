@@ -1,0 +1,9 @@
+{
+  "t": "coll.put",
+  "id": "recipes",
+  "fields": {
+    "name": "Recipes",
+    "color": "brick",
+    "keep_here/phone": true
+  }
+}

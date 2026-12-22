@@ -1,0 +1,16 @@
+{
+  "t": "saved",
+  "thing": "00112233445566778899aabbccddeeff",
+  "result": {
+    "state": "done",
+    "title": "One-pot tomato pasta",
+    "files": [
+      {
+        "path": "/tmp/v.mp4",
+        "name": "v.mp4",
+        "role": "main",
+        "ms": 42000
+      }
+    ]
+  }
+}

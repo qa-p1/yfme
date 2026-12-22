@@ -1,0 +1,41 @@
+{
+  "kind": "photo",
+  "text": "Look",
+  "title": "Cabin",
+  "note": "For Sunday",
+  "to": "pc",
+  "files": [
+    {
+      "path": "/tmp/a.jpg",
+      "name": "a.jpg",
+      "take": true,
+      "role": "main"
+    },
+    {
+      "uri": "content://media/1",
+      "folder": true
+    }
+  ],
+  "collections": [
+    "cabin"
+  ],
+  "remind": {
+    "at": 1775118240000,
+    "every": "week",
+    "place": {
+      "lat": 54.5,
+      "lon": -1.5,
+      "metres": 200,
+      "name": "home",
+      "leaving": true
+    },
+    "on": "pc",
+    "text": "Go"
+  },
+  "hidden": true,
+  "until": 86400000,
+  "at": 1775118240000,
+  "more": {
+    "friend": "Sam"
+  }
+}

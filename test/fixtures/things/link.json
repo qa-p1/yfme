@@ -1,0 +1,48 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "link",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "title": "How to build a tiny house for less",
+    "link": {
+      "url": "https://tinylife.example/build",
+      "host": "tinylife.example"
+    },
+    "page": {
+      "site": "tinylife.example",
+      "by": "",
+      "about": "",
+      "minutes": 9,
+      "dir": "ltr",
+      "host": "tinylife.example"
+    },
+    "files": [
+      {
+        "role": "page",
+        "name": "page.json",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 6144,
+        "mime": "application/json"
+      },
+      {
+        "role": "thumb",
+        "name": "page.jpg",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 81920,
+        "mime": "image/jpeg",
+        "w": 800,
+        "h": 600
+      }
+    ],
+    "mark/1": [
+      [
+        0,
+        77
+      ]
+    ],
+    "say/1": "Ask Dad"
+  },
+  "devices": 4,
+  "here": 1.0
+}

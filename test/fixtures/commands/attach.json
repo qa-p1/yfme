@@ -1,0 +1,12 @@
+{
+  "t": "attach",
+  "thing": "00112233445566778899aabbccddeeff",
+  "files": [
+    {
+      "path": "/tmp/t.jpg",
+      "name": "clip.mp4",
+      "take": true,
+      "role": "thumb"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "pdf",
+  "args": {
+    "do": "order",
+    "things": [
+      "00112233445566778899aabbccddeeff"
+    ],
+    "pages": [
+      2,
+      1
+    ]
+  }
+}

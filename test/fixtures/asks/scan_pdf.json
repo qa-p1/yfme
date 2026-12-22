@@ -1,0 +1,9 @@
+{
+  "name": "scan_pdf",
+  "args": {
+    "pages": [
+      "/tmp/1.jpg",
+      "/tmp/2.jpg"
+    ]
+  }
+}

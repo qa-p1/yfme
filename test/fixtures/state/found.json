@@ -1,0 +1,148 @@
+{
+  "words": [
+    {
+      "thing": {
+        "id": "00112233445566778899aabbccddeeff",
+        "kind": "reel",
+        "at": 1775118240000,
+        "by": "phone",
+        "f": {
+          "title": "One-pot tomato pasta",
+          "note": "For Sunday. Buy basil.",
+          "files": [
+            {
+              "role": "main",
+              "name": "Pasta.mp4",
+              "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 18874368,
+              "mime": "video/mp4",
+              "w": 1080,
+              "h": 1920,
+              "ms": 42000
+            },
+            {
+              "role": "thumb",
+              "name": "Pasta.mp4",
+              "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 61440,
+              "mime": "image/jpeg",
+              "w": 405,
+              "h": 720
+            }
+          ],
+          "link": {
+            "url": "https://www.instagram.com/reel/abc/",
+            "host": "instagram.com",
+            "creator": "@nonna.cooks",
+            "caption": "One pot.",
+            "sound": "Slow Sunday",
+            "posted": "2026-03-29"
+          },
+          "said": [
+            {
+              "ms": 6000,
+              "text": "six hundred grams of tomato"
+            }
+          ],
+          "facts": [
+            {
+              "f": "ingredient",
+              "v": "400 g pasta",
+              "ms": 2000
+            }
+          ],
+          "remind": {
+            "at": 1775204640000,
+            "text": "Pasta"
+          },
+          "in/recipes": true,
+          "tag/dinner": true,
+          "pinned": true
+        },
+        "devices": 4,
+        "here": 1.0
+      },
+      "field": "said",
+      "before": "six hundred grams of ",
+      "match": "tomato",
+      "after": "",
+      "ms": 6000
+    }
+  ],
+  "meaning": [
+    {
+      "thing": {
+        "id": "00112233445566778899aabbccddeeff",
+        "kind": "link",
+        "at": 1775118240000,
+        "by": "phone",
+        "f": {
+          "title": "How to build a tiny house for less",
+          "link": {
+            "url": "https://tinylife.example/build",
+            "host": "tinylife.example"
+          },
+          "page": {
+            "site": "tinylife.example",
+            "by": "",
+            "about": "",
+            "minutes": 9,
+            "dir": "ltr",
+            "host": "tinylife.example"
+          },
+          "files": [
+            {
+              "role": "page",
+              "name": "page.json",
+              "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 6144,
+              "mime": "application/json"
+            },
+            {
+              "role": "thumb",
+              "name": "page.jpg",
+              "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 81920,
+              "mime": "image/jpeg",
+              "w": 800,
+              "h": 600
+            }
+          ],
+          "mark/1": [
+            [
+              0,
+              77
+            ]
+          ],
+          "say/1": "Ask Dad"
+        },
+        "devices": 4,
+        "here": 1.0
+      },
+      "field": "meaning",
+      "before": "",
+      "match": "",
+      "after": ""
+    }
+  ],
+  "understood": {
+    "kinds": [
+      "reel",
+      "video"
+    ],
+    "collection": "recipes",
+    "tag": "dinner",
+    "from": "pc",
+    "since": 1775031840000,
+    "until": 1775118240000,
+    "pinned": true,
+    "opened": false,
+    "host": "instagram.com",
+    "ext": "mp4",
+    "fact": "ingredient",
+    "clips": true,
+    "sort": "old"
+  },
+  "text": "tomato",
+  "ms": 40
+}

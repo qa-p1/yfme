@@ -1,0 +1,13 @@
+{
+  "t": "clip.take",
+  "copied": {
+    "text": "14 Mill Lane",
+    "html": "<b>14 Mill Lane</b>",
+    "app": "Mail",
+    "files": [
+      "/tmp/a.txt"
+    ],
+    "picture": "/tmp/a.png",
+    "secret": true
+  }
+}

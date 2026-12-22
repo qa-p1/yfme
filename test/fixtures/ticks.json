@@ -1,0 +1,57 @@
+[
+  {
+    "text": "Tomatoes\nBasil\nPasta",
+    "lines": [
+      [
+        "tick/67596613",
+        "Tomatoes"
+      ],
+      [
+        "tick/c82f6d40",
+        "Basil"
+      ],
+      [
+        "tick/b74a08d4",
+        "Pasta"
+      ]
+    ]
+  },
+  {
+    "text": "  Milk \n\nMilk\r\nmilk",
+    "lines": [
+      [
+        "tick/ef6fa4c2",
+        "Milk"
+      ],
+      [
+        "tick/ef6fa4c2~2",
+        "Milk"
+      ],
+      [
+        "tick/888e7aa2",
+        "milk"
+      ]
+    ]
+  },
+  {
+    "text": "Crème fraîche\nदूध\n🍅",
+    "lines": [
+      [
+        "tick/2a4667f7",
+        "Crème fraîche"
+      ],
+      [
+        "tick/af31cccd",
+        "दूध"
+      ],
+      [
+        "tick/4cd698c6",
+        "🍅"
+      ]
+    ]
+  },
+  {
+    "text": "",
+    "lines": []
+  }
+]

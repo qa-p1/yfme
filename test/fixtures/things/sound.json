@@ -1,0 +1,20 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "sound",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "files": [
+      {
+        "role": "main",
+        "name": "Demo mix.mp3",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 9437184,
+        "mime": "audio/mpeg",
+        "ms": 214000
+      }
+    ]
+  },
+  "devices": 4,
+  "here": 1.0
+}

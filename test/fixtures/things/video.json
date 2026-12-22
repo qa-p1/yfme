@@ -1,0 +1,33 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "video",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "title": "Holiday",
+    "files": [
+      {
+        "role": "main",
+        "name": "Pasta.mp4",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 18874368,
+        "mime": "video/mp4",
+        "w": 1080,
+        "h": 1920,
+        "ms": 42000
+      },
+      {
+        "role": "thumb",
+        "name": "Pasta.mp4",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 61440,
+        "mime": "image/jpeg",
+        "w": 405,
+        "h": 720
+      }
+    ],
+    "starred": true
+  },
+  "devices": 1,
+  "here": 0.5
+}

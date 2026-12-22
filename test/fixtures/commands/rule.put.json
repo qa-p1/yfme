@@ -1,0 +1,21 @@
+{
+  "t": "rule.put",
+  "rule": {
+    "id": "pdfs",
+    "when": {
+      "ext": "pdf",
+      "device": "phone"
+    },
+    "then": [
+      {
+        "do": "folder",
+        "device": "pc",
+        "path": "C:\\Documents"
+      },
+      {
+        "do": "pin"
+      }
+    ],
+    "on": true
+  }
+}

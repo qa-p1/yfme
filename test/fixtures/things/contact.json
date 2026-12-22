@@ -1,0 +1,20 @@
+{
+  "id": "00112233445566778899aabbccddeeff",
+  "kind": "contact",
+  "at": 1775118240000,
+  "by": "phone",
+  "f": {
+    "title": "Sam",
+    "files": [
+      {
+        "role": "main",
+        "name": "Sam.vcf",
+        "root": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 300,
+        "mime": "text/vcard"
+      }
+    ]
+  },
+  "devices": 4,
+  "here": 1.0
+}

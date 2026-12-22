@@ -1,0 +1,6 @@
+{
+  "t": "plugin.run",
+  "id": "notion",
+  "button": "go",
+  "thing": "00112233445566778899aabbccddeeff"
+}
