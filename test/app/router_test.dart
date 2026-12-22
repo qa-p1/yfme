@@ -63,7 +63,7 @@ void main() {
 
   for (final size in const [Size(320, 568), Size(390, 844), Size(1024, 768), Size(1280, 800)]) {
     testWidgets('every page builds on ${size.width.toInt()} by ${size.height.toInt()}', (t) async {
-      final core = FakeCore.full();
+      final core = FakeCore.full(on: 'pc');
       await open(t, core, size: size);
       final router = GoRouter.of(t.element(find.byType(Scaffold).first));
       for (final route in allRoutes.where((r) => r != '/welcome')) {
@@ -75,15 +75,22 @@ void main() {
         await settle(t);
         expect(t.takeException(), isNull, reason: at);
         expect(router.state.uri.path, at);
-        final framed = !const ['/pair', '/share', '/scan', '/popup', '/picker'].contains(route);
         expect(
           find.byType(DeskSidebar).evaluate().isNotEmpty,
-          size.width >= YfSize.wide && framed,
+          size.width >= YfSize.wide && isFramed(route),
           reason: at,
         );
       }
     });
   }
+
+  testWidgets('a tablet has the chat with its own way in, and no sidebar', (t) async {
+    await open(t, FakeCore.full(on: 'ipad'), size: const Size(1180, 820));
+    expect(find.byType(DeskSidebar), findsNothing);
+    GoRouter.of(t.element(find.byType(Scaffold).first)).go('/devices');
+    await settle(t);
+    expect(find.byType(DeskSidebar), findsNothing);
+  });
 
   testWidgets('pages get what stands in the address', (t) async {
     await open(t, FakeCore.full(), at: '/thing/pasta?ms=6000');
@@ -130,7 +137,7 @@ void main() {
     });
 
     testWidgets('leads there and shows where one is', (t) async {
-      await open(t, FakeCore.full(), size: size);
+      await open(t, FakeCore.full(on: 'pc'), size: size);
       await t.tap(find.text('Links'));
       await settle(t);
       expect(path(t), '/library?tab=links');
@@ -144,7 +151,7 @@ void main() {
     });
 
     testWidgets('scrolls when the window is low or the text large', (t) async {
-      final core = FakeCore.full()..still();
+      final core = FakeCore.full(on: 'pc')..still();
       await core.run(const Setting('text_size', 1.6));
       await open(t, core, size: const Size(900, 500));
       expect(t.takeException(), isNull);

@@ -5,9 +5,9 @@ import 'package:yfme/system/windows.dart';
 /// A small window that only notes what it was told.
 class FakeWindow implements SmallWindow {
   final did = <String>[];
-  final comes = StreamController<void>.broadcast(sync: true);
+  final comes = StreamController<String>.broadcast(sync: true);
   @override
-  Stream<void> get shown => comes.stream;
+  Stream<String> get shown => comes.stream;
   @override
   Future<void> hide() async => did.add('hide');
   @override

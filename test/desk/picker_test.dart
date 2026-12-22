@@ -115,7 +115,7 @@ void main() {
     }
     await press(t, LogicalKeyboardKey.enter);
     expect(core.last<PasteThing>().id, all.last.id);
-    window.comes.add(null);
+    window.comes.add('');
     await settle(t);
     await t.tap(find.text('Picture'));
     await settle(t);
@@ -157,7 +157,7 @@ void main() {
     await settle(t);
     await press(t, LogicalKeyboardKey.escape);
     expect(window.did, ['hide']);
-    window.comes.add(null);
+    window.comes.add('');
     await settle(t);
     expect(find.text('Picture'), findsOneWidget);
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
@@ -170,7 +170,7 @@ void main() {
     expect(find.text('It is copied. Press Ctrl V to paste it.'), findsOneWidget);
     expect(window.did, ['hide', 'hide', 'peek']);
     await t.pump(const Duration(seconds: 3));
-    window.comes.add(null);
+    window.comes.add('');
     await settle(t);
     core.fails = const AppFailure('not_here');
     await press(t, LogicalKeyboardKey.enter);

@@ -15,6 +15,7 @@ import '../core/core_api.dart';
 import '../desk/frame.dart';
 import '../desk/picker.dart';
 import '../desk/popup.dart';
+import '../desk/shot.dart';
 import '../find/collection.dart';
 import '../find/collections.dart';
 import '../find/days.dart';
@@ -60,6 +61,7 @@ final _alone = <String, _Make>{
     box: ChatBox(paste: false),
   ),
   '/picker': (_, _) => const Night(child: PickerPage()),
+  '/shot': (_, _) => const Night(child: ShotPage()),
 };
 
 /// Everything else. `:id` is a thing, a device or a collection.
@@ -107,7 +109,7 @@ bool isFramed(String path) => !_alone.containsKey(path);
 Iterable<String> get allRoutes => [..._alone.keys, ..._framed.keys];
 
 /// What a person without a chat can open: pairing, and bringing a backup back.
-const _before = {'/welcome', '/pair', '/backup', '/scan', '/popup', '/picker', '/share'};
+const _before = {'/welcome', '/pair', '/backup', '/scan', '/popup', '/picker', '/shot', '/share'};
 
 /// The way to every page. Until yfme is set up it begins at the welcome, then at the chat.
 GoRouter makeRouter(CoreApi core, {Listenable? setUp, String? first}) => GoRouter(

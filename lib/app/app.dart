@@ -17,6 +17,7 @@ import '../ui/pictures.dart';
 import '../ui/thing_pages.dart';
 import 'binding.dart';
 import 'boot.dart';
+import 'desk_shell.dart';
 import 'events.dart';
 import 'lock.dart';
 import 'pictures.dart';
@@ -27,13 +28,24 @@ final _dark = yfTheme(YfBrand.yfme.dark);
 
 /// Starts the core and shows the app, or says why it does not start. A device that was removed from its chat begins anew.
 class Start extends StatefulWidget {
-  const Start({super.key, this.boot = bootCore, this.showRunning = askRunning, this.quit = _quit});
+  const Start({
+    super.key,
+    this.boot = bootCore,
+    this.showRunning = askRunning,
+    this.quit = _quit,
+    this.first,
+    this.overrides = const [],
+  });
 
   final Future<CoreApi> Function() boot;
 
   /// Asks the yfme that runs already to show itself.
   final Future<bool> Function() showRunning;
   final Future<void> Function() quit;
+
+  /// As in [Yfme].
+  final String? first;
+  final List<Override> overrides;
 
   @override
   State<Start> createState() => _StartState();
@@ -88,7 +100,14 @@ class _StartState extends State<Start> {
   @override
   Widget build(BuildContext context) {
     final core = _core;
-    if (core != null) return Yfme(key: ObjectKey(core), core: core);
+    if (core != null) {
+      return Yfme(
+        key: ObjectKey(core),
+        core: core,
+        first: widget.first,
+        overrides: widget.overrides,
+      );
+    }
     return MaterialApp(
       title: 'yfme',
       debugShowCheckedModeBanner: false,
@@ -172,10 +191,13 @@ class _YfmeState extends ConsumerState<_Yfme> {
             page: _page,
             child: CoreEvents(
               router: _router,
-              // Outside the lock, so that dropping works while yfme is locked.
-              child: DropArea(
-                beside: _beside,
-                child: AppLock(router: _router, child: child!),
+              child: DeskShell(
+                router: _router,
+                // Outside the lock, so that dropping works while yfme is locked.
+                child: DropArea(
+                  beside: _beside,
+                  child: AppLock(router: _router, child: child!),
+                ),
               ),
             ),
           ),

@@ -7,6 +7,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/windows.dart';
 import '../ui/night.dart';
 import 'lock.dart';
 import 'ring_page.dart';
@@ -43,6 +44,8 @@ class _CoreEventsState extends ConsumerState<CoreEvents> {
     // The page in front, below the navigator: sheets and pages need one above them.
     final page = widget.router.routerDelegate.navigatorKey.currentContext;
     if (!mounted || page == null) return;
+    // The small windows of a computer hear the same. Only yfme's own does it.
+    if (ref.read(smallWindowProvider) != null && e is! Toast) return;
     switch (e) {
       case Toast(:final text):
         showYfToast(context, text);
