@@ -9,7 +9,9 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../thing/thing_page.dart';
 import '../ui/pictures.dart';
+import '../ui/thing_pages.dart';
 import 'binding.dart';
 import 'boot.dart';
 import 'events.dart';
@@ -152,12 +154,17 @@ class _YfmeState extends ConsumerState<_Yfme> {
             .copyWith(textScaler: OwnTextSize(MediaQuery.textScalerOf(context), size)),
         child: Pictures(
           source: CorePictures(_core),
-          child: CoreEvents(router: _router, child: child!),
+          child: ThingPages(
+            page: _page,
+            child: CoreEvents(router: _router, child: child!),
+          ),
         ),
       ),
     );
   }
 }
+
+Widget _page(String thing) => ThingPage(thing: thing);
 
 /// The text size of the system, times the one from Settings.
 @immutable
