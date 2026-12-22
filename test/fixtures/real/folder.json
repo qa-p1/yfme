@@ -1,0 +1,21 @@
+{
+  "count": 2,
+  "files": 2,
+  "here": true,
+  "list": [
+    {
+      "files": 1,
+      "name": "Raw",
+      "size": 90000
+    },
+    {
+      "here": 1.0,
+      "name": "read me.txt",
+      "path": "read me.txt",
+      "root": "0f79bf7f41e10b873e0f24b701159b4951037967529d18dcacc9392a8fbf5163",
+      "size": 5
+    }
+  ],
+  "size": 90005,
+  "skipped": 0
+}

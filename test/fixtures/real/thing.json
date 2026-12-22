@@ -1,0 +1,653 @@
+{
+  "big": {
+    "at": 1797981106406,
+    "by": "phone",
+    "devices": 1,
+    "f": {
+      "files": [
+        {
+          "mime": "application/octet-stream",
+          "name": "big.bin",
+          "role": "main",
+          "root": "2726d183bb57b9610032944fb5d328d567c6e64a2e44014bdd8ac3060e45cd22",
+          "size": 9000000
+        }
+      ],
+      "on/phone": {
+        "all": true,
+        "bytes": 9000000,
+        "files": 1
+      }
+    },
+    "here": 0.0,
+    "id": "big",
+    "kind": "file"
+  },
+  "code": {
+    "at": 1797981105631,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "text": "git stash pop"
+    },
+    "here": 1.0,
+    "id": "code",
+    "kind": "code"
+  },
+  "contact": {
+    "at": 1797981105652,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "contact": {
+        "emails": [
+          "sam@example.org"
+        ],
+        "name": "Sam Reed",
+        "phones": [
+          "+44 20 7946 0000"
+        ]
+      },
+      "title": "Sam Reed"
+    },
+    "here": 1.0,
+    "id": "contact",
+    "kind": "contact"
+  },
+  "copy": {
+    "at": 1797981105663,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "app": "Notes",
+      "clip": "text",
+      "text": "pinecone-742"
+    },
+    "here": 1.0,
+    "id": "copy",
+    "kind": "clip"
+  },
+  "dentist": {
+    "at": 1797981105636,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "remind": {
+        "at": 1797991905587,
+        "every": "week",
+        "text": "Dentist"
+      },
+      "text": "Dentist"
+    },
+    "here": 1.0,
+    "id": "dentist",
+    "kind": "event"
+  },
+  "failed": {
+    "at": 1797981105654,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "link": {
+        "host": "instagram.com",
+        "url": "https://www.instagram.com/reel/def/"
+      },
+      "save": {
+        "code": "needs_sign_in",
+        "state": "failed"
+      }
+    },
+    "here": 1.0,
+    "id": "failed",
+    "kind": "reel"
+  },
+  "folder": {
+    "at": 1797981105634,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "files": [
+        {
+          "all": 90005,
+          "count": 2,
+          "name": "Studio",
+          "role": "main",
+          "root": "2fe75de8e72cb1a8f0011deddb1239b1437398939b35ab38942250f7c1656791",
+          "size": 268,
+          "tree": true
+        }
+      ],
+      "on/pc": {
+        "all": true,
+        "bytes": 90273,
+        "files": 3
+      },
+      "on/phone": {
+        "all": true,
+        "bytes": 90273,
+        "files": 3
+      }
+    },
+    "here": 1.0,
+    "id": "folder",
+    "kind": "folder"
+  },
+  "hidden": {
+    "at": 1797981105660,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "hidden": 1797981105935,
+      "kind": "text",
+      "text": "a secret wombat"
+    },
+    "here": 1.0,
+    "id": "hidden",
+    "kind": "text"
+  },
+  "later": {
+    "at": 1797981105642,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "opens": 1798758705587,
+      "text": "For the birthday"
+    },
+    "here": 1.0,
+    "id": "later",
+    "kind": "note"
+  },
+  "list": {
+    "at": 1797981105634,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "text": "Firewood\nTickets",
+      "title": "Cabin",
+      "todo": true
+    },
+    "here": 1.0,
+    "id": "list",
+    "kind": "list"
+  },
+  "market": {
+    "at": 1797981105637,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "remind": {
+        "place": {
+          "lat": 1.0,
+          "lon": 2.0,
+          "metres": 100,
+          "name": "the market"
+        },
+        "text": "Buy basil"
+      },
+      "text": "Buy basil"
+    },
+    "here": 1.0,
+    "id": "market",
+    "kind": "event"
+  },
+  "note": {
+    "at": 1797981105635,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "p/a": {
+        "o": "a",
+        "s": "What to bring",
+        "t": "h"
+      },
+      "p/b": {
+        "done": true,
+        "o": "b",
+        "s": "Dry wood",
+        "t": "check"
+      },
+      "title": "Cabin"
+    },
+    "here": 1.0,
+    "id": "note",
+    "kind": "note"
+  },
+  "old": {
+    "at": 1763421105587,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "link": {
+        "host": "example.org",
+        "url": "https://example.org/stove"
+      }
+    },
+    "here": 1.0,
+    "id": "old",
+    "kind": "link"
+  },
+  "ondesk": {
+    "at": 1797981105638,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "remind": {
+        "on": "pc",
+        "text": "Tax"
+      },
+      "text": "Tax"
+    },
+    "here": 1.0,
+    "id": "ondesk",
+    "kind": "event"
+  },
+  "page": {
+    "at": 1797981105656,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "files": [
+        {
+          "mime": "application/json",
+          "name": "page.json",
+          "role": "page",
+          "root": "751b887d7cac91b8d8b32f672b91c07bbf1cdf807a2b5717b8dc07ed42a04a6e",
+          "size": 65
+        }
+      ],
+      "link": {
+        "host": "tinylife.example",
+        "url": "https://tinylife.example/cabin"
+      },
+      "on/pc": {
+        "all": true,
+        "bytes": 65,
+        "files": 1
+      },
+      "on/phone": {
+        "all": true,
+        "bytes": 65,
+        "files": 1
+      },
+      "page": {
+        "minutes": 4,
+        "words": 812
+      },
+      "read": "A tiny cabin. It has one window.",
+      "say/1": "Ask Dad",
+      "title": "A tiny cabin"
+    },
+    "here": 1.0,
+    "id": "page",
+    "kind": "link"
+  },
+  "pdf": {
+    "at": 1797981105633,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "files": [
+        {
+          "count": 2,
+          "mime": "application/pdf",
+          "name": "Lease.pdf",
+          "role": "main",
+          "root": "e254fa5c5e3f8e5a5d6b4514d0ea35f23f1dbaa66b5307ed250fa7fcd42ded99",
+          "size": 9051
+        }
+      ],
+      "job/words": {
+        "dev": "pc",
+        "until": 1797982005656
+      },
+      "on/pc": {
+        "all": true,
+        "bytes": 9051,
+        "files": 1
+      },
+      "on/phone": {
+        "all": true,
+        "bytes": 9051,
+        "files": 1
+      }
+    },
+    "here": 1.0,
+    "id": "pdf",
+    "kind": "file"
+  },
+  "photo": {
+    "at": 1797981105632,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "files": [
+        {
+          "h": 600,
+          "mime": "image/png",
+          "name": "Kitchen.png",
+          "role": "main",
+          "root": "8761ac8947ffe911642162ff9ec633a7ab0ffe2fede703d6d444a81e763ea7e5",
+          "size": 9319,
+          "w": 800
+        },
+        {
+          "h": 540,
+          "mime": "image/jpeg",
+          "name": "Kitchen.png",
+          "role": "thumb",
+          "root": "5e51d1db69da550324263ca8e6f0f27e0f94efe0c398f37c6d765b18631439be",
+          "size": 21718,
+          "w": 720
+        }
+      ],
+      "note": "for the wall",
+      "on/pc": {
+        "all": true,
+        "bytes": 84416,
+        "files": 4
+      },
+      "on/phone": {
+        "all": true,
+        "bytes": 84416,
+        "files": 4
+      },
+      "ver/117832489746038784": {
+        "by": "pc",
+        "files": [
+          {
+            "h": 1200,
+            "mime": "image/png",
+            "name": "Kitchen.png",
+            "role": "main",
+            "root": "77d3961765280e29d88d519a8ea3054a47cf6e0d7b175a01cac4c63f06627d24",
+            "size": 31633,
+            "w": 1600
+          },
+          {
+            "h": 540,
+            "mime": "image/jpeg",
+            "name": "Kitchen.png",
+            "role": "thumb",
+            "root": "1cfa383c5ce987b9cea3e6ba4d6ba84ee07e5114632f112e2e2418cfe918efc0",
+            "size": 21746,
+            "w": 720
+          }
+        ]
+      }
+    },
+    "here": 1.0,
+    "id": "photo",
+    "kind": "photo"
+  },
+  "photos": {
+    "at": 1797981105632,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "files": [
+        {
+          "h": 480,
+          "mime": "image/png",
+          "name": "Garden.png",
+          "role": "main",
+          "root": "560297fe2db9dc12ef81246385ec2f28c3789f1a95945c62326929e0fc7182b1",
+          "size": 6396,
+          "w": 640
+        },
+        {
+          "h": 1200,
+          "mime": "image/png",
+          "name": "Kitchen.png",
+          "role": "main",
+          "root": "77d3961765280e29d88d519a8ea3054a47cf6e0d7b175a01cac4c63f06627d24",
+          "size": 31633,
+          "w": 1600
+        },
+        {
+          "h": 540,
+          "mime": "image/jpeg",
+          "name": "Kitchen.png",
+          "role": "thumb",
+          "root": "1cfa383c5ce987b9cea3e6ba4d6ba84ee07e5114632f112e2e2418cfe918efc0",
+          "size": 21746,
+          "w": 720
+        }
+      ],
+      "on/pc": {
+        "all": true,
+        "bytes": 59775,
+        "files": 3
+      },
+      "on/phone": {
+        "all": true,
+        "bytes": 59775,
+        "files": 3
+      }
+    },
+    "here": 1.0,
+    "id": "photos",
+    "kind": "photo"
+  },
+  "place": {
+    "at": 1797981105645,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "place": {
+        "lat": 47.1,
+        "lon": 11.2,
+        "metres": 0,
+        "name": "The lake"
+      },
+      "title": "The lake"
+    },
+    "here": 1.0,
+    "id": "place",
+    "kind": "place"
+  },
+  "receipt": {
+    "at": 1797981105658,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "facts": [
+        {
+          "f": "shop",
+          "v": "Hardware Store"
+        },
+        {
+          "f": "date",
+          "v": "2026-03-12"
+        },
+        {
+          "f": "total",
+          "v": "129.00"
+        },
+        {
+          "f": "warranty",
+          "v": "24"
+        }
+      ],
+      "text": "Hardware Store\n12 March 2026\nTotal 129.00\n2 years warranty"
+    },
+    "here": 1.0,
+    "id": "receipt",
+    "kind": "text"
+  },
+  "reel": {
+    "at": 1797981105653,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "facts": [
+        {
+          "f": "ingredient",
+          "v": "400 g pasta"
+        },
+        {
+          "f": "ingredient",
+          "v": "2 cloves of garlic"
+        }
+      ],
+      "files": [
+        {
+          "h": 1920,
+          "mime": "video/mp4",
+          "ms": 42000,
+          "name": "One-pot tomato pasta.mp4",
+          "role": "main",
+          "root": "fcce1935562498db6f784ab0b2bcd23d1cffcb406c0b5e14b3687e259931e5b4",
+          "size": 96044,
+          "w": 1080
+        },
+        {
+          "h": 160,
+          "mime": "video/mp4",
+          "name": "One-pot tomato pasta.mp4",
+          "role": "thumb",
+          "root": "51ce157a9709396991177387136d0be958e8cfdb143121a4f8c5e9a624c0572e",
+          "size": 2080,
+          "w": 90
+        }
+      ],
+      "in/recipes": true,
+      "link": {
+        "caption": "One pot, 15 minutes.\n400 g pasta\n2 cloves garlic",
+        "creator": "@nonna.cooks",
+        "host": "instagram.com",
+        "posted": "2026-02-11",
+        "sound": "Tarantella",
+        "url": "https://www.instagram.com/reel/abc/"
+      },
+      "on/pc": {
+        "all": true,
+        "bytes": 98124,
+        "files": 2
+      },
+      "on/phone": {
+        "all": true,
+        "bytes": 98124,
+        "files": 2
+      },
+      "pinned": true,
+      "said": [
+        {
+          "ms": 6000,
+          "text": "add the tomatoes"
+        }
+      ],
+      "starred": true,
+      "tag/dinner": true,
+      "title": "One-pot tomato pasta"
+    },
+    "here": 1.0,
+    "id": "reel",
+    "kind": "reel"
+  },
+  "removed": {
+    "at": 1797981105661,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "removed": 1797981105755,
+      "text": "an old list"
+    },
+    "here": 1.0,
+    "id": "removed",
+    "kind": "text"
+  },
+  "sum": {
+    "at": 1797981105632,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "answer": {
+        "text": "23.22",
+        "value": 23.22
+      },
+      "text": "18% of 129"
+    },
+    "here": 1.0,
+    "id": "sum",
+    "kind": "sum"
+  },
+  "text": {
+    "at": 1797981105629,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "text": "The spare key is with Sam"
+    },
+    "here": 1.0,
+    "id": "text",
+    "kind": "text"
+  },
+  "ticket": {
+    "at": 1797981105657,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "facts": [
+        {
+          "f": "date",
+          "v": "2027-05-14T09:41"
+        },
+        {
+          "f": "train",
+          "v": "ICE 512"
+        },
+        {
+          "f": "seat",
+          "v": "42"
+        }
+      ],
+      "text": "Train ICE 512 to Munich, 14 May 2027, 09:41, coach 7, seat 42"
+    },
+    "here": 1.0,
+    "id": "ticket",
+    "kind": "text"
+  },
+  "todo": {
+    "at": 1797981105638,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "remind": {
+        "text": "Call Sam"
+      },
+      "text": "Call Sam"
+    },
+    "here": 1.0,
+    "id": "todo",
+    "kind": "event"
+  },
+  "voice": {
+    "at": 1797981105633,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "files": [
+        {
+          "mime": "audio/wav",
+          "name": "Voice.wav",
+          "role": "main",
+          "root": "fcce1935562498db6f784ab0b2bcd23d1cffcb406c0b5e14b3687e259931e5b4",
+          "size": 96044
+        }
+      ],
+      "on/pc": {
+        "all": true,
+        "bytes": 96044,
+        "files": 1
+      },
+      "on/phone": {
+        "all": true,
+        "bytes": 96044,
+        "files": 1
+      }
+    },
+    "here": 1.0,
+    "id": "voice",
+    "kind": "voice"
+  }
+}

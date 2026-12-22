@@ -1,0 +1,18 @@
+{
+  "before": null,
+  "things": [
+    {
+      "at": 1797981105660,
+      "by": "pc",
+      "devices": 2,
+      "f": {
+        "hidden": 1797981105935,
+        "kind": "text",
+        "text": "a secret wombat"
+      },
+      "here": 1.0,
+      "id": "hidden",
+      "kind": "text"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "before": null,
+  "things": [
+    {
+      "at": 1797981105661,
+      "by": "pc",
+      "devices": 2,
+      "f": {
+        "removed": 1797981105755,
+        "text": "an old list"
+      },
+      "here": 1.0,
+      "id": "removed",
+      "kind": "text"
+    }
+  ]
+}

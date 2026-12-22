@@ -1,0 +1,7 @@
+{
+  "from": "en",
+  "needs": [
+    "translate:en-de"
+  ],
+  "size": 111147094
+}

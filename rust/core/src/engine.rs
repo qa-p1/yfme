@@ -69,8 +69,9 @@ pub struct Inner {
     pub(crate) taking: Mutex<BTreeMap<String, (u64, u64)>>,
     /// Links that were saved a short while ago, with their sizes, for the page Transfers.
     just_saved: Mutex<Vec<(String, u64, std::time::Instant)>>,
-    /// How many reminders come up, and when that was counted.
-    coming: Mutex<Option<(std::time::Instant, u64)>>,
+    /// How many reminders come up, when that was counted, and at which change.
+    coming: Mutex<Option<(std::time::Instant, u64, u64)>>,
+    changes: AtomicU64,
     numbers: Mutex<Option<(std::time::Instant, HashMap<String, Numbers>)>>,
     problem: Mutex<Option<String>>,
     pub jobs: jobs::Jobs,
@@ -192,6 +193,7 @@ impl Engine {
             taking: Mutex::default(),
             just_saved: Mutex::default(),
             coming: Mutex::default(),
+            changes: AtomicU64::new(0),
             numbers: Mutex::default(),
             problem: Mutex::default(),
             stopping: AtomicBool::new(false),
@@ -247,7 +249,7 @@ impl Engine {
     /// These things are not what they were. Lists read them again.
     pub fn changed(&self, ids: Vec<String>) {
         let ids: Vec<String> = ids.into_iter().collect::<HashSet<_>>().into_iter().collect();
-        *held(&self.coming) = None;
+        self.changes.fetch_add(1, Ordering::SeqCst);
         if !ids.is_empty() {
             self.emit(json!({ "e": "changed", "ids": ids }));
         }
@@ -324,8 +326,9 @@ impl Engine {
 
     /// How many reminders come up. It goes through all of them, so it is done again only after a change or a minute.
     fn coming_up(&self) -> u64 {
-        if let Some((at, n)) = *held(&self.coming) {
-            if at.elapsed() < Duration::from_secs(60) {
+        let change = self.changes.load(Ordering::SeqCst);
+        if let Some((at, n, c)) = *held(&self.coming) {
+            if at.elapsed() < Duration::from_secs(60) && c == change {
                 return n;
             }
         }
@@ -334,7 +337,7 @@ impl Engine {
             .ok()
             .and_then(|r| r["coming"].as_array().map(|a| a.len() as u64))
             .unwrap_or(0);
-        *held(&self.coming) = Some((std::time::Instant::now(), n));
+        *held(&self.coming) = Some((std::time::Instant::now(), n, change));
         n
     }
 

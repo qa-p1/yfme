@@ -1,0 +1,64 @@
+{
+  "attach": {
+    "files": [
+      {
+        "h": 40,
+        "mime": "image/png",
+        "name": "extra",
+        "role": "thumb",
+        "root": "03eb4c4353ed57d069a72622e3b6afe1bbfbba07aede9c7345325a54554cd388",
+        "size": 403,
+        "w": 50
+      }
+    ]
+  },
+  "bring": {
+    "batch": "batch1",
+    "came": 2,
+    "from": "whatsapp",
+    "left_out": 0,
+    "there": 0
+  },
+  "clip.copy": {
+    "copy": {
+      "text": "pinecone-742"
+    },
+    "put": false
+  },
+  "clip.keys": {
+    "bad": {},
+    "works": false
+  },
+  "coll.put": "walks",
+  "free": {
+    "bytes": 99056,
+    "files": 3,
+    "kept": 0
+  },
+  "gift.start": {
+    "done": 0,
+    "far": false,
+    "secs": 0,
+    "seen": 0,
+    "sent": 0,
+    "size": 9319,
+    "thing": "photo",
+    "url": "http://192.0.2.2:37341/7b3ea93224735de612feb2bbb2595b32/"
+  },
+  "plugin.add": {
+    "about": "Prints a thing on this computer's own printer.",
+    "icon": "printer",
+    "id": "print",
+    "main": "main.lua",
+    "name": "Print",
+    "permissions": [
+      "print"
+    ],
+    "version": "1.0"
+  },
+  "take_out": {
+    "away": 3,
+    "folder": "/home/me/out/yfme 2026-12-22",
+    "things": 26
+  }
+}

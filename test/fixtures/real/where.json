@@ -1,0 +1,27 @@
+{
+  "devices": [
+    {
+      "device": "pc",
+      "on": {
+        "all": true,
+        "bytes": 84416,
+        "files": 4
+      },
+      "original": true,
+      "part": 1.0
+    },
+    {
+      "device": "phone",
+      "on": {
+        "all": true,
+        "bytes": 84416,
+        "files": 4
+      },
+      "original": false,
+      "part": 1.0
+    }
+  ],
+  "problem": null,
+  "size": 31037,
+  "stays": false
+}

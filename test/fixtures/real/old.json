@@ -1,0 +1,19 @@
+{
+  "thing": {
+    "at": 1763421105587,
+    "by": "pc",
+    "devices": 2,
+    "f": {
+      "link": {
+        "host": "example.org",
+        "url": "https://example.org/stove"
+      },
+      "old_day": 20809
+    },
+    "here": 1.0,
+    "id": "old",
+    "kind": "link"
+  },
+  "why": "never",
+  "years": 1
+}

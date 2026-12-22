@@ -1,0 +1,26 @@
+{
+  "collections": [
+    {
+      "auto": true,
+      "bytes": 98124,
+      "color": "plum",
+      "count": 1,
+      "icon": "cookingPot",
+      "id": "recipes",
+      "kinds": {
+        "reel": 1
+      },
+      "name": "Recipes",
+      "newest": [
+        "reel"
+      ],
+      "order": 1
+    }
+  ],
+  "sorted": {
+    "codes": 0,
+    "places": 1,
+    "receipts": 1,
+    "tickets": 1
+  }
+}

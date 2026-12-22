@@ -1,0 +1,43 @@
+{
+  "plugins": [
+    {
+      "asks": [
+        "print"
+      ],
+      "buttons": [
+        {
+          "id": "print",
+          "kinds": [
+            "photo",
+            "file",
+            "scan",
+            "note",
+            "text",
+            "list"
+          ],
+          "label": "Print it"
+        }
+      ],
+      "info": {
+        "about": "Prints a thing on this computer's own printer.",
+        "icon": "printer",
+        "id": "print",
+        "main": "main.lua",
+        "name": "Print",
+        "permissions": [
+          "print"
+        ],
+        "version": "1.0"
+      },
+      "on": true,
+      "problem": null,
+      "steps": [
+        {
+          "id": "print",
+          "kinds": [],
+          "label": "Print it"
+        }
+      ]
+    }
+  ]
+}

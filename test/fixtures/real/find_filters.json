@@ -1,0 +1,118 @@
+{
+  "meaning": [],
+  "ms": 0,
+  "text": "",
+  "understood": {
+    "from": "pc",
+    "kinds": [
+      "photo",
+      "scan"
+    ],
+    "since": 1796083200000,
+    "until": 1798761600000
+  },
+  "words": [
+    {
+      "after": "",
+      "before": "",
+      "field": "",
+      "match": "",
+      "thing": {
+        "at": 1797981105632,
+        "by": "pc",
+        "devices": 2,
+        "f": {
+          "files": [
+            {
+              "h": 480,
+              "mime": "image/png",
+              "name": "Garden.png",
+              "role": "main",
+              "root": "560297fe2db9dc12ef81246385ec2f28c3789f1a95945c62326929e0fc7182b1",
+              "size": 6396,
+              "w": 640
+            },
+            {
+              "h": 1200,
+              "mime": "image/png",
+              "name": "Kitchen.png",
+              "role": "main",
+              "root": "77d3961765280e29d88d519a8ea3054a47cf6e0d7b175a01cac4c63f06627d24",
+              "size": 31633,
+              "w": 1600
+            },
+            {
+              "h": 540,
+              "mime": "image/jpeg",
+              "name": "Kitchen.png",
+              "role": "thumb",
+              "root": "1cfa383c5ce987b9cea3e6ba4d6ba84ee07e5114632f112e2e2418cfe918efc0",
+              "size": 21746,
+              "w": 720
+            }
+          ],
+          "on/pc": {
+            "all": true,
+            "bytes": 59775,
+            "files": 3
+          },
+          "on/phone": {
+            "all": true,
+            "bytes": 59775,
+            "files": 3
+          }
+        },
+        "here": 1.0,
+        "id": "photos",
+        "kind": "photo"
+      }
+    },
+    {
+      "after": "",
+      "before": "",
+      "field": "",
+      "match": "",
+      "thing": {
+        "at": 1797981105632,
+        "by": "pc",
+        "devices": 2,
+        "f": {
+          "files": [
+            {
+              "h": 600,
+              "mime": "image/png",
+              "name": "Kitchen.png",
+              "role": "main",
+              "root": "8761ac8947ffe911642162ff9ec633a7ab0ffe2fede703d6d444a81e763ea7e5",
+              "size": 9319,
+              "w": 800
+            },
+            {
+              "h": 540,
+              "mime": "image/jpeg",
+              "name": "Kitchen.png",
+              "role": "thumb",
+              "root": "5e51d1db69da550324263ca8e6f0f27e0f94efe0c398f37c6d765b18631439be",
+              "size": 21718,
+              "w": 720
+            }
+          ],
+          "note": "for the wall",
+          "on/pc": {
+            "all": true,
+            "bytes": 84416,
+            "files": 4
+          },
+          "on/phone": {
+            "all": true,
+            "bytes": 84416,
+            "files": 4
+          }
+        },
+        "here": 1.0,
+        "id": "photo",
+        "kind": "photo"
+      }
+    }
+  ]
+}
