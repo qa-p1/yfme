@@ -77,7 +77,13 @@ pub async fn download(
     ctl: &Ctl,
 ) -> Result<()> {
     if let Some(st) = load_state(dest) {
-        return parallel(url, headers, dest, st, ctl).await;
+        match parallel(url, headers, dest, st, ctl).await {
+            // Never put halves of two files together: begin again.
+            Err(e) if matches!(e.downcast_ref::<NetError>(), Some(NetError::Changed)) => {
+                let _ = std::fs::remove_file(state_path(dest));
+            }
+            r => return r,
+        }
     }
 
     // First request doubles as a probe: ask for everything from byte 0.
@@ -212,6 +218,7 @@ async fn parallel(url: &str, headers: &[(String, String)], dest: &Path, st: Stat
         let url = url.to_string();
         let headers = headers.to_vec();
         let dest = dest.to_path_buf();
+        let total = lock(&state).total;
         tasks.push(tokio::spawn(async move {
             let mut file = match std::fs::OpenOptions::new().write(true).open(&dest) {
                 Ok(f) => f,
@@ -229,7 +236,7 @@ async fn parallel(url: &str, headers: &[(String, String)], dest: &Path, st: Stat
                     let st = lock(&state);
                     (idx as u64 * st.chunk, chunk_len(&st, idx))
                 };
-                match fetch_chunk(&url, &headers, &mut file, start, len, &ctl, &stop).await {
+                match fetch_chunk(&url, &headers, &mut file, (start, len, total), &ctl, &stop).await {
                     Ok(()) => lock(&state).done[idx] = true,
                     Err(e) => {
                         lock(&queue).push_front(idx);
@@ -277,8 +284,7 @@ async fn fetch_chunk(
     url: &str,
     headers: &[(String, String)],
     file: &mut std::fs::File,
-    start: u64,
-    len: u64,
+    (start, len, total): (u64, u64, u64),
     ctl: &Ctl,
     stop: &tokio_util::sync::CancellationToken,
 ) -> Result<()> {
@@ -295,6 +301,14 @@ async fn fetch_chunk(
             let status = resp.status().as_u16();
             if status != 206 {
                 bail!(status_error(status));
+            }
+            let now = resp
+                .headers()
+                .get("content-range")
+                .and_then(|v| v.to_str().ok())
+                .and_then(parse_content_range);
+            if now.is_some_and(|n| n != total) {
+                bail!(NetError::Changed);
             }
             file.seek(SeekFrom::Start(start))?;
             let mut stream = resp.bytes_stream();
@@ -325,7 +339,7 @@ async fn fetch_chunk(
             Err(e) => {
                 ctl.counter.sub(written);
                 let fatal = match e.downcast_ref::<NetError>() {
-                    Some(NetError::Stopped) | Some(NetError::Expired(_)) => true,
+                    Some(NetError::Stopped | NetError::Expired(_) | NetError::Changed) => true,
                     Some(NetError::Status(c)) => *c == 404 || *c == 416,
                     None => false,
                 };
@@ -427,6 +441,27 @@ pub(crate) mod tests {
             srv.requests() - before <= st.done.len() - finished_first,
             "did not refetch finished chunks"
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_that_changed_meanwhile_starts_again() {
+        let (old, new) = (data(9 * 1024 * 1024), data(10 * 1024 * 1024 + 7));
+        let srv = serve(new.clone(), Behavior::default()).await;
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("f.bin");
+        std::fs::write(&dest, vec![0xee; old.len()]).unwrap();
+        save_state(
+            &dest,
+            &State {
+                total: old.len() as u64,
+                chunk: 4 << 20,
+                done: vec![true, true, false],
+            },
+        );
+        download(&srv.url("/f"), &[], &dest, None, &Ctl::new())
+            .await
+            .unwrap();
+        assert!(std::fs::read(&dest).unwrap() == new);
     }
 
     #[tokio::test(flavor = "multi_thread")]

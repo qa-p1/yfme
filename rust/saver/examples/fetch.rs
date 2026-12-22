@@ -57,8 +57,8 @@ fn main() {
             JobState::Done => {
                 eprintln!("done in {:.1}s", started.elapsed().as_secs_f64());
                 println!("{}", e.path.unwrap());
-                if let Some(n) = e.note {
-                    eprintln!("note: {n}");
+                if let Some(p) = e.sound {
+                    eprintln!("sound beside it: {p}");
                 }
                 return;
             }

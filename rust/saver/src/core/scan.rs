@@ -54,6 +54,7 @@ pub struct Probe {
     pub description: Option<String>,
     pub site_name: Option<String>,
     pub thumbnail: Option<String>,
+    pub video_page: bool,
     pub media: Vec<FoundMedia>,
     pub images: Vec<String>,
     pub files: Vec<FoundFile>,
@@ -136,6 +137,7 @@ pub async fn probe(url: &str) -> Result<Probe> {
         description: None,
         site_name: None,
         thumbnail: None,
+        video_page: false,
         media: vec![],
         images: vec![],
         files: vec![],
@@ -249,6 +251,10 @@ pub fn scan_html(html: &str, page_url: &str, probe: &mut Probe) {
         "twitter:image:src",
     ])
     .and_then(|u| abs(&base, &u));
+
+    probe.video_page = meta(&["og:type"]).is_some_and(|t| t.to_ascii_lowercase().starts_with("video"))
+        || meta(&["og:video:secure_url", "og:video:url", "og:video"]).is_some()
+        || meta(&["twitter:card"]).is_some_and(|t| t.eq_ignore_ascii_case("player"));
 
     let mut seen = HashSet::new();
     let mut push_media = |probe: &mut Probe, url: String, mime: Option<String>| {
@@ -406,6 +412,7 @@ mod tests {
             description: None,
             site_name: None,
             thumbnail: None,
+            video_page: false,
             media: vec![],
             images: vec![],
             files: vec![],
@@ -430,6 +437,17 @@ mod tests {
         scan_html(html, "https://site.example/watch/9", &mut p);
         assert_eq!(p.title.as_deref(), Some("Harbour at dawn"));
         assert_eq!(p.site_name.as_deref(), Some("Tidewater"));
+        assert!(p.video_page);
+        let mut article = empty("https://site.example/news");
+        scan_html(
+            "<meta property='og:type' content='article'><p>Words</p><video src='/ad.mp4'></video>",
+            "https://site.example/news",
+            &mut article,
+        );
+        assert!(
+            !article.video_page,
+            "a video inside an article is not what the page is about"
+        );
         assert_eq!(p.thumbnail.as_deref(), Some("https://site.example/img/cover.jpg"));
         let urls: Vec<_> = p.media.iter().map(|m| m.url.as_str()).collect();
         assert!(urls.contains(&"https://cdn.example/v/clip.mp4"));

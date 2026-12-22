@@ -75,6 +75,8 @@ pub enum NetError {
     Expired(u16),
     #[error("server said HTTP {0}")]
     Status(u16),
+    #[error("the file at the site is another one now")]
+    Changed,
     #[error("stopped")]
     Stopped,
 }

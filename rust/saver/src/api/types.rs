@@ -57,9 +57,10 @@ pub struct JobEvent {
     pub total: u64,
     pub speed: u64,
     pub path: Option<String>,
+    /// The sound beside `path`, when the two could not be joined without re-encoding.
+    pub sound: Option<String>,
     pub error: Option<String>,
     pub error_kind: Option<String>,
-    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -97,6 +98,8 @@ pub struct LinkProbe {
     pub description: Option<String>,
     pub site_name: Option<String>,
     pub thumbnail: Option<String>,
+    /// The page says of itself that it is about one video.
+    pub video_page: bool,
     pub media: Vec<FoundMedia>,
     pub images: Vec<String>,
     pub files: Vec<FoundFile>,

@@ -163,10 +163,7 @@ fn parse_track(trak: &[u8]) -> Result<(u32, u32)> {
 fn open_input(path: &Path, index: usize) -> Result<Input> {
     let mut file = File::open(path).with_context(|| format!("open {}", path.display()))?;
     let top = scan_top(&mut file)?;
-    let moov_ref = top
-        .iter()
-        .find(|b| &b.kind == b"moov")
-        .ok_or_else(|| anyhow!("no moov box"))?;
+    let moov_ref = top.iter().find(|b| &b.kind == b"moov").ok_or(NotFragmented)?;
     let moov = read_box(&mut file, moov_ref)?;
     let moov_payload = &moov[moov_ref.header as usize..];
 
@@ -259,7 +256,7 @@ fn open_input(path: &Path, index: usize) -> Result<Input> {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("file is not a fragmented MP4")]
+#[error("this is not a fragmented MP4")]
 pub struct NotFragmented;
 
 fn read_box(file: &mut File, b: &BoxRef) -> Result<Vec<u8>> {

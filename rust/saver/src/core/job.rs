@@ -3,7 +3,7 @@
 use super::names::{sanitize_stem, unique_path};
 use super::net::NetError;
 use super::progress::Ctl;
-use super::{http_dl, mp4mux, segments};
+use super::{http_dl, mp4mux, segments, ts};
 use crate::api::types::{JobEvent, JobSpec, JobState, PartKind, PartSpec};
 use crate::core::lock;
 use anyhow::{anyhow, Result};
@@ -102,12 +102,12 @@ impl Engine {
             };
             lock(&me.jobs).remove(&id);
             match outcome {
-                Ok((path, note)) => {
+                Ok(Made { path, sound }) => {
                     let _ = std::fs::remove_dir_all(me.work_dir(&id));
                     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                     let mut e = event(&id, JobState::Done, size, size, 0);
                     e.path = Some(path.display().to_string());
-                    e.note = note;
+                    e.sound = sound.map(|p| p.display().to_string());
                     me.emit(e);
                 }
                 Err(err) => match stop.load(Ordering::SeqCst) {
@@ -148,11 +148,7 @@ impl Engine {
         }
     }
 
-    async fn run(
-        self: &Arc<Self>,
-        spec: &JobSpec,
-        cancel: &CancellationToken,
-    ) -> Result<(PathBuf, Option<String>)> {
+    async fn run(self: &Arc<Self>, spec: &JobSpec, cancel: &CancellationToken) -> Result<Made> {
         let work = self.work_dir(&spec.id);
         std::fs::create_dir_all(&work)?;
         let ctls: Vec<Ctl> = spec
@@ -245,9 +241,9 @@ fn event(id: &str, state: JobState, done: u64, total: u64, speed: u64) -> JobEve
         total,
         speed,
         path: None,
+        sound: None,
         error: None,
         error_kind: None,
-        note: None,
     }
 }
 
@@ -256,6 +252,7 @@ pub fn error_kind(e: &anyhow::Error) -> &'static str {
         return match n {
             NetError::Expired(_) => "expired",
             NetError::Status(_) => "http",
+            NetError::Changed => "expired",
             NetError::Stopped => "stopped",
         };
     }
@@ -263,14 +260,10 @@ pub fn error_kind(e: &anyhow::Error) -> &'static str {
         return "merge";
     }
     if let Some(io) = e.downcast_ref::<std::io::Error>() {
-        let s = io.to_string().to_ascii_lowercase();
-        if s.contains("no space") || io.raw_os_error() == Some(28) {
-            return "disk";
-        }
-        if io.kind() == std::io::ErrorKind::PermissionDenied {
-            return "permission";
-        }
-        return "disk";
+        return match io.kind() {
+            std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => "disk",
+            _ => "file",
+        };
     }
     let s = format!("{e:#}").to_ascii_lowercase();
     if s.contains("expired") {
@@ -310,53 +303,114 @@ fn move_file(src: &Path, dst: &Path) -> Result<()> {
 
 const MP4ISH: &[&str] = &["mp4", "m4a", "m4v", "mov"];
 
-fn finalize(spec: &JobSpec, work: &Path) -> Result<(PathBuf, Option<String>)> {
-    let dir = PathBuf::from(&spec.dir);
-    std::fs::create_dir_all(&dir)?;
-    let stem = sanitize_stem(&spec.stem);
-    let parts: Vec<PathBuf> = (0..spec.parts.len())
-        .map(|i| work.join(format!("part{i}")))
-        .collect();
-    if parts.len() >= 2 && spec.mux {
-        let merged = work.join("merged");
-        let refs: Vec<&Path> = parts.iter().map(|p| p.as_path()).collect();
-        match mp4mux::merge(&refs, &merged) {
-            Ok(()) => {
-                let out = unique_path(&dir, &stem, &spec.ext);
-                move_file(&merged, &out)?;
-                return Ok((out, None));
-            }
-            Err(e) if e.downcast_ref::<mp4mux::NotFragmented>().is_some() => {
-                // Can't join these without re-encoding tools: keep both, side by side.
-                let out = unique_path(&dir, &stem, &spec.parts[0].ext);
-                move_file(&parts[0], &out)?;
-                for (i, p) in parts.iter().enumerate().skip(1) {
-                    let extra = unique_path(
-                        &dir,
-                        &format!(
-                            "{} (audio{})",
-                            stem,
-                            if i > 1 { format!(" {i}") } else { String::new() }
-                        ),
-                        &spec.parts[i].ext,
-                    );
-                    move_file(p, &extra)?;
-                }
-                return Ok((out, Some("separate-audio".into())));
+/// What a job leaves behind.
+#[derive(Debug, Clone, PartialEq)]
+struct Made {
+    path: PathBuf,
+    /// The sound on its own, when it could not be joined to the picture.
+    sound: Option<PathBuf>,
+}
+
+/// Puts transport streams and bare AAC into MP4, all on the same clock. Gives each part's file, and what it
+/// is called when it had to stay as it came.
+fn repack(parts: Vec<PathBuf>) -> Result<Vec<(PathBuf, Option<&'static str>)>> {
+    let sorts: Vec<_> = parts.iter().map(|p| ts::sort_of(p)).collect();
+    let mut firsts = vec![];
+    for (p, s) in parts.iter().zip(&sorts) {
+        if s.is_some() {
+            firsts.push(ts::first_time(p).unwrap_or(None).unwrap_or(0));
+        }
+    }
+    let base = firsts.iter().copied().min().unwrap_or(0);
+    // Clocks that are far apart have nothing to do with each other: each starts at its own zero.
+    let same = firsts.iter().all(|f| f - base < 900_000);
+    let mut firsts = firsts.into_iter();
+    let mut out = vec![];
+    for (p, s) in parts.into_iter().zip(sorts) {
+        let Some(s) = s else {
+            out.push((p, None));
+            continue;
+        };
+        let own = firsts.next().unwrap_or(0);
+        let mp4 = p.with_extension("mp4");
+        match ts::to_mp4(&p, &mp4, if same { base } else { own }) {
+            Ok(()) => out.push((mp4, None)),
+            Err(e) if e.downcast_ref::<ts::CannotRepack>().is_some() => {
+                let _ = std::fs::remove_file(&mp4);
+                let ext = match s {
+                    ts::Sort::Transport => "ts",
+                    ts::Sort::Aac => "aac",
+                };
+                out.push((p, Some(ext)));
             }
             Err(e) => return Err(e),
         }
     }
-    let mut src = parts[0].clone();
-    if MP4ISH.contains(&spec.ext.as_str()) && mp4mux::is_fragmented(&src) {
+    Ok(out)
+}
+
+fn finalize(spec: &JobSpec, work: &Path) -> Result<Made> {
+    let dir = PathBuf::from(&spec.dir);
+    std::fs::create_dir_all(&dir)?;
+    let stem = sanitize_stem(&spec.stem);
+    let parts = repack(
+        (0..spec.parts.len())
+            .map(|i| work.join(format!("part{i}")))
+            .collect(),
+    )?;
+    let Some((first, first_ext)) = parts.first().cloned() else {
+        return Err(anyhow!("nothing was asked for"));
+    };
+    if parts.len() >= 2 && spec.mux {
+        let merged = work.join("merged");
+        let refs: Vec<&Path> = parts.iter().map(|p| p.0.as_path()).collect();
+        let joined = if parts.iter().any(|p| p.1.is_some()) {
+            Err(anyhow!(mp4mux::NotFragmented))
+        } else {
+            mp4mux::merge(&refs, &merged)
+        };
+        match joined {
+            Ok(()) => {
+                let out = unique_path(&dir, &stem, &spec.ext);
+                move_file(&merged, &out)?;
+                return Ok(Made {
+                    path: out,
+                    sound: None,
+                });
+            }
+            Err(e) if e.downcast_ref::<mp4mux::NotFragmented>().is_some() => {
+                // Joining these would need re-encoding tools: both are kept, side by side.
+                let out = unique_path(&dir, &stem, first_ext.unwrap_or(&spec.parts[0].ext));
+                move_file(&first, &out)?;
+                let mut sound = None;
+                if let Some((p, ext)) = parts.get(1) {
+                    let to = unique_path(
+                        &dir,
+                        &format!("{stem} (sound)"),
+                        ext.unwrap_or(&spec.parts[1].ext),
+                    );
+                    move_file(p, &to)?;
+                    sound = Some(to);
+                }
+                return Ok(Made { path: out, sound });
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    let mut src = first;
+    let ext = first_ext.unwrap_or(&spec.ext);
+    if MP4ISH.contains(&ext) && mp4mux::is_fragmented(&src) {
         let clean = work.join("clean");
         if mp4mux::merge(&[src.as_path()], &clean).is_ok() {
             src = clean;
         }
     }
-    let out = unique_path(&dir, &stem, &spec.ext);
+    let out = unique_path(&dir, &stem, ext);
     move_file(&src, &out)?;
-    Ok((out, None))
+    Ok(Made {
+        path: out,
+        sound: None,
+    })
 }
 
 #[cfg(test)]

@@ -203,6 +203,9 @@ pub async fn variants(url: &str, headers: &[(String, String)]) -> Result<Vec<Var
 struct State {
     next: usize,
     bytes: u64,
+    /// How many pieces there were. Another number is another stream.
+    #[serde(default)]
+    of: usize,
 }
 
 fn state_path(dest: &Path) -> PathBuf {
@@ -268,7 +271,8 @@ pub async fn download(plan: &Plan, headers: &[(String, String)], dest: &Path, ct
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default();
-    let mut file = if st.next > 0 && dest.exists() {
+    let have = std::fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
+    let mut file = if st.next > 0 && st.of == plan.segments.len() && have >= st.bytes {
         let f = std::fs::OpenOptions::new().write(true).open(dest)?;
         f.set_len(st.bytes)?;
         let mut f = f;
@@ -276,7 +280,10 @@ pub async fn download(plan: &Plan, headers: &[(String, String)], dest: &Path, ct
         f.seek(std::io::SeekFrom::End(0))?;
         f
     } else {
-        st = State::default();
+        st = State {
+            of: plan.segments.len(),
+            ..Default::default()
+        };
         let mut f = std::fs::File::create(dest)?;
         if let Some(init) = &plan.init {
             let b = get_bytes(init, headers, &ctl.cancel).await?;

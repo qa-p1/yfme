@@ -10,6 +10,7 @@ pub mod scan;
 pub mod segments;
 #[cfg(test)]
 pub mod testserver;
+pub mod ts;
 
 /// A lock that a panic elsewhere cannot poison for good.
 pub(crate) fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {

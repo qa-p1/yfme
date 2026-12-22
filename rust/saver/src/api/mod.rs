@@ -1,14 +1,14 @@
 //! What the app calls. One JSON question in, one or more JSON answers out.
 //!
 //! `init {dir}`, `events`, `start {spec}`, `pause {id}`, `cancel {id}`, `probe {url}`,
-//! `variants {url, headers}`, `js {script}`, `stem {name}`.
+//! `variants {url, headers}`, `js {script}`, `stem {name}`, `private {path, text}`.
 pub mod types;
 
 use crate::core::{job::Engine, js, names, net, scan, segments};
 use anyhow::{anyhow, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use types::{FoundFile, FoundMedia, JobSpec, LinkKind, LinkProbe, StreamVariant};
 
@@ -43,6 +43,10 @@ enum Ask {
     },
     Stem {
         name: String,
+    },
+    Private {
+        path: String,
+        text: String,
     },
 }
 
@@ -130,8 +134,28 @@ pub fn call(question: &str, out: impl Fn(String) + Send + Sync + 'static) -> Res
                 .runtime()
                 .spawn_blocking(move || out(answer(js::eval(&script).map(Value::from))));
         }
+        Ask::Private { path, text } => {
+            out(answer(private(&PathBuf::from(path), &text).map(|()| Value::Null)));
+        }
         Ask::Stem { name } => out(answer(Ok(Value::from(names::sanitize_stem(&name))))),
     }
+    Ok(())
+}
+
+/// Writes a file that only its owner can read, whole or not at all. For sign-ins.
+fn private(path: &Path, text: &str) -> Result<()> {
+    use std::io::Write;
+    let tmp = path.with_extension("new");
+    let _ = std::fs::remove_file(&tmp);
+    let mut how = std::fs::OpenOptions::new();
+    how.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut how, 0o600);
+    let mut f = how.open(&tmp)?;
+    f.write_all(text.as_bytes())?;
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(&tmp, path)?;
     Ok(())
 }
 
@@ -151,6 +175,7 @@ fn said(p: scan::Probe) -> LinkProbe {
         description: p.description,
         site_name: p.site_name,
         thumbnail: p.thumbnail,
+        video_page: p.video_page,
         media: p
             .media
             .into_iter()
@@ -202,6 +227,19 @@ mod tests {
             json!({"ok": "42\n"})
         );
         assert_eq!(ask(json!({"op": "stem", "name": "a:b?"})), json!({"ok": "a-b"}));
+        let f = dir.path().join("cookies.txt");
+        for text in ["one", "two"] {
+            assert_eq!(
+                ask(json!({"op": "private", "path": f, "text": text})),
+                json!({"ok": null})
+            );
+            assert_eq!(std::fs::read_to_string(&f).unwrap(), text);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o600);
+        }
         assert!(call("{\"op\":\"nothing\"}", |_| {}).is_err());
     }
 }
