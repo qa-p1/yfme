@@ -111,10 +111,10 @@ String? linkIn(String text) {
 ///
 /// From Dart to the system:
 /// - `first` → the same map, or null: what yfme was started with. It is given once.
-/// - `open {uri}` → `{path, take, name, size, mime}`: makes a stream readable by path. For a real file Android detaches the
-///   descriptor and gives `/proc/self/fd/<n>` with `take: false`, so that 6 GB are neither copied nor held in memory. A
-///   stream that cannot be read twice is copied in blocks of 1 MB into the cache first, with `take: true`. Error
-///   `disk_full` or `not_found`.
+/// - `open {uri}` → `{path, take, name, size, mime, folder?}`: makes a stream, or a folder that was picked, readable by path. Android
+///   lets nobody open another app's file by a path, so it is copied in blocks of 1 MB into `Inbox` in yfme's own folder, with
+///   `take: true`: the core then moves it and copies nothing. Error `disk_full` or `not_found`.
+/// - `shown`: the page Share is there, so Android takes away what covered yfme until then.
 /// - `close {path}`: the core is done with a path that `open` gave.
 /// - `done {kept}` → true when the window that was opened over the other app closes itself. False: yfme is open itself,
 ///   and the page goes.
@@ -247,6 +247,16 @@ class ShareIn {
           : failureOf(e);
       offer(Shared(s.items, subject: s.subject, problem: why, drop: d));
       return null;
+    }
+  }
+
+  /// The page is to be seen now.
+  Future<void> shown() async {
+    if (!_phone) return;
+    try {
+      await channel.invokeMethod<void>('shown');
+    } on Object {
+      // Android takes the cover away by itself after a moment.
     }
   }
 

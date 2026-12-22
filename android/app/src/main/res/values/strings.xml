@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_name">yfme</string>
+    <string name="keyboard_kind">What you copied</string>
+    <string name="tile_name">Paste to all devices</string>
+    <string name="widget_text">Drop, find, record, and your last copy</string>
+    <string name="process_text">Keep in yfme</string>
+
+    <string name="clip_empty">Nothing is copied yet.</string>
+    <string name="clip_secret">That is marked as secret, so it stays only here.</string>
+    <string name="clip_big">That is over 50 MB. Share it to yfme instead.</string>
+    <string name="clip_failed">Android did not give yfme what you copied. Copy it again.</string>
+    <string name="clip_full">This phone is full. Free some space, then try again.</string>
+    <string name="clip_own">That is on your devices already.</string>
+    <string name="clip_sent">Copied to all your devices</string>
+
+    <string name="bubble_label">yfme</string>
+    <string name="bubble_send">Send what I copied</string>
+    <string name="bubble_drop">Drop something</string>
+    <string name="bubble_hide">Hide the bubble</string>
+    <string name="bubble_channel">Floating bubble</string>
+    <string name="bubble_title">The yfme bubble is on</string>
+    <string name="bubble_text">Tap it over any app to send what you copied</string>
+
+    <string name="stay_title">yfme stays connected</string>
+    <string name="stay_text">What you drop elsewhere comes right away</string>
+    <string name="stop">Stop</string>
+
+    <string name="film_channel">Screen recording</string>
+    <string name="film_title">Recording the screen</string>
+    <string name="film_text">It lands in your chat when you stop</string>
+
+    <string name="busy_channel">Taking in what you shared</string>
+    <string name="busy_title">Taking in what you shared</string>
+
+    <string name="key_copies">Copied things</string>
+    <string name="key_pins">Pinned</string>
+    <string name="key_reels">Reels</string>
+    <string name="key_search">Search what you copied</string>
+    <string name="key_letters">Letters</string>
+    <string name="key_usual">Back to the usual keyboard</string>
+    <string name="key_abc">ABC</string>
+    <string name="key_space">space</string>
+    <string name="key_delete">Delete</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_capitals">Capitals</string>
+    <string name="keys_empty">Nothing here yet. What you copy on any of your devices shows here.</string>
+    <string name="keys_no_pins">Nothing is pinned. Pin a copy in yfme, under Clipboard.</string>
+    <string name="keys_no_reels">No reels yet. Share one to yfme.</string>
+    <string name="keys_not_found">Nothing with these words.</string>
+    <string name="keys_pinned">Pinned</string>
+    <string name="keys_long">It is long. Open yfme to copy all of it.</string>
+    <string name="now">now</string>
+    <string name="minutes">%1$d min</string>
+    <string name="hours">%1$d h</string>
+    <string name="days">%1$d d</string>
+    <string name="by_when">%1$s, %2$s</string>
+
+    <string name="widget_drop">Drop</string>
+    <string name="widget_find">Find</string>
+    <string name="widget_record">Record</string>
+    <string name="widget_empty">What you copy on any device shows here</string>
+</resources>

@@ -77,6 +77,30 @@ class SystemPicker implements Picker {
     return [for (final (i, f) in picked.indexed) await _take(f, i)];
   }
 
+  /// Copies what has only an address, as a folder picked on Android, to where the core can read it. What has a path stays as it is.
+  static Future<DropFile> readable(DropFile f) async {
+    final uri = f.uri;
+    if (uri == null || f.path != null) return f;
+    try {
+      final got = object(await _share.invokeMethod<Object?>('open', {'uri': uri}));
+      final at = str(got['path']);
+      if (at.isEmpty) throw const AppFailure('not_found');
+      return DropFile(
+        path: at,
+        name: f.name ?? got['name'] as String?,
+        folder: f.folder,
+        take: true,
+      );
+    } on PlatformException catch (e) {
+      throw AppFailure(e.code == 'disk_full' ? 'disk_full' : 'not_found');
+    } on MissingPluginException {
+      throw const AppFailure('not_supported', why: 'address');
+    }
+  }
+
+  /// The same as in `share_in.dart`.
+  static const _share = MethodChannel('io.github.qap1.yfme/share');
+
   /// On Android a picked file has only an address, which no other part of yfme can read. It is copied in pieces, so that
   /// a film of many gigabytes never lies in memory. iPhones made a copy already, which is moved.
   Future<DropFile> _take(PlatformFile f, int n) async {

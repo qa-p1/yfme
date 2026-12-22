@@ -87,3 +87,19 @@ class FakeWhere implements Whereabouts {
     return walk.stream;
   }
 }
+
+/// A phone that watches places by itself, or one that does not.
+class FakeFences implements Fences {
+  FakeFences({this.does = true});
+  bool does;
+  final given = <List<Map<String, Object?>>>[];
+  final talk = StreamController<({String thing, bool inside})>.broadcast(sync: true);
+  @override
+  Future<bool> watch(List<Map<String, Object?>> places) async {
+    given.add(places);
+    return does;
+  }
+
+  @override
+  Stream<({String thing, bool inside})> get crossed => talk.stream;
+}

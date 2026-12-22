@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon_tile">#0F0F11</color>
+    <!-- The colours of docs/design.md, for what Android draws without Flutter. The dark ones are in values-night. -->
     <color name="page">#F2E9F3</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="raised">#F9F3FA</color>
+    <color name="ink">#240F29</color>
+    <color name="ink_soft">#65506B</color>
+    <color name="line">#E3D3E6</color>
+    <color name="accent">#9C2BB0</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="accent_soft">#F5DAF9</color>
+    <!-- Share is always dark. -->
+    <color name="night_page">#150A18</color>
+    <color name="night_ink">#F7EAF9</color>
+    <color name="night_accent">#E79BF5</color>
 </resources>

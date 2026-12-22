@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/core_api.dart';
+import 'phone_extras.dart';
 
 /// What the clipboard holds: text, or files and pictures.
 class Pasted {
@@ -19,16 +20,31 @@ abstract interface class PasteBoard {
   Future<bool> put(Map<String, Object?> copied);
 }
 
-final pasteProvider = Provider<PasteBoard>((ref) => SystemPaste(ref.watch(coreProvider)));
+final pasteProvider = Provider<PasteBoard>(
+  (ref) => SystemPaste(ref.watch(coreProvider), phone: ref.watch(phoneExtrasProvider)),
+);
 
 /// Text comes from Flutter. On computers the core watches the clipboard, so pictures and files come from the copy it just
-/// took. Phones give apps only text; their keyboards hand pictures to the drop box themselves.
+/// took. On phones all of it goes through Kotlin and Swift, which know what yfme put there itself.
 class SystemPaste implements PasteBoard {
-  const SystemPaste(this.core);
+  const SystemPaste(this.core, {this.phone});
   final CoreApi core;
+  final PhoneExtras? phone;
 
   @override
   Future<Pasted> read() async {
+    if (phone case final PhoneChannel p when p.can) {
+      final got = await p.read();
+      final files = [
+        if (str(got?['picture']).isNotEmpty) str(got?['picture']),
+        ...listOf(got?['files'], str),
+      ];
+      if (files.isNotEmpty) {
+        // They were copied for yfme alone.
+        return Pasted(files: [for (final f in files) DropFile(path: f, take: true)]);
+      }
+      if (str(got?['text']).isNotEmpty) return Pasted(text: str(got?['text']));
+    }
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
     final clip = core.now.clip;
     if (core.now.me.computer &&
@@ -51,6 +67,7 @@ class SystemPaste implements PasteBoard {
 
   @override
   Future<bool> put(Map<String, Object?> copied) async {
+    if (phone case final p? when p.can && await p.put(copied)) return true;
     final text = str(copied['text']);
     if (text.isEmpty) return false;
     await Clipboard.setData(ClipboardData(text: text));

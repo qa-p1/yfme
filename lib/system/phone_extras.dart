@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/core_api.dart';
 import '../core/log.dart';
+import 'keyboard.dart';
+import 'widgets.dart';
 
 // Everything a phone adds that no package does: the bubble, the tile, codes from text messages, the keyboard, pictures on the
 // clipboard. All of it goes over ONE method channel, `yfme/phone`, written in Kotlin (`MainActivity` and the classes beside
@@ -29,16 +31,27 @@ import '../core/log.dart';
 // `settings {what: 'keyboard'|'overlay'|'sms'|'notifications'|'battery'|'app'}` → null
 //     Opens that page of the system's settings. iPhones know only the app's own page, which has Keyboards in it.
 //
-// `put {text?: String, picture?: String, files?: [String]}` → bool
-//     Puts it on the phone's clipboard. `picture` and `files` are paths. Android hands them out through its `FileProvider`;
+// `put {text?: String, html?: String, picture?: String, files?: [String], say?: String, follow?: bool}` → bool
+//     Puts it on the phone's clipboard. `say` is one sentence that the bubble shows. `follow` is a copy that came by itself: an
+//     iPhone then leaves alone what the person copied since yfme was last open, and answers false. `picture` and `files` are paths. Android hands them out through its `FileProvider`;
 //     iPhones put the file's data on `UIPasteboard`. The app marks what it put there, so that `copied` below never tells it back.
+//
+// `read {}` → `{text?, html?, picture?, files?}` or null
+//     What is on the clipboard now, also what yfme put there, for "Paste". Only while yfme is in front.
+//
+// `places {places: [{thing, lat, lon, metres, leaving, title, name}]}` → bool
+//     The reminders at places that the phone watches by itself, all of them each time. False when it does not: then Dart looks where
+//     the phone is. An iPhone rings with `title` and `name` by itself, because Dart does not run then.
+//
+// `lists {}` → null
+//     iPhones: the files of the keyboard changed, bring them into the app group.
 //
 // `secure {on: bool}` → null
 //     `FLAG_SECURE` on Android; on iPhones a blurred view over the app while it is not in front.
 //
-// The keyboard and the widgets read the last 50 copies from `keyboard/copies.json` in the data folder, which the core writes
-// after every copy (`keyboard_file` in `rust/core/src/clip/mod.rs`): never a hidden thing, never a secret. On iPhones the app
-// copies it into the app group's container.
+// The keyboard reads the last 50 copies from `keyboard/copies.json` in the data folder, which the core writes after every copy
+// (`keyboard_file` in `rust/core/src/clip/mod.rs`), and `keyboard/reels.json` from `keyboard.dart`: never a hidden thing, never a
+// secret. On iPhones the app copies both into the app group's container. The widgets get theirs from `widgets.dart`.
 //
 // ## What the phone tells
 //
@@ -46,6 +59,9 @@ import '../core/log.dart';
 //     as `TakeCopy`; `secret` is Android's `EXTRA_IS_SENSITIVE`. `picture` is a PNG at a path that may be taken away.
 // `code {code: String}`: a one-time code came in a text message. Only the code, never the message.
 // `pasted {}`: the keyboard pasted the first of several in order; the next one is due.
+// `place {thing: String, inside: bool}`: the phone came to a place of `places`, or left it.
+// `stay {on: bool}`: "Stop" on the quiet notification was pressed.
+// `whole {id: String}` → String?: the keyboard has only the beginning of a long copy and wants all of it.
 // `open {route: String}`: a widget, the tile or the bubble was tapped: `/drop`, `/search`, `/voice` and so on.
 //
 // Before Dart listens, the phone keeps what it has to tell, at most 50, and sends it after the first `state`.
@@ -123,6 +139,19 @@ final class PhonePasted extends PhoneSays {
   const PhonePasted();
 }
 
+/// The phone came to a place it watches, or left it.
+final class PhonePlace extends PhoneSays {
+  const PhonePlace(this.thing, {required this.inside});
+  final String thing;
+  final bool inside;
+}
+
+/// "Stop" on the quiet notification.
+final class PhoneStay extends PhoneSays {
+  const PhoneStay({required this.on});
+  final bool on;
+}
+
 final class PhoneOpens extends PhoneSays {
   const PhoneOpens(this.route);
   final String route;
@@ -192,17 +221,38 @@ class PhoneChannel implements PhoneExtras {
   @override
   Future<void> secure({required bool on}) => _ask<void>('secure', {'on': on});
 
-  late final StreamController<PhoneSays> _says = StreamController<PhoneSays>.broadcast(
+  /// What is on the clipboard now, for "Paste". Null when nothing is, or when nobody can tell.
+  Future<Map<String, Object?>?> read() async {
+    final got = await _ask<Map<Object?, Object?>>('read');
+    return got == null ? null : object(got);
+  }
+
+  /// False when the phone does not watch places by itself.
+  Future<bool> places(List<Map<String, Object?>> all) async =>
+      await _ask<bool>('places', {'places': all}) ?? false;
+
+  /// The files of the keyboard changed.
+  Future<void> lists() => _ask<void>('lists');
+
+  /// Gives the whole text of a copy.
+  static Future<String?> Function(String id)? whole;
+
+  /// One for all, because a channel tells only one.
+  static final StreamController<PhoneSays> _says = StreamController<PhoneSays>.broadcast(
     onListen: () => channel.setMethodCallHandler((call) async {
       final a = object(call.arguments);
+      if (call.method == 'whole') return whole?.call(str(a['id']));
       final said = switch (call.method) {
         'copied' => PhoneCopied(a),
         'code' => PhoneCode(str(a['code'])),
         'pasted' => const PhonePasted(),
+        'place' => PhonePlace(str(a['thing']), inside: yes(a['inside'])),
+        'stay' => PhoneStay(on: yes(a['on'])),
         'open' => PhoneOpens(str(a['route'])),
         _ => null,
       };
       if (said != null) _says.add(said);
+      return null;
     }),
     onCancel: () => channel.setMethodCallHandler(null),
   );
@@ -226,14 +276,53 @@ class PasteOrder extends Notifier<List<String>> {
   }
 }
 
-/// Hands what the phone tells to the core. The app starts it once. [open] gets the addresses, [next] is
+/// Hands what the phone tells to the core, and brings to the phone what its own parts need: copies from other devices onto its
+/// clipboard, the lists of the keyboard, and the widgets. The app starts it once. [open] gets the addresses, [next] is
 /// `PasteOrder.next`.
 StreamSubscription<PhoneSays> followPhone(
   PhoneExtras phone,
   CoreApi core, {
   required void Function(String route) open,
   required String? Function() next,
-}) => phone.says.listen((s) async {
+}) {
+  final real = phone is PhoneChannel;
+  final beside = <Future<void> Function()>[
+    FollowClip(core, phone).stop,
+    if (real) KeyboardLists(core, changed: phone.lists).stop,
+    if (real) PhoneWidgets(core).stop,
+  ];
+  if (real) {
+    PhoneChannel.whole = (id) async {
+      try {
+        final got = await core.run(CopyThing(id));
+        return object(got['copy'])['text'] as String?;
+      } on Object catch (e) {
+        Log.error('phone: a long copy', e);
+        return null;
+      }
+    };
+  }
+  final out = StreamController<PhoneSays>();
+  final sub = phone.says.listen(out.add);
+  out.onCancel = () async {
+    PhoneChannel.whole = null;
+    await sub.cancel();
+    for (final stop in beside) {
+      await stop();
+    }
+  };
+  // Only after this does the phone tell what it kept.
+  if (real) phone.state().ignore();
+  return out.stream.listen((s) => _heard(phone, core, s, open: open, next: next).ignore());
+}
+
+Future<void> _heard(
+  PhoneExtras phone,
+  CoreApi core,
+  PhoneSays s, {
+  required void Function(String route) open,
+  required String? Function() next,
+}) async {
   try {
     switch (s) {
       case PhoneCopied(:final copied):
@@ -246,13 +335,57 @@ StreamSubscription<PhoneSays> followPhone(
         if (id == null) return;
         final got = await core.run(CopyThing(id));
         await phone.put(object(got['copy']));
+      case PhonePlace():
+        // `Notify` listens for these itself.
+        break;
+      case PhoneStay(:final on):
+        await core.run(Setting('background', on));
       case PhoneOpens(:final route):
         if (route.startsWith('/')) open(route);
     }
   } on Object catch (e) {
     Log.error('phone: what it told was not taken', e);
   }
-});
+}
+
+/// Puts what was copied on another device on this phone's clipboard. Android takes it at any time, an iPhone when yfme is open.
+class FollowClip {
+  FollowClip(this._core, this._phone) {
+    // What was copied before yfme started is old news, and may be older than what was copied here since.
+    _had = _core.now.clip?.thing;
+    _sub = _core.states.listen((s) => _look(s).ignore());
+  }
+
+  final CoreApi _core;
+  final PhoneExtras _phone;
+  late final StreamSubscription<CoreState> _sub;
+  String? _had;
+
+  Future<void> _look(CoreState s) async {
+    final clip = s.clip;
+    if (clip == null || clip.thing.isEmpty || clip.thing == _had) return;
+    _had = clip.thing;
+    if (clip.by == s.me.id || !s.on('clip_watch')) return;
+    // Several in order wait there for their turn.
+    if (clip.order > 0) return;
+    try {
+      final got = await _core.run(CopyThing(clip.thing));
+      await _phone.put({...object(got['copy']), 'say': _say(s, clip), 'follow': true});
+    } on AppFailure catch (e) {
+      // A large file comes when it is pasted.
+      Log.info('phone: a copy stays where it is: ${e.code}');
+    }
+  }
+
+  static String _say(CoreState s, ClipNow clip) {
+    final from = s.devices.where((d) => d.id == clip.by).firstOrNull?.name ?? 'Another device';
+    final words = clip.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (words.isEmpty) return '$from copied ${clip.clip == 'picture' ? 'a picture' : 'a file'}';
+    return '$from copied “${words.length > 60 ? '${String.fromCharCodes(words.runes.take(60))}…' : words}”';
+  }
+
+  Future<void> stop() => _sub.cancel();
+}
 
 /// A one-time code goes to the computers and is gone from the chat after an hour.
 Future<void> _code(CoreApi core, String code) async {

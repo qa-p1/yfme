@@ -219,6 +219,62 @@ void main() {
       expect(bell.seen.values.single.text, 'You left Home');
     });
 
+    test('a phone that watches places itself is asked once, and nobody follows it', () async {
+      final fences = FakeFences();
+      Notify make() => Notify(core, bell, memory, where: where, fences: fences);
+      place();
+      where.here = far;
+      final n = make();
+      await n.start();
+      await pumpEventQueue();
+      expect(fences.given.single.single, containsPair('thing', 'keys'));
+      expect(where.followed, 0);
+      await n.plan();
+      expect(fences.given, hasLength(1));
+      fences.talk.add((thing: 'keys', inside: true));
+      await pumpEventQueue();
+      expect(bell.seen.values.single.text, 'You are at Home');
+      fences.talk.add((thing: 'gone', inside: true));
+      await pumpEventQueue();
+      expect(bell.seen, hasLength(1));
+      core.places = [];
+      await n.plan();
+      expect(fences.given.last, isEmpty);
+      await n.dispose();
+    });
+
+    test('being there when it is made does not ring, also without a position', () async {
+      final fences = FakeFences();
+      place();
+      final n = Notify(core, bell, memory, where: where, fences: fences);
+      await n.start();
+      fences.talk.add((thing: 'keys', inside: true));
+      await pumpEventQueue();
+      expect(bell.seen, isEmpty);
+      await n.dispose();
+      // But the first word after an hour is an arrival.
+      memory = FakeMemory();
+      final m = Notify(core, bell, memory, where: where, fences: fences);
+      await m.start();
+      Clock.stop(after(60));
+      fences.talk.add((thing: 'keys', inside: true));
+      await pumpEventQueue();
+      expect(bell.seen, hasLength(1));
+      await m.dispose();
+    });
+
+    test('without the right the phone does not watch, and it is followed as before', () async {
+      final fences = FakeFences(does: false);
+      place();
+      final n = Notify(core, bell, memory, where: where, fences: fences);
+      await n.start();
+      expect(where.followed, 1);
+      fences.does = true;
+      await n.plan();
+      expect(fences.given, hasLength(2));
+      await n.dispose();
+    });
+
     test('nobody is followed without such a reminder', () async {
       final n = make();
       await n.start();

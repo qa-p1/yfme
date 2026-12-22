@@ -177,6 +177,10 @@ class FakeScreenRecorder implements ScreenRecorder {
     did.add('stop');
     return '/tmp/screen.mp4';
   }
+
+  /// What the system calls when it ended the recording.
+  @override
+  void Function()? onEnded;
 }
 
 class FakeShare implements ShareOut {

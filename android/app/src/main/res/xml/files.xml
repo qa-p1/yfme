@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What yfme puts on the clipboard. Another app can read only the one file it was handed. -->
+<paths>
+    <files-path name="files" path="."/>
+    <cache-path name="cache" path="."/>
+    <external-path name="storage" path="."/>
+    <external-files-path name="own" path="."/>
+</paths>

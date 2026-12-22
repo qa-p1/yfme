@@ -31,6 +31,9 @@ abstract interface class ScreenRecorder {
 
   /// Ends it and gives the film.
   Future<String?> stop();
+
+  /// The system ended it: the notification, the button in Android's status bar, a full disk.
+  set onEnded(void Function()? ended);
 }
 
 final screenRecorderProvider = Provider<ScreenRecorder>((ref) => SystemScreenRecorder());
@@ -48,7 +51,8 @@ class ScreenRecording extends Notifier<DateTime?> {
   Future<void> start([Drop into = const Drop()]) async {
     if (state != null) return;
     _into = into;
-    await ref.read(screenRecorderProvider).start();
+    final recorder = ref.read(screenRecorderProvider)..onEnded = () => stop().ignore();
+    await recorder.start();
     state = Clock.now();
   }
 
@@ -77,6 +81,14 @@ class SystemScreenRecorder implements ScreenRecorder {
 
   Process? _run;
   String? _film;
+
+  @override
+  set onEnded(void Function()? ended) {
+    if (!Platform.isAndroid) return;
+    _android.setMethodCallHandler((c) async {
+      if (c.method == 'ended') ended?.call();
+    });
+  }
 
   static bool get _wayland =>
       Platform.isLinux && (Platform.environment['WAYLAND_DISPLAY'] ?? '').isNotEmpty;

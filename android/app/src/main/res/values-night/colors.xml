@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="page">#150A18</color>
+    <color name="surface">#211226</color>
+    <color name="raised">#2F1C35</color>
+    <color name="ink">#F7EAF9</color>
+    <color name="ink_soft">#C5ADCB</color>
+    <color name="line">#452C4D</color>
+    <color name="accent">#E79BF5</color>
+    <color name="on_accent">#2A0A31</color>
+    <color name="accent_soft">#55245F</color>
 </resources>

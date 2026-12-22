@@ -59,4 +59,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // Hands copied files to the app they are pasted into. The packages bring a newer one along.
+    implementation("androidx.core:core:1.13.1")
 }

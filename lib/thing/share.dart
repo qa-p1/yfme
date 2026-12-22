@@ -39,6 +39,7 @@ class _SharePageState extends ConsumerState<SharePage> {
   void initState() {
     super.initState();
     _came();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _in.shown().ignore());
   }
 
   /// Something was shared, also while the page is open already.
@@ -66,7 +67,10 @@ class _SharePageState extends ConsumerState<SharePage> {
             onError: (Object _) {},
           );
     }
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      WidgetsBinding.instance.addPostFrameCallback((_) => _in.shown().ignore());
+    }
   }
 
   @override
@@ -78,7 +82,9 @@ class _SharePageState extends ConsumerState<SharePage> {
   }
 
   Future<void> _leave({required bool kept}) async {
-    if (await _in.done(kept: kept) || !mounted) return;
+    // The window over the other app closes first, so that nobody sees the page below this one.
+    if (await _in.done(kept: kept)) await Future<void>.delayed(YfMotion.standard);
+    if (!mounted) return;
     final router = GoRouter.of(context);
     router.canPop() ? router.pop() : router.go('/chat');
   }
@@ -146,6 +152,7 @@ class _SharePageState extends ConsumerState<SharePage> {
         if (gone && !_gone) {
           _gone = true;
           _in.forget(s).ignore();
+          _in.done(kept: false).ignore();
         }
       },
       child: Scaffold(

@@ -96,6 +96,13 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
     if (data != null) {
       final to = await ref.read(pickerProvider).write(data, ext);
       file = DropFile(path: to, name: name, take: true);
+    } else {
+      try {
+        file = await SystemPicker.readable(file);
+      } on AppFailure catch (e) {
+        if (mounted) showFailure(context, e);
+        return;
+      }
     }
     if (mounted) await ref.dropNext(Drop(files: [file]));
   }

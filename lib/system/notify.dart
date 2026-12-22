@@ -10,6 +10,7 @@ import 'package:geolocator/geolocator.dart';
 import '../core/core_api.dart';
 import '../core/log.dart';
 import 'bell.dart';
+import 'phone_extras.dart' show PhoneChannel, PhonePlace;
 import 'places.dart' show Spot;
 
 export 'bell.dart' show Answered, Bell, BellAnswer, BellRight, Ring;
@@ -19,6 +20,31 @@ abstract interface class Whereabouts {
   /// Null when yfme may not know.
   Future<Spot?> now();
   Stream<Spot> moves();
+}
+
+/// Places that the phone watches by itself, also while yfme sleeps.
+abstract interface class Fences {
+  /// All of them each time. False when the phone does not do it.
+  Future<bool> watch(List<Map<String, Object?>> places);
+
+  /// Came to one, or left it.
+  Stream<({String thing, bool inside})> get crossed;
+}
+
+class PhoneFences implements Fences {
+  PhoneFences([PhoneChannel? phone]) : _phone = phone ?? PhoneChannel();
+  final PhoneChannel _phone;
+
+  @override
+  Future<bool> watch(List<Map<String, Object?>> places) => _phone.places(places);
+
+  @override
+  Stream<({String thing, bool inside})> get crossed => !_phone.can
+      ? const Stream.empty()
+      : _phone.says
+            .where((s) => s is PhonePlace)
+            .cast<PhonePlace>()
+            .map((p) => (thing: p.thing, inside: p.inside));
 }
 
 class SystemWhereabouts implements Whereabouts {
@@ -118,14 +144,16 @@ class Notify {
     this.bell,
     this._memory, {
     this._where = const SystemWhereabouts(),
+    Fences? fences,
     this.onOpen,
     this.together = const Duration(seconds: 1),
-  });
+  }) : _fences = fences ?? PhoneFences();
 
   final CoreApi _core;
   final Bell bell;
   final NotifyMemory _memory;
   final Whereabouts _where;
+  final Fences _fences;
 
   /// A notification was tapped.
   void Function(String thing)? onOpen;
@@ -192,6 +220,7 @@ class Notify {
           if (e is SatDown) satDown().ignore();
         }),
       );
+    _subs.add(_fences.crossed.listen((c) => crossed(c.thing, inside: c.inside).ignore()));
     // Who rings first depends on which device is in use, and nobody tells when that changes.
     _hourly = Timer.periodic(const Duration(hours: 1), (_) => again());
     await plan();
@@ -265,7 +294,7 @@ class Notify {
         () => plan().ignore(),
       );
     }
-    _follow(all);
+    await _follow(all);
     await _tidy(want.keys.toSet());
     final old = now.subtract(const Duration(days: 60)).millisecondsSinceEpoch;
     _given.removeWhere((id, at) => !want.containsKey(int.tryParse(id)) && whole(at) < old);
@@ -302,7 +331,7 @@ class Notify {
 
   // ---- places, and sitting down ----
 
-  void _follow(Map<String, Object?> all) {
+  Future<void> _follow(Map<String, Object?> all) async {
     _here = [
       for (final o in listOf(all['on'], object)) (thing: str(o['thing']), title: str(o['title'])),
     ];
@@ -311,14 +340,75 @@ class Notify {
         (thing: str(o['thing']), title: str(o['title']), place: Place.fromJson(object(o['place']))),
     ];
     _inside.removeWhere((t, _) => !_places.any((p) => p.thing == t));
-    if (_places.isEmpty) {
+    final watched = await _fence();
+    if (_places.isEmpty || watched) {
       _moves?.cancel().ignore();
       _moves = null;
-    } else if (_moves == null) {
+    } else {
       // Nobody's position is asked for while there is no such reminder.
-      _moves = _where.moves().listen((s) => at(s).ignore(), onDone: () => _moves = null);
+      _moves ??= _where.moves().listen((s) => at(s).ignore(), onDone: () => _moves = null);
+    }
+    // Where it is now is only where it was: a reminder for home does not ring at home at once.
+    if (_places.any((p) => !_inside.containsKey(p.thing))) {
       _where.now().then((s) => s == null ? null : at(s)).ignore();
     }
+  }
+
+  String? _fenced;
+  bool _watched = false;
+  DateTime? _since;
+
+  /// Lets the phone watch the places. An iPhone watches 20 at most, and Swift takes the nearest.
+  Future<bool> _fence() async {
+    final all = [
+      for (final p in _places)
+        {
+          'thing': p.thing,
+          'title': p.title,
+          'lat': p.place.lat,
+          'lon': p.place.lon,
+          'metres': p.place.metres,
+          'leaving': p.place.leaving,
+          'name': p.place.name,
+        },
+    ];
+    final now = jsonEncode(all);
+    // A right that was given later counts too, so what did not work is tried again.
+    if (now != _fenced || !_watched && all.isNotEmpty) {
+      _watched = await _fences.watch(all);
+      _fenced = now;
+      _since = Clock.now();
+    }
+    return _watched;
+  }
+
+  /// The phone says that it came to a place or left it. Right after it began to watch, that says only where the phone was already.
+  Future<void> crossed(String thing, {required bool inside}) async {
+    if (_over) return;
+    final p = _places.where((p) => p.thing == thing).firstOrNull;
+    if (p == null || _inside[thing] == inside) return;
+    final since = _since;
+    if (since != null && Clock.now().difference(since) > const Duration(minutes: 2)) {
+      _inside.putIfAbsent(thing, () => !inside);
+    }
+    await _cross(p, inside);
+    await _remember();
+  }
+
+  Future<void> _cross(({String thing, Place place, String title}) p, bool inside) async {
+    final was = _inside[p.thing];
+    _inside[p.thing] = inside;
+    if (was == null || inside == p.place.leaving) return;
+    final name = p.place.name.isEmpty ? 'the place' : p.place.name;
+    await _show(
+      Ring(
+        id: idOf(p.thing, 'place'),
+        thing: p.thing,
+        at: Clock.now(),
+        title: p.title,
+        text: inside ? 'You are at $name' : 'You left $name',
+      ),
+    );
   }
 
   /// This device is at [here]. The first time only says where it was, so a reminder for home does not ring at home at once.
@@ -332,19 +422,8 @@ class Notify {
       // A position jumps about. Who is inside leaves only with some steps.
       final inside = away <= p.place.metres + (was == true ? 60 : 0);
       if (was == inside) continue;
-      _inside[p.thing] = inside;
       changed = true;
-      if (was == null || inside == p.place.leaving) continue;
-      final name = p.place.name.isEmpty ? 'the place' : p.place.name;
-      await _show(
-        Ring(
-          id: idOf(p.thing, 'place'),
-          thing: p.thing,
-          at: Clock.now(),
-          title: p.title,
-          text: inside ? 'You are at $name' : 'You left $name',
-        ),
-      );
+      await _cross(p, inside);
     }
     if (changed) await _remember();
   }

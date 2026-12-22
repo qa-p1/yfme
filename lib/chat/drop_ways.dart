@@ -66,7 +66,9 @@ Future<bool> goIn(BuildContext context, WidgetRef ref, DropWay way, {String note
       case DropWay.folder:
         final folder = await picker.folder();
         if (folder == null || !context.mounted) return false;
-        return await _dropFiles(context, ref, [folder], note);
+        if (folder.uri != null) showYfToast(context, 'Taking the folder in');
+        final there = await SystemPicker.readable(folder);
+        return context.mounted && await _dropFiles(context, ref, [there], note);
       case DropWay.camera:
         return await _camera(context, ref, note);
       case DropWay.scan:
