@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show Rect, instantiateImageCodec;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -162,6 +163,43 @@ void main() {
     skip: skip,
     timeout: const Timeout(Duration(minutes: 2)),
   );
+
+  test('a part of the picture, with something drawn over it', () async {
+    final before = await tools.probe(film);
+    final red = p.join(all.path, 'red.png');
+    // Red on its left half, clear on its right.
+    await make(red, [
+      '-f', 'lavfi', '-i', 'color=red:s=100x100,format=rgba', //
+      '-vf', "geq=r='255':g=0:b=0:a='if(lt(X,50),255,0)'", '-frames:v', '1',
+    ]);
+    const part = Rect.fromLTWH(.5, 0, .5, 1);
+    final out = (await tools
+        .shrink(film, lines: before.lines, part: part, over: red, to: const Duration(seconds: 2))
+        .done)!;
+    final i = await tools.probe(out);
+    expect((i.w, i.h), (before.w ~/ 2, before.h));
+      // Never more than it says; a still picture needs less.
+      final said = VideoTools.shrunkSize(before, lines: before.lines, part: part, length: i.length);
+      expect(i.bytes, lessThan(said * 1.15));
+    final shot = await tools.frame(out, const Duration(seconds: 1), widest: 64);
+    final codec = await instantiateImageCodec(await File(shot).readAsBytes());
+    final image = (await codec.getNextFrame()).image;
+    final data = (await image.toByteData())!;
+    int at(double x, int c) =>
+        data.getUint8(((image.height ~/ 2) * image.width + (image.width * x).round()) * 4 + c);
+    expect(at(.2, 0), greaterThan(200));
+    expect(at(.2, 1), lessThan(60));
+    expect((at(.8, 0) > 200 && at(.8, 1) < 60), isFalse);
+  }, skip: skip);
+
+  test('which pixels are cut', () {
+    const i = VideoInfo(length: Duration(seconds: 5), w: 1080, h: 1920);
+    expect(VideoTools.cutOf(i, null), isNull);
+    expect(VideoTools.cutOf(i, const Rect.fromLTWH(0, 0, 1, 1)), isNull);
+    expect(VideoTools.cutOf(i, const Rect.fromLTWH(.1, .25, .5, .5)), (108, 480, 540, 960));
+    expect(VideoTools.cutOf(i, const Rect.fromLTWH(1, 1, 1, 1)), (1064, 1904, 16, 16));
+    expect(VideoTools.made(i, lines: 1080).$1, 1080);
+  });
 
   test('only the sound', () async {
     final out = (await tools.sound(film).done)!;

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -112,6 +113,8 @@ class FilmJob {
     this.h = 0,
     this.bits = 0,
     this.fps = 0,
+    this.cut,
+    this.over,
   });
   final FilmKind kind;
   final String from;
@@ -130,6 +133,12 @@ class FilmJob {
 
   /// Pictures a second, for a GIF.
   final int fps;
+
+  /// Only this part of the picture, in pixels as it is seen. For [FilmKind.shrink].
+  final (int x, int y, int w, int h)? cut;
+
+  /// The path of a see-through PNG that lies over all of the new picture. For [FilmKind.shrink].
+  final String? over;
 
   bool get whole => start == Duration.zero && length >= info.length;
 }
@@ -171,9 +180,16 @@ class VideoTools {
   VideoWork trim(String path, {required Duration from, required Duration to}) =>
       _start(FilmKind.trim, path, from, to);
 
-  /// A smaller file of the same video, with at most [lines] lines: 1080, 720, 480 or 360.
-  VideoWork shrink(String path, {required int lines, Duration? from, Duration? to}) =>
-      _start(FilmKind.shrink, path, from, to, lines: lines);
+  /// A smaller file of the same video, with at most [lines] lines: 1080, 720, 480 or 360. With [part], from 0 to 1, only
+  /// that part of the picture. [over] is a see-through PNG that is laid over the result.
+  VideoWork shrink(
+    String path, {
+    required int lines,
+    Duration? from,
+    Duration? to,
+    Rect? part,
+    String? over,
+  }) => _start(FilmKind.shrink, path, from, to, lines: lines, part: part, over: over);
 
   /// A GIF without sound, at most [widest] wide.
   VideoWork gif(String path, {Duration? from, Duration? to, int widest = 480, int fps = 12}) =>
@@ -184,9 +200,9 @@ class VideoTools {
       _start(FilmKind.sound, path, from, to);
 
   /// How large [shrink] makes it, to show before it is done. Worked out from the bits a second.
-  static int shrunkSize(VideoInfo i, {required int lines, Duration? length}) {
-    final (w, h) = fit(i, lines);
-    return _sum(bitsFor(i, w, h) + (i.hasSound ? soundBitsMade : 0), length ?? i.length);
+  static int shrunkSize(VideoInfo i, {required int lines, Duration? length, Rect? part}) {
+    final (_, _, bits) = made(i, lines: lines, part: part);
+    return _sum(bits + (i.hasSound ? soundBitsMade : 0), length ?? i.length);
   }
 
   /// How large a part of it is after [trim].
@@ -210,6 +226,27 @@ class VideoTools {
     final by = i.lines <= lines || i.lines == 0 ? 1.0 : lines / i.lines;
     int even(int n) => max(2, min((n * by / 2).round() * 2, n - n % 2));
     return (even(i.w), even(i.h));
+  }
+
+  /// The pixels of [part], even and inside of the picture. Null for all of it.
+  static (int, int, int, int)? cutOf(VideoInfo i, Rect? part) {
+    if (part == null || !i.hasPicture) return null;
+    int even(double x, int most) => (x.clamp(0, 1) * most / 2).round() * 2;
+    final (x, y) = (min(even(part.left, i.w), i.w - 16), min(even(part.top, i.h), i.h - 16));
+    final w = max(16, min(even(part.width, i.w), (i.w - x) ~/ 2 * 2));
+    final h = max(16, min(even(part.height, i.h), (i.h - y) ~/ 2 * 2));
+    return w >= i.w - 1 && h >= i.h - 1 ? null : (max(0, x), max(0, y), w, h);
+  }
+
+  /// The size and the bits of a video that is cut, made smaller, or drawn on.
+  static (int w, int h, int bits) made(VideoInfo i, {required int lines, Rect? part}) {
+    final cut = cutOf(i, part);
+    final now = VideoInfo(length: i.length, w: cut?.$3 ?? i.w, h: cut?.$4 ?? i.h);
+    final (w, h) = fit(now, lines);
+    if (lines < now.lines || i.videoBits <= 0) return (w, h, bitsFor(i, w, h));
+    // Not made smaller, so it is to look as good as before.
+    final share = i.w * i.h == 0 ? 1 : w * h / (i.w * i.h);
+    return (w, h, (i.videoBits * share).round().clamp(150000, 50000000));
   }
 
   /// Bits a second for a picture of this size: enough to look good, and always less than it had.
@@ -295,10 +332,12 @@ class VideoTools {
     Duration? to, {
     int lines = 0,
     int fps = 0,
+    Rect? part,
+    String? over,
   }) {
     final work = VideoWork._();
     _going.add(work);
-    unawaited(_run(work, kind, path, from ?? Duration.zero, to, lines, fps));
+    unawaited(_run(work, kind, path, from ?? Duration.zero, to, lines, fps, part, over));
     // Whoever only watches the steps does not have to catch it.
     work.done.ignore();
     return work;
@@ -312,6 +351,8 @@ class VideoTools {
     Duration? to,
     int lines,
     int fps,
+    Rect? part,
+    String? over,
   ) async {
     String? at;
     String? made;
@@ -330,7 +371,7 @@ class VideoTools {
       final (w, h) = switch (kind) {
         // Not wider than that: a GIF that stands upright gets small enough by itself.
         FilmKind.gif => fit(info, info.w <= info.h ? lines : lines * info.h ~/ info.w),
-        FilmKind.shrink => fit(info, lines),
+        FilmKind.shrink => _sizeOf(info, lines, part),
         _ => fit(info, info.lines),
       };
       at = await _new();
@@ -349,8 +390,12 @@ class VideoTools {
               h: h,
               bits: kind == FilmKind.trim
                   ? (info.videoBits <= 0 ? 8000000 : info.videoBits.clamp(500000, 50000000))
+                  : kind == FilmKind.shrink
+                  ? VideoTools.made(info, lines: lines, part: part).$3
                   : bitsFor(info, w, h),
               fps: fps,
+              cut: kind == FilmKind.shrink ? cutOf(info, part) : null,
+              over: kind == FilmKind.shrink ? over : null,
             ),
             work,
           ),
@@ -375,6 +420,11 @@ class VideoTools {
       Log.info('video: ${kind.name} did not work: ${failure!.code}');
       work._done.completeError(failure);
     }
+  }
+
+  static (int, int) _sizeOf(VideoInfo i, int lines, Rect? part) {
+    final (w, h, _) = VideoTools.made(i, lines: lines, part: part);
+    return (w, h);
   }
 
   /// Turns everything that is thrown into an [AppFailure].

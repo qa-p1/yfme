@@ -272,6 +272,7 @@ class FfmpegFilms implements Films {
     VideoWork work,
     String ext,
     List<String> words, {
+    List<String> also = const [],
     Duration? at,
     double from = 0,
     double to = 1,
@@ -281,6 +282,7 @@ class FfmpegFilms implements Films {
       [
         ..._tell,
         ..._from(job.from, at: at ?? job.start),
+        ...also,
         '-t', _time(job.length), //
         ...words,
         'file:$path',
@@ -346,17 +348,38 @@ class FfmpegFilms implements Films {
     for (final (n, e) in list.indexed) {
       if (work.stopped) return null;
       try {
-        return await _make(job, work, 'mp4', [
-          '-map', '0:v:0', '-map', '0:a:0?', '-map_chapters', '-1', //
-          '-vf',
+        final small = [
+          if (job.info.hdr && can.light) _light,
+          if (job.cut case (final x, final y, final w, final h)) 'crop=$w:$h:$x:$y',
+          'scale=${job.w}:${job.h}:flags=bicubic,setsar=1',
+        ].join(',');
+        final over = job.over;
+        return await _make(
+          job,
+          work,
+          'mp4',
+          also: [
+            if (over != null) ...[
+              '-protocol_whitelist', 'file', '-f', 'png_pipe', '-i', 'file:$over', //
+            ],
+          ],
           [
-            if (job.info.hdr && can.light) _light,
-            'scale=${job.w}:${job.h}:flags=bicubic,setsar=1',
-          ].join(','),
-          '-c:v', e, ..._how(e, job), '-pix_fmt', 'yuv420p',
-          '-c:a', 'aac', '-b:a', '${VideoTools.soundBitsMade}', '-ac', '2',
-          '-movflags', '+faststart',
-        ]);
+            if (over == null) ...[
+              '-map',
+              '0:v:0',
+              '-vf',
+              small,
+            ] else ...[
+              '-filter_complex',
+              '[0:v:0]$small[a];[1:v]scale=${job.w}:${job.h}[b];[a][b]overlay=0:0[c]',
+              '-map', '[c]', //
+            ],
+            '-map', '0:a:0?', '-map_chapters', '-1', //
+            '-c:v', e, ..._how(e, job), '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', '${VideoTools.soundBitsMade}', '-ac', '2',
+            '-movflags', '+faststart',
+          ],
+        );
       } on AppFailure catch (x) {
         // An encoder in the graphics card can refuse this very video. The next one may take it.
         if (n == list.length - 1 || x.code != 'unknown') rethrow;

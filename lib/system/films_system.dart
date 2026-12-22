@@ -139,7 +139,8 @@ class SystemFilms implements Films {
 
   Future<String> _render(FilmJob job, VideoWork work, EditorVideo v) {
     final smaller = job.kind == FilmKind.shrink;
-    final scale = job.w / job.info.w;
+    final cut = job.cut;
+    final scale = job.w / (cut?.$3 ?? job.info.w);
     final data = VideoRenderData(
       videoSegments: [
         VideoSegment(
@@ -150,7 +151,22 @@ class SystemFilms implements Films {
       ],
       // Without a number the system copies what it can and encodes only what it has to.
       bitrate: smaller ? job.bits : null,
-      transform: smaller && scale < 1 ? ExportTransform(scaleX: scale, scaleY: scale) : null,
+      transform: cut != null
+          ? ExportTransform(
+              x: cut.$1,
+              y: cut.$2,
+              width: cut.$3,
+              height: cut.$4,
+              scaleX: scale < 1 ? scale : null,
+              scaleY: scale < 1 ? scale : null,
+            )
+          : smaller && scale < 1
+          ? ExportTransform(scaleX: scale, scaleY: scale)
+          : null,
+      // Without a place it fills the picture, after that was cut.
+      imageLayers: [
+        if (job.over != null) ImageLayer(image: EditorLayerImage.file(File(job.over!))),
+      ],
       shouldOptimizeForNetworkUse: true,
     );
     return _watched(
