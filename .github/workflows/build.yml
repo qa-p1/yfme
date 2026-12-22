@@ -1,0 +1,173 @@
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths-ignore: ['docs/**', 'reference/**', 'prototype/**', '*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  SERIOUS_PYTHON_VERSION: '3.13'
+  PY_REQS: -r yt-dlp -r yt-dlp-ejs -r certifi
+  BUNDLE_ID: io.github.qap1.yfme
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android' }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - name: Free the disk
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+      - name: Package the saver
+        run: |
+          echo "SERIOUS_PYTHON_SITE_PACKAGES=$PWD/build/site-packages" >> $GITHUB_ENV
+          echo "SERIOUS_PYTHON_APP=$PWD/build/python-app" >> $GITHUB_ENV
+          echo "SERIOUS_PYTHON_ANDROID_EXTRACT_PACKAGES=certifi,yt_dlp_ejs" >> $GITHUB_ENV
+          export SERIOUS_PYTHON_SITE_PACKAGES=$PWD/build/site-packages SERIOUS_PYTHON_APP=$PWD/build/python-app SERIOUS_PYTHON_ANDROID_EXTRACT_PACKAGES=certifi,yt_dlp_ejs
+          flutter pub get
+          dart run serious_python:main package python/src -p Android $PY_REQS --cleanup-packages
+      - name: Build
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk yfme-android-universal.apk
+          flutter build apk --release --split-per-abi
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk yfme-android-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk yfme-android-arm32.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk yfme-android-x86_64.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: 'yfme-android-*.apk' }
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-apple-ios' }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - name: Package the saver
+        run: |
+          echo "SERIOUS_PYTHON_SITE_PACKAGES=$PWD/build/site-packages" >> $GITHUB_ENV
+          echo "SERIOUS_PYTHON_APP=$PWD/build/python-app" >> $GITHUB_ENV
+          echo "SERIOUS_PYTHON_BUNDLE_ID=$BUNDLE_ID" >> $GITHUB_ENV
+          export SERIOUS_PYTHON_SITE_PACKAGES=$PWD/build/site-packages SERIOUS_PYTHON_APP=$PWD/build/python-app SERIOUS_PYTHON_BUNDLE_ID=$BUNDLE_ID
+          flutter pub get
+          dart run serious_python:main package python/src -p iOS $PY_REQS --cleanup-packages
+      - name: Build an unsigned IPA
+        run: |
+          flutter build ios --release --no-codesign -v > ios-build.log 2>&1 || { grep -E 'error|SEVERE' ios-build.log | grep -v 'error_' | tail -80; tail -40 ios-build.log; exit 1; }
+          mkdir -p Payload && cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry yfme-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: yfme-ios-unsigned.ipa }
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-apple-darwin,x86_64-apple-darwin' }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - name: Package the saver
+        run: |
+          echo "SERIOUS_PYTHON_SITE_PACKAGES=$PWD/build/site-packages" >> $GITHUB_ENV
+          echo "SERIOUS_PYTHON_APP=$PWD/build/python-app" >> $GITHUB_ENV
+          export SERIOUS_PYTHON_SITE_PACKAGES=$PWD/build/site-packages SERIOUS_PYTHON_APP=$PWD/build/python-app
+          flutter pub get
+          dart run serious_python:main package python/src -p Darwin $PY_REQS --cleanup-packages
+      - name: Build the app and the disk image
+        run: |
+          flutter build macos --release
+          (cd rust && cargo build --release -p yfme)
+          APP=build/macos/Build/Products/Release/yfme.app
+          mkdir -p "$APP/Contents/Resources/bin" && cp rust/target/release/yfme "$APP/Contents/Resources/bin/yfme"
+          codesign --force --deep --sign - "$APP"
+          mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname yfme -srcfolder dmg -ov -format UDZO yfme-macos.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: yfme-macos.dmg }
+
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - name: Package the saver
+        run: |
+          echo "SERIOUS_PYTHON_SITE_PACKAGES=$(pwd -W)/build/site-packages" >> $GITHUB_ENV
+          echo "SERIOUS_PYTHON_APP=$(pwd -W)/build/python-app" >> $GITHUB_ENV
+          export SERIOUS_PYTHON_SITE_PACKAGES=$(pwd -W)/build/site-packages SERIOUS_PYTHON_APP=$(pwd -W)/build/python-app
+          flutter pub get
+          dart run serious_python:main package python/src -p Windows $PY_REQS --cleanup-packages
+      - name: Build
+        run: |
+          flutter build windows --release
+          (cd rust && cargo build --release -p yfme)
+          mkdir -p build/windows/x64/runner/Release/bin
+          cp rust/target/release/yfme.exe build/windows/x64/runner/Release/bin/
+          dart run tool/fetch_tools.dart build/windows/x64/runner/Release/bin
+      - name: Zip and installer
+        shell: pwsh
+        run: |
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath yfme-windows-x64.zip
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DSrc="$PWD\build\windows\x64\runner\Release" /DOut="$PWD" windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: 'yfme-windows-*' }
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+      - run: .github/linux_packages.sh
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - name: Package the saver
+        run: |
+          echo "SERIOUS_PYTHON_SITE_PACKAGES=$PWD/build/site-packages" >> $GITHUB_ENV
+          echo "SERIOUS_PYTHON_APP=$PWD/build/python-app" >> $GITHUB_ENV
+          export SERIOUS_PYTHON_SITE_PACKAGES=$PWD/build/site-packages SERIOUS_PYTHON_APP=$PWD/build/python-app
+          flutter pub get
+          dart run serious_python:main package python/src -p Linux $PY_REQS --cleanup-packages
+      - name: Build
+        run: |
+          flutter build linux --release
+          (cd rust && cargo build --release -p yfme)
+          B=build/linux/x64/release/bundle
+          mkdir -p $B/bin && cp rust/target/release/yfme $B/bin/
+          dart run tool/fetch_tools.dart $B/bin
+          cp linux/packaging/io.github.qap1.yfme.desktop linux/packaging/yfme.png $B/
+          tar -C build/linux/x64/release -czf yfme-linux-x64.tar.gz --transform 's,^bundle,yfme,' bundle
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: yfme-linux-x64.tar.gz }

@@ -1,0 +1,16 @@
+[package]
+name = "yfme"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "yfme"
+path = "src/main.rs"
+
+[dependencies]
+yfme_core = { path = "../core" }
+clap = { version = "4", features = ["derive"] }
+
+[lints]
+workspace = true
