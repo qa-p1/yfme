@@ -7,6 +7,7 @@ import '../core/live.dart';
 import '../system/paste.dart';
 import '../ui/collection_look.dart';
 import '../ui/kind.dart';
+import '../ui/languages.dart';
 import '../ui/plain_field.dart';
 import '../ui/say.dart';
 import '../ui/where_it_is.dart';
@@ -339,25 +340,6 @@ class TranslateSheet extends ConsumerStatefulWidget {
 }
 
 class _TranslateSheetState extends ConsumerState<TranslateSheet> {
-  /// Their own names, as people look for them.
-  static const _names = {
-    'ar': 'العربية',
-    'de': 'Deutsch',
-    'en': 'English',
-    'es': 'Español',
-    'fr': 'Français',
-    'hi': 'हिन्दी',
-    'it': 'Italiano',
-    'ja': '日本語',
-    'nl': 'Nederlands',
-    'pl': 'Polski',
-    'pt': 'Português',
-    'ru': 'Русский',
-    'tr': 'Türkçe',
-    'uk': 'Українська',
-    'zh': '中文',
-  };
-
   String? _to;
 
   @override
@@ -388,7 +370,7 @@ class _TranslateSheetState extends ConsumerState<TranslateSheet> {
       const _Title('Translate'),
       YfChips<String>(
         inCard: true,
-        choices: [for (final l in all) YfChoice(l, _names[l] ?? l)],
+        choices: [for (final l in all) YfChoice(l, languageName(l))],
         value: to,
         onChanged: (l) => setState(() => _to = l),
       ),

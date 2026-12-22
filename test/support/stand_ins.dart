@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart' show TileCoordinates, TileLayer, TileProvider;
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/system/camera_box.dart';
+import 'package:yfme/system/film.dart';
 import 'package:yfme/system/open_file.dart';
 import 'package:yfme/system/passing.dart';
 import 'package:yfme/system/paste.dart';
@@ -231,5 +232,50 @@ class FakePassing implements Passing {
     final id = name.endsWith('.png') ? 'map' : 'file${String.fromCharCode(97 + files.length)}';
     files[id] = bytes;
     return 'fake:///$id.made/$name';
+  }
+}
+
+/// A film that shows nothing and stands where a test puts it.
+class FakeFilm extends FilmPlayer {
+  final did = <String>[];
+  bool closed = false;
+
+  void _say(String what, FilmNow next) {
+    did.add(what);
+    now.value = next;
+  }
+
+  /// Time goes by.
+  void run(Duration to) => now.value = now.value.copyWith(at: to);
+
+  @override
+  Future<void> open(Uri address, {Duration from = Duration.zero, bool play = true}) async => _say(
+    'open ${from.inMilliseconds}',
+    FilmNow(
+      address: '$address',
+      at: from,
+      playing: play,
+      length: const Duration(seconds: 42),
+      sound: now.value.sound,
+    ),
+  );
+  @override
+  Future<void> play() async => _say('play', now.value.copyWith(playing: true));
+  @override
+  Future<void> pause() async {
+    if (now.value.playing) _say('pause', now.value.copyWith(playing: false));
+  }
+
+  @override
+  Future<void> seek(Duration to) async =>
+      _say('seek ${to.inMilliseconds}', now.value.copyWith(at: to));
+  @override
+  Future<void> sound(bool on) async => _say('sound $on', now.value.copyWith(sound: on));
+  @override
+  Widget view(BoxFit fit) => const SizedBox.expand();
+  @override
+  void close() {
+    closed = true;
+    super.close();
   }
 }

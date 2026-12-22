@@ -111,9 +111,8 @@ class _PenCanvasState extends State<PenCanvas> {
       final hit = {
         for (final i in s.items)
           if (!_erased.contains(i) &&
-              [
-                for (var n = 0; n <= steps; n++) Offset.lerp(from, at, n / steps)!,
-              ].any((o) => i.touches(o, 10 / _zoom, size)))
+              [for (var n = 0; n <= steps; n++) Offset.lerp(from, at, n / steps)!]
+                  .any((o) => i.touches(o, 10 / _zoom, size)))
             i,
       };
       if (hit.isNotEmpty) setState(() => _erased.addAll(hit));
