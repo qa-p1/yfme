@@ -14,6 +14,7 @@ import '../system/screen_recorder.dart';
 import '../ui/drop_box.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
+import '../ui/thing_card.dart';
 import 'drop_ways.dart';
 import 'picked.dart';
 import 'unlock.dart';
@@ -102,7 +103,7 @@ class _DropPageState extends ConsumerState<DropPage> {
   Widget build(BuildContext context) {
     final p = context.yf;
     final next = ref.watch(nextDropProvider);
-    final others = ref.now((s) => _Others([...s.devices.where((d) => !d.home)])).list;
+    final others = ref.now((s) => CardDevices([...s.devices.where((d) => !d.home)])).all;
     final pin = ref.now((s) => s.lock.pin);
     final screen = ref.watch(screenWayProvider).value ?? ScreenWay.none;
     final camera = ref.watch(cameraProvider).canUse;
@@ -238,22 +239,6 @@ class _DropPageState extends ConsumerState<DropPage> {
       ),
     );
   }
-}
-
-/// The devices a thing can be sent to. A new list with the same ones in it is no change.
-@immutable
-class _Others {
-  const _Others(this.list);
-  final List<Device> list;
-  @override
-  bool operator ==(Object other) =>
-      other is _Others &&
-      other.list.length == list.length &&
-      list.indexed.every(
-        (e) => other.list[e.$1].id == e.$2.id && other.list[e.$1].name == e.$2.name,
-      );
-  @override
-  int get hashCode => Object.hashAll([for (final d in list) d.id]);
 }
 
 class _Tile extends StatelessWidget {
