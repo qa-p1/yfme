@@ -57,7 +57,7 @@ jobs:
         with: { name: android, path: 'yfme-android-*.apk' }
 
   ios:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -83,7 +83,7 @@ jobs:
         with: { name: ios, path: yfme-ios-unsigned.ipa }
 
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

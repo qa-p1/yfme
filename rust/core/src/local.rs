@@ -47,7 +47,7 @@ pub async fn serve(core: Engine) -> Result<()> {
     #[cfg(not(windows))]
     let _ = std::fs::remove_file(socket(&core.dir));
     let o = ListenerOptions::new().name(name(&core.dir)?);
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     let o = {
         use interprocess::os::unix::local_socket::ListenerOptionsExt;
         o.mode(0o600)
@@ -59,6 +59,12 @@ pub async fn serve(core: Engine) -> Result<()> {
             return Err(e.into());
         }
     };
+    // Only Linux can make it private from the start. Elsewhere its folder belongs to this person alone anyway.
+    #[cfg(all(unix, not(target_os = "linux")))]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(socket(&core.dir), std::fs::Permissions::from_mode(0o600))?;
+    }
     loop {
         let Ok(c) = l.accept().await else {
             tokio::time::sleep(Duration::from_millis(200)).await;

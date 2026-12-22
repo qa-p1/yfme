@@ -131,8 +131,9 @@ pub fn find_in_files(dir: &Path, words: &[&str]) -> Vec<String> {
             out.extend(find_in_files(&e.path(), words));
             continue;
         }
-        if e.file_name() == "core.lock" || e.file_name() == "yfme.sock" {
-            continue; // held by the core; Windows lets nobody read it
+        let name = e.file_name().to_string_lossy().to_string();
+        if name == "core.lock" || name == "yfme.sock" || name.ends_with("-shm") {
+            continue; // held by the core; Windows lets nobody read them, and none holds words
         }
         let b = std::fs::read(e.path()).unwrap();
         for w in words {
