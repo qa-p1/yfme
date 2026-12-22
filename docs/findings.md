@@ -36,6 +36,17 @@ the spec's platform tables.
 - `androidx.core` 1.19 needs Android 37 to build against, so `compileSdk` is 37.
 - `pro_video_editor` on Linux needs C++17, which clang 14 on Ubuntu 22.04 does not use by itself. It is set in `linux/CMakeLists.txt`.
 
+- Added Dart packages, both already there as parts of others: `dbus` (the desktop portal's screenshot on Wayland; MPL-2.0) and `nativeapi`
+  (dragging things out of the chat to the desktop; MIT).
+- `xcap` and `arboard` are not used. They need screen libraries that a Home device does not have, and `ffmpeg`, `screencapture` and the
+  portal take pictures of the screen already; `clipboard-rs` covers the clipboard.
+- More Rust libraries: `encoding_rs` (pages in old alphabets; MIT or Apache-2.0, BSD-3), `sha2` (checks of downloads; MIT or Apache-2.0), `x11rb` (the
+  window in front and resting on X11; MIT or Apache-2.0), `objc2-app-kit` (the clipboard on macOS; MIT), `qrcode` (the terminal's code; MIT or Apache-2.0).
+- `symphonia` 0.5 reads no Opus. Sounds of that kind are read by the app's own player and by `ffmpeg` where there is one, and get no words else.
+- whisper's bindings are made for 64 bits unless bindgen finds the phone's headers: cargokit hands it the NDK's folder (for 32-bit ARM).
+- `pro_video_editor` 2.65 needs Xcode 26 to build for iOS and macOS.
+- The lint of `camera_android_camerax` falls over a bug of its own in release builds, so the packages are not linted.
+
 ## To prove first
 
 - iroh between two real networks, and an iPhone coming back from the background (L6).
