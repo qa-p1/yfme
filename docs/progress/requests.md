@@ -54,3 +54,28 @@ For Android:
 For the frame:
 
 - No sidebar on tablets. The chat has its own layout there, with the menu behind its button.
+
+## From B (Note to Nearby)
+
+For the core:
+
+- **`ask('near')`** gives `{port, words}`: what `near::saying` says, as a map. `lib/system/nearby.dart` announces it on phones. Until it is
+  there phones hear others and are not heard.
+- `take_all`: files after the first get the role `part` when none is given, so a group of photos dropped without roles shows one. It
+  should be `main`. Share sets it itself.
+- `attach` writes `image/jpeg` for everything, also for the `lines.json` of a drawing.
+- `has_words` (`log.rs`) should take `say/`, the notes beside paragraphs, and `take_out.rs` should write them.
+- `scan_page`: its default look `paper` is no `Look`. The app always sends one.
+- After `edit.keep` with `version`, and after an older version is brought back, `job/words`, `job/speech`, `job/picture` and `boxes`
+  belong to the old file. The app sets them to null after an edit. The core should do it in both cases.
+
+For the app's start:
+
+- `ref.read(nearbyProvider)?.start()` once the core runs. It is null on computers.
+- `lookAtProvider.overrideWithValue(saver.looks)`.
+- `shareInProvider`: listen to `came` and open `/share`; `look()` when the app comes to the front; `offer` for the files of the command line
+  and of "Send to".
+
+For Android and iPhones:
+
+- The channel `io.github.qap1.yfme/share`, and the Inbox of the share extension, as written in `lib/system/share_in.dart`.
