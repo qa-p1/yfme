@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Everything from yfme</title>
+<style>
+:root{--bg:#f2e9f3;--surface:#fff;--raised:#f9f3fa;--ink:#240f29;--soft:#65506b;--accent:#9c2bb0;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#150a18;--surface:#211226;--raised:#2f1c35;--ink:#f7eaf9;--soft:#c5adcb;--accent:#e79bf5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:28px;margin:0 0 14px}
+input{width:100%;height:52px;border:0;border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;padding:0 18px;position:sticky;top:12px}
+h2{font-size:13px;color:var(--soft);font-weight:600;margin:24px 4px 10px}
+article{background:var(--surface);border-radius:22px;padding:16px;margin:0 0 10px;overflow-wrap:anywhere}
+article p{margin:0 0 6px;white-space:pre-wrap}
+.soft{color:var(--soft);font-size:13px}
+a{color:var(--accent)}
+img{max-width:100%;max-height:420px;border-radius:14px;display:block;margin:6px 0}
+</style>
+<main>
+<h1 id="n"></h1>
+<input id="q" type="search" placeholder="Find" aria-label="Find" autofocus>
+<div id="all"></div>
+</main>
+<script src="things.js"></script>
+<script>
+const flat = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const words = t => flat([t.name, t.f.text, t.f.note, t.f.title, t.f.read, (t.f.link || {}).url, (t.f.link || {}).caption,
+  (t.f.said || []).map(s => s.text).join(' '), t.collections.join(' '), Object.keys(t.f).filter(k => k.startsWith('tag/')).join(' ')].join(' '));
+things.sort((a, b) => b.at - a.at).forEach(t => t.w = words(t));
+const all = document.getElementById('all'), q = document.getElementById('q');
+document.getElementById('n').textContent = things.length.toLocaleString() + ' things';
+const make = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const at = p => p.split('/').map(encodeURIComponent).join('/');
+let list = [], shown = 0, day = '';
+function more() {
+  for (const t of list.slice(shown, shown + 100)) {
+    const d = new Date(t.at).toLocaleDateString(undefined, { dateStyle: 'full' });
+    if (d !== day) all.append(make('h2', day = d));
+    const c = make('article');
+    if (t.name && t.name !== t.f.text) c.append(make('p', t.name));
+    if (t.f.text) c.append(make('p', t.f.text));
+    if (t.f.link && /^https?:/.test(t.f.link.url)) { const a = make('a', t.f.link.url); a.href = t.f.link.url; a.rel = 'noreferrer'; c.append(a); }
+    for (const f of t.files) {
+      if (/\.(jpe?g|png|webp|gif)$/i.test(f.path)) { const i = make('img'); i.loading = 'lazy'; i.src = at(f.path); i.alt = f.name || ''; c.append(i); }
+      const a = make('a', f.path); a.href = at(f.path); c.append(a, make('br'));
+    }
+    if (t.f.note) c.append(make('p', t.f.note, 'soft'));
+    c.append(make('div', [new Date(t.at).toLocaleTimeString(undefined, { timeStyle: 'short' }), ...t.collections].join(' · '), 'soft'));
+    all.append(c);
+  }
+  shown += 100;
+}
+function find() {
+  const w = flat(q.value).split(/\s+/).filter(Boolean);
+  list = things.filter(t => w.every(x => t.w.includes(x)));
+  shown = 0; day = ''; all.textContent = '';
+  if (!list.length) all.append(make('h2', 'Nothing found'));
+  more();
+}
+q.addEventListener('input', find);
+addEventListener('scroll', () => { if (innerHeight + scrollY > document.body.offsetHeight - 1500 && shown < list.length) more(); });
+find();
+</script>
+</html>

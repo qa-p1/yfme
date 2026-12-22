@@ -20,14 +20,43 @@ argon2 = "0.6"
 fs4 = "1"
 axum = "0.8"
 futures-core = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
+lopdf = { version = "0.48", default-features = false }
+bip39 = { version = "2", features = ["rand"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+dom_smoothie = "0.20"
+ocrs = "0.14"
+rten = "0.28"
+rten-tensor = "0.28"
+tokenizers = { version = "0.23", default-features = false, features = ["onig"] }
+whisper-rs = "0.16"
+symphonia = { version = "0.5", features = ["all"] }
+sha2 = "0.10"
+encoding_rs = "0.8"
+mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "rustls-tls-native-roots", "http2", "charset", "gzip", "brotli", "stream"] }
+
+# What only a computer with a screen has: the clipboard, shortcuts over other apps, typing into them. The
+# program `yfme` leaves it out, so that a Home device needs no screen libraries.
+[features]
+desk = ["dep:clipboard-rs", "dep:x11rb", "dep:objc2-app-kit", "dep:global-hotkey", "dep:enigo"]
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 mdns-sd = "0.23"
+notify = "9"
+interprocess = { version = "2", features = ["tokio"] }
+clipboard-rs = { version = "0.3", features = ["wayland"], optional = true }
+global-hotkey = { version = "0.11", optional = true }
+enigo = { version = "0.6", default-features = false, features = ["x11rb"], optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13", features = ["screensaver"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace", "NSRunningApplication", "libc"], optional = true }
 
 [dev-dependencies]
 tempfile = "3"
-reqwest = { version = "0.13", default-features = false }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
 iroh-relay = { version = "1.7", features = ["server"] }
 
 [lints]

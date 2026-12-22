@@ -16,7 +16,10 @@ use crate::thing::{
     DropFile, FileRef, Page, Thing,
 };
 use crate::time::{when, Habits, Zone};
-use crate::{folder, held, hex, hidden, link, unhex, versions, CoreError, Result};
+use crate::{
+    backup, clip, facts, folder, gift, held, hex, hidden, jobs, link, plugins, sums, unhex, versions,
+    CoreError, Result,
+};
 use iroh::SecretKey;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -63,11 +66,21 @@ pub struct Inner {
     dirty: Notify,
     last: Mutex<String>,
     /// Things whose files are being taken in: how many files of how many.
-    taking: Mutex<BTreeMap<String, (u64, u64)>>,
+    pub(crate) taking: Mutex<BTreeMap<String, (u64, u64)>>,
     numbers: Mutex<Option<(std::time::Instant, HashMap<String, Numbers>)>>,
     problem: Mutex<Option<String>>,
+    pub jobs: jobs::Jobs,
+    pub gifts: gift::Gifts,
+    pub plugins: plugins::Plugins,
+    pub backup: backup::Running,
+    pub clips: clip::Clips,
+    /// Things to look after: rules, words, the clipboard. Gathered for a moment, then done together.
+    pub(crate) fresh: Mutex<HashSet<String>>,
+    pub(crate) after: Notify,
+    pub(crate) asking_rates: AtomicBool,
+    pub dropping: AtomicU64,
     seen_by: Mutex<BTreeMap<String, (crate::log::Have, u64)>>,
-    stopping: AtomicBool,
+    pub stopping: AtomicBool,
     used_at: AtomicU64,
     tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     lock: Mutex<Option<Lock>>,
@@ -149,6 +162,15 @@ impl Engine {
         };
         let me = Engine(Arc::new(Inner {
             seen_by: Mutex::new(log.peers()?),
+            jobs: jobs::Jobs::new(dir.join("models")),
+            plugins: plugins::Plugins::new(dir.join("plugins")),
+            gifts: Default::default(),
+            backup: Default::default(),
+            clips: Default::default(),
+            fresh: Mutex::default(),
+            after: Notify::new(),
+            asking_rates: AtomicBool::new(false),
+            dropping: AtomicU64::new(0),
             dir,
             log,
             files,
@@ -174,12 +196,25 @@ impl Engine {
         let e = me.clone();
         me.node.on(Arc::new(move |x| e.heard(x)));
         let e = me.clone();
-        me.mover.on(Arc::new(move |ids| e.changed(ids)));
+        me.mover.on(Arc::new(move |ids| {
+            e.look_after(&ids);
+            e.changed(ids)
+        }));
+        let e = Arc::downgrade(&me.0);
+        *me.node.job_hook.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(move |thing, job| {
+            e.upgrade()
+                .map(Engine)
+                .is_some_and(|e| e.jobs.asked(&e, thing, job))
+        }));
         me.node.connect_all();
         held(&me.tasks).extend([
             tokio::spawn(me.clone().telling()),
             tokio::spawn(me.clone().keeping()),
+            tokio::spawn(me.clone().looking_after()),
+            tokio::spawn(jobs::Jobs::run(me.clone())),
         ]);
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        me.start_computer()?;
         me.take_up()?;
         Ok(me)
     }
@@ -224,7 +259,8 @@ impl Engine {
 
     async fn telling(self) {
         loop {
-            let busy = !held(&self.taking).is_empty() || self.mover.busy();
+            let busy =
+                !held(&self.taking).is_empty() || self.mover.busy() || self.jobs.busy() || self.gifts.busy();
             let offer = held(&self.node.offer).is_some();
             let wait = if busy {
                 500
@@ -269,8 +305,13 @@ impl Engine {
             "transfers": self.mover.transfers(), "paused": self.mover.all_paused(), "counts": counts,
             "taking": *held(&self.taking), "settings": self.settings.all(&self.log),
             "lock": { "pin": self.seal.has_pin(&self.log), "open": self.seal.is_open(), "wait": self.seal.wait(&self.log).unwrap_or(0) },
-            "problem": *held(&self.problem),
+            "problem": *held(&self.problem), "clip": self.clip_state(), "jobs": self.jobs.state(self), "gift": self.gifts.state(),
+            "backup": held(&self.backup.now).map(|(a, b)| json!({ "done": a, "of": b })),
         })
+    }
+
+    pub fn is_stopping(&self) -> bool {
+        self.stopping.load(Ordering::Relaxed)
     }
 
     fn devices(&self) -> Result<(Vec<Value>, Value)> {
@@ -362,6 +403,7 @@ impl Engine {
                 self.node.connect_all();
                 *held(&self.seen_by) = self.log.peers().unwrap_or_default();
                 let ids: Vec<String> = items.iter().filter(|i| is_thing(i)).cloned().collect();
+                self.look_after(&ids);
                 self.changed(ids);
                 if items.iter().any(|i| {
                     i.starts_with("coll:")
@@ -411,7 +453,11 @@ impl Engine {
             .unwrap_or_default();
         let kind = what["t"].as_str().unwrap_or("").to_string();
         match kind.as_str() {
-            "open" | "ring" | "print" | "done" => {
+            "print" => {
+                let (me, id) = (self.clone(), what["thing"].as_str().unwrap_or("").to_string());
+                tokio::spawn(async move { me.print_when_here(&id, name).await });
+            }
+            "open" | "ring" | "done" => {
                 let mut v = what;
                 v["t"] = json!(format!("do_{kind}"));
                 v["from"] = name;
@@ -451,6 +497,7 @@ impl Engine {
         for p in all {
             let _ = std::fs::remove_file(p);
         }
+        let _ = self.log.leave();
         empty_dirs(&self.files.dir());
         let _ = std::fs::remove_dir_all(self.dir.join("files"));
         for f in [
@@ -461,10 +508,12 @@ impl Engine {
             "log.db-shm",
             "log.db",
             "cookies.txt",
+            "backup.json",
+            "yfme.sock",
         ] {
             let _ = std::fs::remove_file(self.dir.join(f));
         }
-        for d in ["saver", "keyboard", "words"] {
+        for d in ["saver", "keyboard", "words", "paste", "plugins"] {
             let _ = std::fs::remove_dir_all(self.dir.join(d));
         }
         *held(&self.lock) = None;
@@ -481,6 +530,10 @@ impl Engine {
 
     /// Ends every task, and with them everything that holds this core.
     async fn let_all_go(&self) {
+        self.jobs.stop();
+        self.gifts.stop();
+        self.backup.stop.store(true, Ordering::SeqCst);
+        self.after.notify_waiters();
         self.mover.stop();
         self.node.stop().await;
         for t in held(&self.tasks).drain(..) {
@@ -523,6 +576,10 @@ impl Engine {
         if n.is_multiple_of(60) || !gone.is_empty() {
             keep::sweep(&self.files)?;
         }
+        if n % 10 == 3 {
+            self.backup_nightly()?;
+        }
+        self.rules_waiting()?;
         let mut ids = opened;
         ids.extend(gone);
         if !ids.is_empty() {
@@ -557,6 +614,14 @@ impl Engine {
                 let me = self.clone();
                 blocking(move || {
                     let mut f = me.log.find(&text, &query, &me.context()?, limit)?;
+                    if !f.text.trim().is_empty() && !query.hidden {
+                        let have = f.words.iter().map(|h| h.thing.id.clone()).collect();
+                        // Without the models, or while they load, search works as before.
+                        match me.jobs.near(&me, &f.text, &f.understood, &have, 30) {
+                            Ok(m) => f.meaning = m,
+                            Err(e) => log::warn!("find: {}", e.code()),
+                        }
+                    }
                     let have = me.having()?;
                     for h in f.words.iter_mut().chain(f.meaning.iter_mut()) {
                         me.dress(&mut h.thing, &have);
@@ -595,7 +660,7 @@ impl Engine {
     }
 
     /// What the other devices are known to have.
-    fn having(&self) -> Result<Vec<(String, crate::log::Have)>> {
+    pub(crate) fn having(&self) -> Result<Vec<(String, crate::log::Have)>> {
         let peers = held(&self.seen_by).clone();
         Ok(self
             .log
@@ -609,7 +674,7 @@ impl Engine {
     }
 
     /// Adds how many devices have it and how much of it is here.
-    fn dress(&self, t: &mut Thing, have: &[(String, crate::log::Have)]) {
+    pub(crate) fn dress(&self, t: &mut Thing, have: &[(String, crate::log::Have)]) {
         let (on, part) = keep::here(&self.files, &t.id).unwrap_or((None, 0.0));
         t.here = part;
         t.devices = if on.is_some() {
@@ -705,6 +770,10 @@ impl Engine {
                 kind_of_many(&d.files).into()
             } else if let Some(u) = &url {
                 if is_reel(u) { "reel" } else { "link" }.into()
+            } else if text
+                .is_some_and(|t| sums::sum(t, self.rates().as_ref()).is_some() || sums::needs_rates(t))
+            {
+                "sum".into()
             } else if text.is_some_and(looks_like_code) {
                 "code".into()
             } else {
@@ -754,12 +823,36 @@ impl Engine {
         for (k, v) in d.more.iter().filter(|(k, _)| *k != "link" && !stays_plain(k)) {
             f.push((k.clone(), v.clone()));
         }
+        // Who hands in what became of the link needs no saving.
         let save = url
             .as_ref()
-            .filter(|_| matches!(kind.as_str(), "reel" | "link" | "video" | "sound"))
+            .filter(|_| {
+                matches!(kind.as_str(), "reel" | "link" | "video" | "sound")
+                    && !d.more.contains_key("save")
+                    && !d.more.contains_key("files")
+            })
             .cloned();
-        if save.is_some() && !d.more.contains_key("save") {
+        if save.is_some() {
             f.push(("save".into(), json!({ "state": "wait" })));
+        }
+        if kind == "sum" {
+            let text = text.unwrap_or("");
+            match sums::sum(text, self.rates().as_ref()) {
+                Some(a) => f.push(("answer".into(), serde_json::to_value(a)?)),
+                None => self.want_rates(Some(id.clone())),
+            }
+        }
+        if matches!(kind.as_str(), "text" | "note") {
+            let month_first = self
+                .habits
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .0
+                .month_first;
+            let found = facts::facts(text.unwrap_or(""), month_first);
+            if !found.is_empty() && !d.more.contains_key("facts") {
+                f.push(("facts".into(), serde_json::to_value(found)?));
+            }
         }
         if !d.files.is_empty() {
             // Written down first: if yfme is stopped while a file is read, it goes on with it later.
@@ -769,6 +862,9 @@ impl Engine {
         }
         let set: Vec<_> = f.into_iter().map(|(k, v)| (id.clone(), k, v)).collect();
         self.log.set_all(&set)?;
+        if d.more.contains_key("files") {
+            keep::count(&self.files, &id)?;
+        }
         self.told(&id);
         if d.files.is_empty() {
             self.dropped(&id, d.hidden, save);
@@ -797,8 +893,9 @@ impl Engine {
         .await
     }
 
-    fn told(&self, id: &str) {
+    pub(crate) fn told(&self, id: &str) {
         self.node.nudge();
+        self.look_after(&[id.to_string()]);
         self.changed(vec![id.to_string()]);
     }
 
@@ -941,6 +1038,12 @@ impl Engine {
         if let Some(url) = save {
             self.event(json!({ "t": "save_wanted", "thing": id, "url": url }));
         }
+        let (me, id) = (self.clone(), id.to_string());
+        std::thread::spawn(move || {
+            if let Err(e) = me.small_pictures(&id) {
+                log::warn!("core: small picture: {}", e.code());
+            }
+        });
     }
 
     // ---- doing ----
@@ -995,6 +1098,37 @@ impl Engine {
                 self.mover.poke();
             }
             Command::Setting { name, value } => self.setting(&name, value).await?,
+            Command::GiftStart { thing, far } => {
+                return if far {
+                    self.gift_far(&thing).await
+                } else {
+                    self.gift_near(&thing).await
+                };
+            }
+            Command::GiftTake { link } => return self.gift_take(&link).await.map(Value::from),
+            Command::JobOn { job, on } => self.jobs.switch(self, &job, on).await?,
+            Command::BackupRestore {
+                folder,
+                password,
+                words,
+            } => {
+                return self.restore(&folder, password.as_deref(), words.as_deref()).await;
+            }
+            Command::PageSave { thing, url } => {
+                let out = self.save_page(&thing, &url).await;
+                if let Err(e) = &out {
+                    let (me, code) = (
+                        self.clone(),
+                        if e.why() == "too large" {
+                            "cannot_save"
+                        } else {
+                            e.code()
+                        },
+                    );
+                    blocking(move || me.saved(&thing, json!({ "state": "failed", "code": code }))).await?;
+                }
+                out?;
+            }
             Command::Quit => {
                 let me = self.clone();
                 tokio::spawn(async move {
@@ -1114,6 +1248,9 @@ impl Engine {
                         json!({ "when": rule.when, "then": rule.then }),
                     ),
                     (format!("rule:{id}"), "on".into(), json!(rule.on)),
+                    // It is for what arrives from now on.
+                    (format!("rule:{id}"), "since".into(), json!(log.now())),
+                    (format!("rule:{id}"), "problem".into(), Value::Null),
                     (format!("rule:{id}"), "removed".into(), Value::Null),
                 ])?;
                 self.lists();
@@ -1147,17 +1284,96 @@ impl Engine {
             Command::Near { list } => near::heard(&self.node, &list),
             Command::Around(a) => self.mover.set_around(a),
             Command::Pause => self.node.pause(),
-            _ => return Err(CoreError::NotSupported("here")),
+            Command::RemindDone { thing } => {
+                self.put(
+                    &thing,
+                    vec![
+                        ("remind_done".into(), json!(log.now())),
+                        ("remind_later".into(), Value::Null),
+                    ],
+                )?;
+                self.lists();
+            }
+            Command::RemindLater { thing, at } => {
+                self.put(&thing, vec![("remind_later".into(), json!(at))])?;
+                self.lists();
+            }
+            Command::ClipCopy { id, plain } => return self.clip_put(&id, plain),
+            Command::ClipOrder { ids } => {
+                let out = self.clip_order(ids)?;
+                #[cfg(all(feature = "desk", not(any(target_os = "android", target_os = "ios"))))]
+                clip::system::order_mode(self.clip_waiting() > 0);
+                return Ok(out);
+            }
+            Command::ClipNext => return self.clip_next().map(Value::from),
+            Command::ClipTake { copied } => return self.copied(copied).map(|i| json!(i)),
+            Command::ClipPaste { id, plain } => {
+                self.clip_put(&id, plain)?;
+                #[cfg(all(feature = "desk", not(any(target_os = "android", target_os = "ios"))))]
+                {
+                    if !clip::system::has_shortcuts() {
+                        return Ok(json!({ "pasted": false }));
+                    }
+                    std::thread::sleep(Duration::from_millis(30));
+                    clip::system::paste_in_front()?;
+                    return Ok(json!({ "pasted": true }));
+                }
+                #[cfg(not(all(feature = "desk", not(any(target_os = "android", target_os = "ios")))))]
+                return Ok(json!({ "pasted": false }));
+            }
+            Command::ClipKeys => return self.set_shortcuts(),
+            Command::BackupRun { folder, password } => return self.backup_run(&folder, password.as_deref()),
+            Command::BackupSet { nightly, written } => self.backup_set(nightly, written)?,
+            Command::Bring { path } => return self.bring(Path::new(&path)),
+            Command::BringUndo { batch } => return self.bring_undo(&batch).map(Value::from),
+            Command::TakeOut { to, hidden } => return self.take_out(Path::new(&to), hidden),
+            Command::LongStop => self.backup.stop.store(true, Ordering::SeqCst),
+            Command::GiftStop => self.gifts.stop(),
+            Command::Playing { on } => {
+                self.jobs.playing.store(on, Ordering::Relaxed);
+                if !on {
+                    self.jobs.poke();
+                }
+            }
+            Command::Using => self.using(),
+            Command::ReadLines { thing, lines } => self.jobs.read_by_system(self, &thing, &lines)?,
+            Command::Frames { thing, paths } => self.jobs.frames(self, &thing, &paths)?,
+            Command::Attach { thing, files } => self.attach(&thing, files)?,
+            Command::EditKeep {
+                thing,
+                path,
+                name,
+                version,
+            } => return self.edit_keep(&thing, &path, &name, version),
+            Command::Print { thing } => self.print_thing(&thing)?,
+            Command::PluginAdd { path } => {
+                return Ok(serde_json::to_value(self.plugins.add(self, Path::new(&path))?)?)
+            }
+            Command::PluginAllow { id, permissions } => self.plugins.allow(self, &id, &permissions)?,
+            Command::PluginOn { id, on } => self.plugins.switch(self, &id, on)?,
+            Command::PluginRemove { id } => self.plugins.remove(self, &id)?,
+            Command::PluginSecret { id, name, value } => self.plugins.secret(&id, &name, &value),
+            Command::PluginRun { id, button, thing } => {
+                return self.plugins.button(self, &id, &button, &thing)
+            }
+            c => {
+                log::warn!(
+                    "core: a command in the wrong place: {}",
+                    serde_json::to_value(c)?["t"]
+                );
+                return Err(CoreError::NotSupported("here"));
+            }
         }
         Ok(Value::Null)
     }
 
-    fn many(&self, ids: Vec<String>) {
+    pub(crate) fn many(&self, ids: Vec<String>) {
         self.node.nudge();
+        self.look_after(&ids);
         self.changed(ids);
     }
 
-    fn lists(&self) {
+    pub(crate) fn lists(&self) {
         self.node.nudge();
         self.emit(json!({ "e": "lists" }));
     }
@@ -1251,7 +1467,7 @@ impl Engine {
     }
 
     /// The saver is done with a link, or gave up.
-    fn saved(&self, id: &str, r: Value) -> Result<()> {
+    pub(crate) fn saved(&self, id: &str, r: Value) -> Result<()> {
         let log = &self.log;
         let Some(t) = log.thing(id)? else {
             return Err(CoreError::Missing);
@@ -1273,13 +1489,43 @@ impl Engine {
             }
         }
         set.push(("link".into(), l));
-        for k in ["title", "text", "page", "words"] {
+        if r["page"].is_object() {
+            set.push(("page".into(), r["page"].clone()));
+        }
+        for k in ["title", "text", "read"] {
             if r[k].as_str().is_some_and(|s| !s.is_empty()) && !(k == "title" && t.yes("title")) {
                 set.push((k.into(), r[k].clone()));
             }
         }
         if let Some(k) = r["kind"].as_str() {
             set.push(("kind".into(), json!(k)));
+        }
+        let caption = [r["caption"].as_str(), r["text"].as_str()]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join("\n");
+        if !caption.is_empty() || r["read"].is_string() {
+            let month_first = self
+                .habits
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .0
+                .month_first;
+            let words = if caption.is_empty() {
+                r["read"].as_str().unwrap_or("").to_string()
+            } else {
+                caption
+            };
+            // Of a page only a recipe is worth it: articles are full of dates and numbers.
+            let mut found = facts::facts(&words, month_first);
+            found.retain(|f| matches!(f.f.as_str(), "ingredient" | "step" | "place"));
+            if !found.is_empty() && !t.f.contains_key("facts") {
+                set.push(("facts".into(), serde_json::to_value(found)?));
+            }
+        }
+        if let Some(refs) = r["refs"].as_array() {
+            set.push(("files".into(), json!(refs)));
         }
         if let Some(list) = r["files"].as_array() {
             let mut all = files_of(t.f.get("files"));
@@ -1339,7 +1585,7 @@ impl Engine {
         blocking(move || me.ask_now(&name, &a)).await
     }
 
-    fn ask_now(&self, name: &str, a: &Map<String, Value>) -> Result<Value> {
+    pub(crate) fn ask_now(&self, name: &str, a: &Map<String, Value>) -> Result<Value> {
         let log = &self.log;
         let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("").to_string();
         let n = |k: &str| a.get(k).and_then(Value::as_u64);
@@ -1379,7 +1625,7 @@ impl Engine {
                 json!({ "key": hex(&self.seal.key()?) })
             }
             "blocks" => self.blocks(&s("thing"))?,
-            _ => return Err(CoreError::NotSupported("question")),
+            _ => return self.ask_more(name, a),
         })
     }
 
@@ -1524,9 +1770,13 @@ impl Engine {
     /// The person did something here just now. Other devices are told once a minute at most.
     pub fn using(&self) {
         let now = self.log.now();
-        if now.saturating_sub(self.used_at.swap(now, Ordering::Relaxed)) < 60_000 {
+        if now.saturating_sub(self.used_at.load(Ordering::Relaxed)) < 60_000 {
             return;
         }
+        self.used_at.store(now, Ordering::Relaxed);
+        let _ = self
+            .log
+            .set_local("using", &json!({ "device": self.log.me, "at": now }));
         for (_, c) in self.node.linked() {
             let n = self.node.clone();
             tokio::spawn(async move {
@@ -1553,7 +1803,7 @@ fn log_page(log: &Log, q: &crate::thing::Query, before: Option<&str>) -> Result<
     Ok((p.things.len() as u64, p.before))
 }
 
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+pub(crate) async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(f).await.map_err(link)?
 }
 
@@ -1589,7 +1839,7 @@ fn ways(s: &Settings, log: &Log) -> Ways {
 }
 
 /// A list needs the start of long words only.
-fn trim(t: &mut Thing) {
+pub(crate) fn trim(t: &mut Thing) {
     for (k, most) in [("read", 300), ("text", 4000)] {
         if let Some(Value::String(s)) = t.f.get_mut(k) {
             if s.len() > most {
@@ -1600,7 +1850,7 @@ fn trim(t: &mut Thing) {
     if let Some(Value::Array(a)) = t.f.get_mut("said") {
         a.truncate(3);
     }
-    t.f.retain(|k, _| !k.starts_with("ver/") && k != "boxes");
+    t.f.retain(|k, _| !k.starts_with("ver/") && !k.starts_with("vec/") && k != "boxes");
 }
 
 fn empty_dirs(top: &Path) {

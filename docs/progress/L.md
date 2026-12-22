@@ -20,3 +20,15 @@
 ## L4: the running core
 
 - `engine.rs` is the one core, `api.rs` its JSON, `serve.rs` the addresses under 127.0.0.1. `rust/core/tests/engine.rs`, 5 tests.
+
+- The rest of the core is in: `jobs/` (words, speech, meaning, pictures, translation, models), `clip/`, `rules.rs`, `remind.rs`, `gift.rs`,
+  `backup.rs`, `bring.rs`, `take_out.rs`, `watch.rs`, `plugins/`, `page.rs`, `pdf_tools.rs`, `image_tools.rs`, `web.rs`, `tools.rs`, `local.rs`.
+  `rust/core/tests/more.rs`, 9 tests, and 53 tests inside the modules pass on Linux.
+- Not seen yet: the Windows and macOS parts of `clip/system.rs` were never compiled on those systems. The model tests need the download from
+  Hugging Face, which this machine may not reach, so they run in the `Models` workflow only.
+- The feature `desk` of the core holds everything that needs a screen (clipboard, shortcuts, typing). The bridge turns it on for
+  computers, the command line leaves it off, so a Home device needs no screen libraries.
+
+## L5: the command line and the Home device (in work)
+
+- `rust/cli/src/{main,home}.rs`, `docs/home.md`. Tests in `rust/cli/tests/run.rs`: written, first run not finished yet.

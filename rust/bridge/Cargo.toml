@@ -12,5 +12,8 @@ yfme_core = { path = "../core" }
 yfme_saver = { path = "../saver" }
 flutter_rust_bridge = "=2.13.0"
 
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+yfme_core = { path = "../core", features = ["desk"] }
+
 [lints]
 workspace = true

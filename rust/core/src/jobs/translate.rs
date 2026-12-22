@@ -1,0 +1,379 @@
+//! Translation on the device: sentence by sentence, through English where there is no direct way.
+use super::models::{pair, Models, Pair, PAIRS};
+use crate::{CoreError, Result};
+use rten::{Model, NodeId, ValueOrView};
+use rten_tensor::prelude::*;
+use rten_tensor::NdTensor;
+use std::collections::BTreeSet;
+use tokenizers::Tokenizer;
+
+fn odd<E: std::fmt::Display>(e: E) -> CoreError {
+    log::warn!("translate: {e}");
+    CoreError::NoModel
+}
+
+/// The steps from one language to another: one, or two through English.
+pub fn way(from: &str, to: &str) -> Option<Vec<&'static Pair>> {
+    if from == to {
+        return None;
+    }
+    if let Some(p) = pair(from, to) {
+        return Some(vec![p]);
+    }
+    Some(vec![pair(from, "en")?, pair("en", to)?])
+}
+
+/// What can be translated into what.
+pub fn languages() -> Vec<(&'static str, Vec<&'static str>)> {
+    let all: BTreeSet<&str> = PAIRS.iter().flat_map(|p| [p.from, p.to]).collect();
+    all.iter()
+        .map(|a| {
+            (
+                *a,
+                all.iter()
+                    .copied()
+                    .filter(|b| way(a, b).is_some())
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .filter(|x: &(&str, Vec<&str>)| !x.1.is_empty())
+        .collect()
+}
+
+struct Step {
+    e: Model,
+    d: Model,
+    t: Tokenizer,
+    p: &'static Pair,
+}
+
+pub struct Translator {
+    steps: Vec<Step>,
+}
+
+impl Translator {
+    pub fn open(models: &Models, from: &str, to: &str) -> Result<Translator> {
+        let mut steps = vec![];
+        for p in way(from, to).ok_or(CoreError::NotSupported("language"))? {
+            let f = |n: &str| models.path(&format!("{}-{}-{n}", p.from, p.to));
+            // The file has an empty entry that the library refuses.
+            let mut t: serde_json::Value = serde_json::from_slice(&std::fs::read(f("words.json")?)?)?;
+            t["normalizer"] = serde_json::Value::Null;
+            steps.push(Step {
+                e: Model::load_file(f("encoder.onnx")?).map_err(odd)?,
+                d: Model::load_file(f("decoder.onnx")?).map_err(odd)?,
+                t: Tokenizer::from_bytes(serde_json::to_vec(&t)?).map_err(odd)?,
+                p,
+            });
+        }
+        Ok(Translator { steps })
+    }
+
+    /// Lines stay lines, empty ones too. `said` gets how much is done, and stops it with false.
+    pub fn text(&self, text: &str, mut said: impl FnMut(f32) -> bool) -> Result<String> {
+        let lines: Vec<&str> = text.lines().collect();
+        let mut out = vec![];
+        for (n, l) in lines.iter().enumerate() {
+            if !said(n as f32 / lines.len() as f32) {
+                return Err(CoreError::Refused("stopped"));
+            }
+            if !l.chars().any(char::is_alphabetic) {
+                out.push(l.to_string());
+                continue;
+            }
+            let mut now: Vec<String> = sentences(l);
+            for s in &self.steps {
+                now = now.iter().map(|x| s.one(x)).collect::<Result<_>>()?;
+            }
+            let gap = if matches!(self.steps.last().map(|s| s.p.to), Some("zh" | "ja")) {
+                ""
+            } else {
+                " "
+            };
+            out.push(now.join(gap));
+        }
+        Ok(out.join("\n"))
+    }
+}
+
+impl Step {
+    fn one(&self, s: &str) -> Result<String> {
+        let s = if self.p.first.is_empty() {
+            s.to_string()
+        } else {
+            format!("{} {s}", self.p.first)
+        };
+        let mut v: Vec<i32> = self
+            .t
+            .encode(s, true)
+            .map_err(odd)?
+            .get_ids()
+            .iter()
+            .map(|x| *x as i32)
+            .collect();
+        v.truncate(500);
+        let n = v.len();
+        let (a, m) = (
+            NdTensor::from_data([1, n], v),
+            NdTensor::from_data([1, n], vec![1i32; n]),
+        );
+        let id = |x: &Model, k: &str| x.node_id(k).map_err(odd);
+        let [h] = self
+            .e
+            .run_n(
+                vec![
+                    (id(&self.e, "input_ids")?, a.view().into()),
+                    (id(&self.e, "attention_mask")?, m.view().into()),
+                ],
+                [self.e.output_ids()[0]],
+                None,
+            )
+            .map_err(odd)?;
+        let h: NdTensor<f32, 3> = h.try_into().map_err(odd)?;
+        let start = self.p.start;
+        let mut out = vec![start];
+        while out.len() < (n * 3 + 20).min(400) {
+            let o = NdTensor::from_data([1, out.len()], out.clone());
+            let inp: Vec<(NodeId, ValueOrView)> = vec![
+                (id(&self.d, "input_ids")?, o.view().into()),
+                (id(&self.d, "encoder_attention_mask")?, m.view().into()),
+                (id(&self.d, "encoder_hidden_states")?, h.view().into()),
+            ];
+            let [l] = self.d.run_n(inp, [self.d.output_ids()[0]], None).map_err(odd)?;
+            let l: NdTensor<f32, 3> = l.try_into().map_err(odd)?;
+            let [_, r, k] = l.shape();
+            let mut best = (f32::MIN, 0i32);
+            for i in 0..k {
+                let x = l[[0, r - 1, i]];
+                if i as i32 != start && x > best.0 {
+                    best = (x, i as i32);
+                }
+            }
+            if best.1 == 0 || stuck(&out, best.1) {
+                break;
+            }
+            out.push(best.1);
+        }
+        self.t
+            .decode(&out[1..].iter().map(|x| *x as u32).collect::<Vec<_>>(), true)
+            .map(|s| s.trim().to_string())
+            .map_err(odd)
+    }
+}
+
+/// The same few words again and again: it lost its way.
+fn stuck(v: &[i32], next: i32) -> bool {
+    let mut v = v.to_vec();
+    v.push(next);
+    (1..=6).any(|n| {
+        v.len() >= n * 4 && (1..4).all(|k| v[v.len() - n..] == v[v.len() - n * (k + 1)..v.len() - n * k])
+    })
+}
+
+/// One sentence at a time: given two at once, the model leaves one out.
+pub fn sentences(line: &str) -> Vec<String> {
+    const SHORT: &[&str] = &[
+        "mr", "mrs", "ms", "dr", "prof", "st", "no", "nr", "ca", "z.b", "e.g", "i.e", "bzw", "vs", "etc",
+        "sra", "sr", "p", "tel", "str",
+    ];
+    let c: Vec<char> = line.chars().collect();
+    let mut out = vec![];
+    let mut from = 0;
+    for i in 0..c.len() {
+        let wide = matches!(c[i], '。' | '！' | '？' | '।');
+        let end = wide
+            || matches!(c[i], '.' | '!' | '?' | '…')
+                && c.get(i + 1)
+                    .is_none_or(|n| n.is_whitespace() || matches!(n, '"' | '”' | ')' | '»'));
+        if !end {
+            continue;
+        }
+        let word: String = c[from..i]
+            .iter()
+            .rev()
+            .take_while(|c| !c.is_whitespace())
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        let next = c[i + 1..].iter().find(|c| c.is_alphanumeric());
+        // "Dr. Smith", "12. March", "e.g. this".
+        if c[i] == '.'
+            && (SHORT.contains(&word.to_lowercase().as_str())
+                || word.chars().count() == 1
+                || word.chars().all(|c| c.is_ascii_digit()) && !word.is_empty()
+                || next.is_some_and(|n| n.is_lowercase()))
+        {
+            continue;
+        }
+        let mut to = i + 1;
+        while c
+            .get(to)
+            .is_some_and(|n| matches!(n, '"' | '”' | ')' | '»' | '.' | '!' | '?'))
+        {
+            to += 1;
+        }
+        let s: String = c[from..to].iter().collect::<String>().trim().to_string();
+        if !s.is_empty() && to > from {
+            out.push(s);
+        }
+        from = to;
+    }
+    let s: String = c
+        .get(from..)
+        .unwrap_or(&[])
+        .iter()
+        .collect::<String>()
+        .trim()
+        .to_string();
+    if !s.is_empty() {
+        out.push(s);
+    }
+    // Very long ones are cut at a comma.
+    out.into_iter()
+        .flat_map(|s| {
+            if s.split_whitespace().count() < 90 {
+                return vec![s];
+            }
+            let mut parts: Vec<String> = vec![String::new()];
+            for p in s.split_inclusive([',', ';']) {
+                if parts.last().is_some_and(|l| l.split_whitespace().count() > 50) {
+                    parts.push(String::new());
+                }
+                if let Some(l) = parts.last_mut() {
+                    l.push_str(p);
+                }
+            }
+            parts
+                .into_iter()
+                .map(|p| p.trim().to_string())
+                .filter(|p| !p.is_empty())
+                .collect()
+        })
+        .collect()
+}
+
+/// Which language a text is in, by its letters and its small words. For the choice of the direction; the
+/// person can change it.
+pub fn guess(text: &str) -> Option<&'static str> {
+    let has = |a: u32, b: u32| text.chars().filter(|c| (a..=b).contains(&(*c as u32))).count();
+    let n = text.chars().filter(|c| c.is_alphabetic()).count().max(1);
+    if has(0x3040, 0x30ff) * 10 > n {
+        return Some("ja");
+    }
+    for (a, b, l) in [
+        (0x4e00, 0x9fff, "zh"),
+        (0x0900, 0x097f, "hi"),
+        (0x0400, 0x04ff, "ru"),
+        (0x0600, 0x06ff, "ar"),
+    ] {
+        if has(a, b) * 3 > n {
+            return Some(l);
+        }
+    }
+    const SMALL: &[(&str, &[&str])] = &[
+        (
+            "en",
+            &[
+                "the", "and", "is", "of", "to", "in", "it", "you", "that", "for", "with", "this", "are",
+                "at", "on", "my", "we",
+            ],
+        ),
+        (
+            "de",
+            &[
+                "der", "die", "das", "und", "ist", "nicht", "ein", "eine", "ich", "mit", "für", "auf", "den",
+                "zu", "wir", "es", "im",
+            ],
+        ),
+        (
+            "es",
+            &[
+                "el", "la", "los", "las", "y", "es", "que", "de", "un", "una", "con", "para", "por", "no",
+                "en", "del", "está",
+            ],
+        ),
+        (
+            "fr",
+            &[
+                "le", "la", "les", "et", "est", "que", "de", "un", "une", "avec", "pour", "pas", "dans",
+                "du", "des", "je", "nous",
+            ],
+        ),
+        (
+            "it",
+            &[
+                "il", "la", "gli", "e", "è", "che", "di", "un", "una", "con", "per", "non", "nel", "del",
+                "sono", "ho", "alle",
+            ],
+        ),
+        (
+            "pt",
+            &[
+                "o", "a", "os", "as", "e", "é", "que", "de", "um", "uma", "com", "para", "não", "em", "do",
+                "da", "são",
+            ],
+        ),
+    ];
+    let words: Vec<String> = text
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+        .take(400)
+        .map(str::to_lowercase)
+        .collect();
+    SMALL
+        .iter()
+        .map(|(l, s)| (words.iter().filter(|w| s.contains(&w.as_str())).count(), *l))
+        .max_by_key(|x| x.0)
+        .filter(|x| x.0 * 12 >= words.len() && x.0 > 0)
+        .map(|x| x.1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_sentence_at_a_time() {
+        assert_eq!(
+            sentences("Bring the big pot. Sam has the keys, meet at eight."),
+            ["Bring the big pot.", "Sam has the keys, meet at eight."]
+        );
+        assert_eq!(
+            sentences("Dr. Smith comes on 12. March at 3.30 pm! Really? Yes"),
+            ["Dr. Smith comes on 12. March at 3.30 pm!", "Really?", "Yes"]
+        );
+        assert_eq!(sentences("今天很好。明天呢？"), ["今天很好。", "明天呢？"]);
+        assert_eq!(sentences("\"Go.\" He went..."), ["\"Go.\"", "He went..."]);
+        assert!(sentences("  ").is_empty());
+        assert!(sentences(&"word word word word, ".repeat(60)).len() > 2);
+        assert!(stuck(&[1, 2, 3, 2, 3, 2, 3, 2], 3) && !stuck(&[1, 2, 3, 4, 5, 6, 7], 8));
+    }
+
+    #[test]
+    fn ways_and_languages() {
+        assert_eq!(way("de", "en").unwrap().len(), 1);
+        assert_eq!(way("de", "fr").unwrap().len(), 2);
+        assert!(way("en", "ja").is_none(), "a bad pair is not listed");
+        assert!(way("ja", "de").is_some() && way("xx", "en").is_none() && way("en", "en").is_none());
+        let l = languages();
+        assert_eq!(l.len(), 11);
+        assert!(l.iter().all(|(a, to)| !to.contains(a) && !to.contains(&"ja")));
+        for (t, l) in [
+            ("Bring the big pot, Sam has the keys", "en"),
+            ("Der Hund ist nicht im Haus", "de"),
+            ("El perro está en la casa", "es"),
+            ("Le chien est dans la maison", "fr"),
+            ("Il cane non è nel giardino", "it"),
+            ("O gato não está em casa com a mãe", "pt"),
+            ("Привет, как дела", "ru"),
+            ("आप कैसे हैं", "hi"),
+            ("今日は寒いです", "ja"),
+            ("今天很冷", "zh"),
+            ("مرحبا كيف حالك", "ar"),
+        ] {
+            assert_eq!(guess(t), Some(l), "{t}");
+        }
+        assert_eq!(guess("xyzzy 123"), None);
+    }
+}

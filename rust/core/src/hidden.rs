@@ -76,6 +76,13 @@ pub fn again(files: &Files, id: &str, v: &Value, old: &[u8; 32], new: &[u8; 32])
     ])
 }
 
+/// A small file that belongs to a field, like the places of the words on a picture.
+fn one(m: &Map<String, Value>, k: &str) -> Option<FileRef> {
+    m.get(k)
+        .and_then(|v| files_of(Some(&json!([v]))).pop())
+        .filter(|x| !x.root.is_empty())
+}
+
 fn sealed_name(root: &str) -> String {
     format!("sealed/{}", root.get(..12).unwrap_or(root))
 }
@@ -190,17 +197,22 @@ pub fn hide(files: &Files, seals: &Seal, ids: &[String]) -> Result<()> {
                 (x.root, x.size, x.sealed) = (root, size, true);
             }
         }
-        if let Some(root) = m.get("boxes").and_then(Value::as_str).map(str::to_string) {
-            if let Ok((root, size)) = seal_one(files, &own, &root) {
-                roots.push(FileRef {
+        for (k, x) in ["boxes", "lines"]
+            .iter()
+            .flat_map(|k| one(&m, k).map(|x| (*k, x)))
+            .collect::<Vec<_>>()
+        {
+            if let Ok((root, size)) = seal_one(files, &own, &x.root) {
+                let r = FileRef {
                     role: "thumb".into(),
-                    name: "boxes".into(),
-                    root: root.clone(),
+                    name: k.into(),
+                    root,
                     size,
                     sealed: true,
                     ..Default::default()
-                });
-                m.insert("boxes".into(), json!(root));
+                };
+                m.insert(k.into(), serde_json::to_value(&r)?);
+                roots.push(r);
             }
         }
         // Older versions keep their words, and their files stay out of reach of a search.
@@ -385,10 +397,22 @@ pub fn show(files: &Files, seals: &Seal, ids: &[String]) -> Result<()> {
         if !list.is_empty() {
             m.insert("files".into(), serde_json::to_value(&list)?);
         }
-        if let Some(root) = m.get("boxes").and_then(Value::as_str).map(str::to_string) {
-            match unseal_one(files, &own, &root, "words/boxes.json") {
-                Ok((root, _)) => m.insert("boxes".into(), json!(root)),
-                Err(_) => m.remove("boxes"),
+        for (k, x) in ["boxes", "lines"]
+            .iter()
+            .flat_map(|k| one(&m, k).map(|x| (*k, x)))
+            .collect::<Vec<_>>()
+        {
+            match unseal_one(files, &own, &x.root, &format!("words/{k}.json")) {
+                Ok((root, size)) => m.insert(
+                    k.into(),
+                    serde_json::to_value(FileRef {
+                        root,
+                        size,
+                        sealed: false,
+                        ..x
+                    })?,
+                ),
+                Err(_) => m.remove(k),
             };
         }
         for (_, v) in m.iter_mut().filter(|(k, _)| k.starts_with("ver/")) {

@@ -295,6 +295,14 @@ impl Log {
         Ok(())
     }
 
+    /// Lets go of the file, so that it can be removed also where open files cannot be.
+    pub fn leave(&self) -> Result<()> {
+        let mut db = self.lock();
+        let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        *db = Connection::open_in_memory()?;
+        Ok(())
+    }
+
     pub fn have(&self) -> Result<Have> {
         let db = self.lock();
         let mut q = db.prepare_cached("SELECT dev, seq FROM heads")?;
@@ -699,10 +707,9 @@ fn refresh(db: &Connection, id: &str) -> Result<()> {
     ])?;
     let mut mark = db.prepare_cached("INSERT OR IGNORE INTO marks VALUES(?1,?2)")?;
     if !hidden {
-        for (k, _) in f
-            .iter()
-            .filter(|(k, v)| (k.starts_with("in/") || k.starts_with("tag/")) && truthy(Some(v)))
-        {
+        for (k, _) in f.iter().filter(|(k, v)| {
+            (k.starts_with("in/") || k.starts_with("tag/") || k.starts_with("ran/")) && truthy(Some(v))
+        }) {
             mark.execute([k.as_str(), id])?;
         }
         for x in f.get("facts").and_then(Value::as_array).into_iter().flatten() {
@@ -710,7 +717,8 @@ fn refresh(db: &Connection, id: &str) -> Result<()> {
                 mark.execute([format!("fact/{n}").as_str(), id])?;
             }
         }
-        if f.contains_key("remind") && !truthy(f.get("remind_done")) {
+        let again = f.get("remind").is_some_and(|r| r["every"].is_string());
+        if f.contains_key("remind") && (again || !truthy(f.get("remind_done"))) {
             mark.execute(["remind", id])?;
         }
         if f.contains_key("remind") {
@@ -757,8 +765,8 @@ fn refresh(db: &Connection, id: &str) -> Result<()> {
         }
     }
     for k in ["boxes", "lines"] {
-        if let Some(r) = f.get(k).and_then(Value::as_str) {
-            root.execute(params![r, id, 0, "boxes", false])?;
+        for x in files_of(f.get(k).map(|v| json!([v])).as_ref()) {
+            root.execute(params![x.root, id, x.size, "thumb", false])?;
         }
     }
     Ok(())

@@ -1,9 +1,11 @@
 //! What a person can do and what a screen can ask, as the JSON that comes from Dart. The names stand in
 //! `docs/architecture.md`, and each has a fixture in `test/fixtures`.
+use crate::clip::Copied;
 use crate::keep::Keep;
 use crate::moves::Around;
 use crate::near::Heard;
-use crate::thing::{Drop, Query, Rule};
+use crate::pdf_tools::Words;
+use crate::thing::{Drop, DropFile, Query, Rule};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -114,6 +116,19 @@ pub enum Command {
         #[serde(default)]
         plain: bool,
     },
+    /// A phone's app read its clipboard and hands it over.
+    #[serde(rename = "clip.take")]
+    ClipTake { copied: Copied },
+    /// One of several was pasted by an app that does it itself.
+    #[serde(rename = "clip.next")]
+    ClipNext,
+    /// Sets the shortcuts over other apps. Gives those that did not work, and why.
+    #[serde(rename = "clip.keys")]
+    ClipKeys,
+    #[serde(rename = "remind.done")]
+    RemindDone { thing: String },
+    #[serde(rename = "remind.later")]
+    RemindLater { thing: String, at: u64 },
     #[serde(rename = "lock.pin")]
     LockPin { pin: String },
     #[serde(rename = "lock.open")]
@@ -132,6 +147,35 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         password: Option<String>,
     },
+    #[serde(rename = "backup.set")]
+    BackupSet {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nightly: Option<bool>,
+        /// The recovery words were written down.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        written: Option<bool>,
+    },
+    #[serde(rename = "backup.restore")]
+    BackupRestore {
+        folder: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        words: Option<String>,
+    },
+    #[serde(rename = "bring")]
+    Bring { path: String },
+    #[serde(rename = "bring.undo")]
+    BringUndo { batch: String },
+    #[serde(rename = "take_out")]
+    TakeOut {
+        to: String,
+        #[serde(default)]
+        hidden: bool,
+    },
+    /// Stops a backup, an import or a taking out.
+    #[serde(rename = "long.stop")]
+    LongStop,
     #[serde(rename = "gift.start")]
     GiftStart {
         thing: String,
@@ -148,6 +192,56 @@ pub enum Command {
         job: String,
         #[serde(default = "yes")]
         on: bool,
+    },
+    /// A part of a video or a sound is playing here: work that needs the processor waits.
+    #[serde(rename = "playing")]
+    Playing { on: bool },
+    /// The person does something here now.
+    #[serde(rename = "using")]
+    Using,
+    /// The system's own reader found these words on a picture.
+    #[serde(rename = "read")]
+    ReadLines { thing: String, lines: Vec<Words> },
+    /// Pictures out of a video, one every few seconds, for finding it by what it shows.
+    #[serde(rename = "frames")]
+    Frames { thing: String, paths: Vec<String> },
+    /// Small pictures and sounds that the app made for a thing.
+    #[serde(rename = "attach")]
+    Attach { thing: String, files: Vec<DropFile> },
+    /// Saves what is behind a link that is no video.
+    #[serde(rename = "page.save")]
+    PageSave { thing: String, url: String },
+    /// Keeps an edited file: as a new thing, or as a new version of the one it came from.
+    #[serde(rename = "edit.keep")]
+    EditKeep {
+        thing: String,
+        path: String,
+        name: String,
+        #[serde(default)]
+        version: bool,
+    },
+    #[serde(rename = "print")]
+    Print { thing: String },
+    #[serde(rename = "plugin.add")]
+    PluginAdd { path: String },
+    #[serde(rename = "plugin.allow")]
+    PluginAllow { id: String, permissions: Vec<String> },
+    #[serde(rename = "plugin.on")]
+    PluginOn {
+        id: String,
+        #[serde(default = "yes")]
+        on: bool,
+    },
+    #[serde(rename = "plugin.remove")]
+    PluginRemove { id: String },
+    /// A key for a plugin, from the system's own safe. The core keeps it in memory only.
+    #[serde(rename = "plugin.secret")]
+    PluginSecret { id: String, name: String, value: String },
+    #[serde(rename = "plugin.run")]
+    PluginRun {
+        id: String,
+        button: String,
+        thing: String,
     },
     #[serde(rename = "setting")]
     Setting { name: String, value: Value },

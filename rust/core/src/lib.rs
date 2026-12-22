@@ -1,27 +1,44 @@
 //! The core of yfme, one per device: the log that every device shares, pairing, syncing, files of any
 //! size, search and everything the screens ask for.
 pub mod api;
+pub mod backup;
+pub mod bring;
+pub mod clip;
 pub mod commands;
 pub mod engine;
 pub mod facts;
 pub mod files;
 pub mod folder;
+pub mod gift;
 pub mod hidden;
+pub mod image_tools;
+pub mod jobs;
 pub mod keep;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod local;
 pub mod lock;
 pub mod log;
 pub mod moves;
 pub mod near;
 pub mod node;
+pub mod page;
 pub mod pair;
+pub mod pdf_tools;
+pub mod plugins;
 pub mod query;
+pub mod remind;
+pub mod rules;
 pub mod seal;
 pub mod serve;
 pub mod settings;
 pub mod sums;
+pub mod take_out;
 pub mod thing;
 pub mod time;
+pub mod tools;
 pub mod versions;
+pub mod watch;
+pub mod web;
 
 /// The version of what devices say to each other. A device with another one says "Update yfme".
 pub const PROTOCOL: u32 = 1;

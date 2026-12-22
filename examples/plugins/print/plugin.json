@@ -1,0 +1,9 @@
+{
+  "id": "print",
+  "name": "Print",
+  "version": "1.0",
+  "icon": "printer",
+  "about": "Prints a thing on this computer's own printer.",
+  "permissions": ["print"],
+  "main": "main.lua"
+}

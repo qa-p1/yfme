@@ -1,132 +1,12 @@
 //! The whole core as the app uses it: dropping, asking, hiding, playing before all is here.
-#![allow(clippy::unwrap_used, clippy::expect_used, deprecated)]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+#[path = "common/app.rs"]
+mod common;
+use common::*;
 use serde_json::{json, Value};
-use std::path::Path;
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use yfme_core::commands::{Call, Command};
-use yfme_core::engine::{Config, Engine};
+use yfme_core::engine::Engine;
 use yfme_core::files::PIECE;
-use yfme_core::near;
-
-struct App {
-    core: Engine,
-    lines: Arc<Mutex<Vec<Value>>>,
-    dir: tempfile::TempDir,
-}
-
-fn config(dir: &Path, name: &str) -> Config {
-    Config {
-        dir: dir.to_string_lossy().into(),
-        name: name.into(),
-        kind: "linux".into(),
-        locale: "en_GB".into(),
-        own_near: true,
-        ..Default::default()
-    }
-}
-
-async fn app(name: &str) -> App {
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let dir = tempfile::tempdir().unwrap();
-    let core = Engine::start(config(dir.path(), name)).await.unwrap();
-    core.run(Command::Setting {
-        name: "away".into(),
-        value: json!(false),
-    })
-    .await
-    .unwrap();
-    let lines: Arc<Mutex<Vec<Value>>> = Arc::default();
-    let l = lines.clone();
-    core.listen(Arc::new(move |s| {
-        l.lock().unwrap().push(serde_json::from_str(&s).unwrap());
-        true
-    }));
-    App { core, lines, dir }
-}
-
-impl App {
-    async fn call(&self, v: Value) -> Result<Value, String> {
-        let c: Call = serde_json::from_value(v).unwrap();
-        self.core.call(c).await.map_err(|e| e.code().to_string())
-    }
-    async fn drop(&self, v: Value) -> String {
-        self.call(json!({ "q": "drop", "drop": v }))
-            .await
-            .unwrap()
-            .as_str()
-            .unwrap()
-            .to_string()
-    }
-    async fn thing(&self, id: &str) -> Value {
-        self.call(json!({ "q": "thing", "id": id })).await.unwrap()
-    }
-    async fn run(&self, v: Value) -> Result<Value, String> {
-        self.call(json!({ "q": "run", "command": v })).await
-    }
-    async fn ask(&self, name: &str, args: Value) -> Value {
-        self.call(json!({ "q": "ask", "name": name, "args": args }))
-            .await
-            .unwrap()
-    }
-    async fn until(&self, what: &str, id: &str, ok: impl Fn(&Value) -> bool) -> Value {
-        let t = Instant::now();
-        loop {
-            let v = self
-                .call(json!({ "q": "thing", "id": id }))
-                .await
-                .unwrap_or_default();
-            if ok(&v) {
-                return v;
-            }
-            assert!(t.elapsed() < Duration::from_secs(20), "{what}: {v:#}");
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    }
-    fn hears(&self, other: &App) {
-        let (port, w) = near::saying(&other.core.node);
-        let get = |k: &str| w.iter().find(|x| x.0 == k).map(|x| x.1.clone());
-        self.core.near(&[near::Heard {
-            h: get("h").unwrap(),
-            addrs: vec!["127.0.0.1".parse().unwrap()],
-            port,
-            id: get("id"),
-            name: get("name"),
-            kind: get("kind"),
-        }]);
-    }
-}
-
-/// As a person does it: the code on one screen, typed on the other.
-async fn pair(a: &App, b: &App) {
-    a.run(json!({ "t": "pair.show" })).await.unwrap();
-    let s = a.core.state();
-    b.hears(a);
-    assert_eq!(b.core.state()["nearby"][0]["name"], s["me"]["name"]);
-    b.run(json!({ "t": "pair.code", "device": s["me"]["id"], "code": s["offer"]["code"] }))
-        .await
-        .unwrap();
-    b.hears(a);
-    a.hears(b);
-}
-
-fn find_in_files(dir: &Path, words: &[&str]) -> Vec<String> {
-    let mut out = vec![];
-    for e in std::fs::read_dir(dir).unwrap().flatten() {
-        if e.file_type().unwrap().is_dir() {
-            out.extend(find_in_files(&e.path(), words));
-            continue;
-        }
-        let b = std::fs::read(e.path()).unwrap();
-        for w in words {
-            let name = e.file_name().to_string_lossy().contains(w);
-            if name || b.windows(w.len()).any(|x| x.eq_ignore_ascii_case(w.as_bytes())) {
-                out.push(format!("{w} in {}", e.path().display()));
-            }
-        }
-    }
-    out
-}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn each_drop_becomes_the_right_thing() {
@@ -302,7 +182,7 @@ async fn it_plays_before_it_is_all_here() {
     pair(&a, &b).await;
     let src = tempfile::tempdir().unwrap();
     let f = src.path().join("film.mp4");
-    let bytes: Vec<u8> = (0..PIECE * 9 + 500).map(|i| (i / 3 % 249) as u8).collect();
+    let bytes: Vec<u8> = (0..PIECE * 40 + 500).map(|i| (i / 3 % 249) as u8).collect();
     std::fs::write(&f, &bytes).unwrap();
     let id = a
         .drop(json!({ "files": [{ "path": f.to_string_lossy() }] }))
@@ -326,7 +206,7 @@ async fn it_plays_before_it_is_all_here() {
     assert!(r.bytes().await.unwrap() == bytes[bytes.len() - 700..]);
     let (n, of) = b.core.files.progress(&root).unwrap();
     assert!(
-        n < of && b.core.files.has_piece(&root, 9).unwrap(),
+        n < of && b.core.files.has_piece(&root, 40).unwrap(),
         "only what was needed: {n} of {of}"
     );
     // A reader that stops, stops the asking.

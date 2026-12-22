@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{title}</title>
+<style>
+:root{--bg:#f2e9f3;--surface:#fff;--ink:#240f29;--soft:#65506b;--accent:#9c2bb0;--on:#fff;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#150a18;--surface:#211226;--ink:#f7eaf9;--soft:#c5adcb;--accent:#e79bf5;--on:#2a0a31}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:560px;padding:28px 20px 40px;display:flex;flex-direction:column;gap:14px}
+.mark{font-size:26px;font-weight:780;letter-spacing:-.02em}
+.mark i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:2px}
+h1{font-size:28px;line-height:1.15;margin:0;overflow-wrap:anywhere}
+.soft{color:var(--soft);margin:0}
+.card{background:var(--surface);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+img,video,audio{width:100%;border-radius:16px;display:block}
+.go{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:58px;padding:0 22px;border-radius:18px;background:var(--accent);color:var(--on);font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+.go span{opacity:.9;font-weight:500;font-size:14px;white-space:nowrap}
+.go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+</style>
+<main>
+<div class="mark">yfme<i></i></div>
+<h1>{title}</h1>
+<p class="soft">From {from}, straight over this Wi-Fi.</p>
+<div class="card">{text}{rows}</div>
+<p class="soft">Anyone on this Wi-Fi who has this page's address can get it too. It is gone when {from} closes the page.</p>
+</main>
+</html>

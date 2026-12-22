@@ -1,0 +1,873 @@
+//! A copy of the whole chat on a disk of the person's own, sealed. Only what is new is written, and the last
+//! good backup stays usable whatever happens in the middle: `head.json` is replaced last.
+//!
+//! `<folder>/yfme-backup/`: `keys.json`, `head.json`, `log/<n>`, `files/<first two>/<name>`. Names are BLAKE3 with
+//! the backup's key, so the disk shows nothing.
+use crate::engine::Engine;
+use crate::files::{Files, PIECE};
+use crate::log::{Have, Log, Op, DAY};
+use crate::seal::{seal, unseal, unwrap, wrap, write_private, Wrapped, PLAIN};
+use crate::{folder, held, hex, link, unhex, CoreError, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, HashSet};
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Instant;
+
+const FOLDER: &str = "yfme-backup";
+/// After this many parts the log is written anew, so what is gone for good is gone here too.
+const PARTS: usize = 40;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct Keys {
+    v: u32,
+    password: Wrapped,
+    words: Wrapped,
+}
+
+/// What `head.json` holds, sealed.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Head {
+    pub at: u64,
+    /// The parts of the log, oldest first.
+    pub logs: Vec<String>,
+    pub have: Have,
+    /// Every file: its name on the disk, its root and its size.
+    pub files: BTreeMap<String, (String, u64)>,
+    pub things: u64,
+    pub bytes: u64,
+    /// Files that were not on this device, so they are not in here.
+    pub away: u64,
+    pub device: String,
+    /// The chat's key, or the key as the PIN opens it.
+    pub key: Option<String>,
+    pub wrapped: Option<Wrapped>,
+}
+
+/// What this device knows about its backup. In the data folder, readable by the owner only.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Own {
+    pub folder: String,
+    pub key: String,
+    pub words: String,
+    pub at: u64,
+    pub bytes: u64,
+    pub away: u64,
+    pub nightly: bool,
+    pub written: bool,
+    pub problem: Option<String>,
+}
+
+#[derive(Default)]
+pub struct Running {
+    pub now: Mutex<Option<(u64, u64)>>,
+    pub stop: AtomicBool,
+}
+
+/// The place of the backup in a folder or on a disk.
+pub fn place(folder: &Path) -> PathBuf {
+    if folder.ends_with(FOLDER) {
+        folder.to_path_buf()
+    } else {
+        folder.join(FOLDER)
+    }
+}
+
+pub struct Backup {
+    at: PathBuf,
+    key: [u8; 32],
+}
+
+/// Makes the keys of a new backup. Gives the twelve words, which are shown once and can be shown again here.
+pub fn make(folder: &Path, password: &str) -> Result<(Backup, String)> {
+    if password.chars().count() < 6 {
+        return Err(CoreError::Refused("short password"));
+    }
+    let at = place(folder);
+    if at.join("keys.json").exists() {
+        return Err(CoreError::Refused("there is one already"));
+    }
+    std::fs::create_dir_all(at.join("log"))?;
+    std::fs::create_dir_all(at.join("files"))?;
+    let key: [u8; 32] = rand::random();
+    let entropy: [u8; 16] = rand::random();
+    let words = bip39::Mnemonic::from_entropy(&entropy)
+        .map_err(|_| CoreError::Damaged)?
+        .to_string();
+    let k = Keys {
+        v: 1,
+        password: wrap(&key, password)?,
+        words: wrap(&key, &words)?,
+    };
+    write_private(&at.join("keys.json"), &serde_json::to_vec_pretty(&k)?)?;
+    Ok((Backup { at, key }, words))
+}
+
+/// Which of twelve words cannot be right, counted from 0. Empty and `true` when they fit together.
+pub fn check_words(text: &str) -> (Vec<usize>, bool) {
+    let list = bip39::Language::English.word_list();
+    let all: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
+    let bad: Vec<usize> = all
+        .iter()
+        .enumerate()
+        .filter(|(_, w)| !list.contains(&w.as_str()))
+        .map(|(i, _)| i)
+        .collect();
+    let ok = bad.is_empty() && all.len() == 12 && bip39::Mnemonic::parse_normalized(&all.join(" ")).is_ok();
+    (bad, ok)
+}
+
+pub fn open_with_password(folder: &Path, password: &str) -> Result<Backup> {
+    let (at, k) = keys(folder)?;
+    Ok(Backup {
+        key: unwrap(&k.password, password)?,
+        at,
+    })
+}
+
+pub fn open_with_words(folder: &Path, words: &str) -> Result<Backup> {
+    let words: Vec<String> = words.split_whitespace().map(str::to_lowercase).collect();
+    if !check_words(&words.join(" ")).1 {
+        return Err(CoreError::WrongPassword);
+    }
+    let (at, k) = keys(folder)?;
+    Ok(Backup {
+        key: unwrap(&k.words, &words.join(" "))?,
+        at,
+    })
+}
+
+pub fn open_with_key(folder: &Path, key: &str) -> Result<Backup> {
+    let at = place(folder);
+    if !at.join("keys.json").is_file() {
+        return Err(CoreError::Missing);
+    }
+    let key = unhex(key)
+        .and_then(|k| k.try_into().ok())
+        .ok_or(CoreError::Damaged)?;
+    Ok(Backup { at, key })
+}
+
+fn keys(folder: &Path) -> Result<(PathBuf, Keys)> {
+    let at = place(folder);
+    let b = std::fs::read(at.join("keys.json")).map_err(|_| CoreError::Missing)?;
+    let k: Keys = serde_json::from_slice(&b).map_err(|_| CoreError::Damaged)?;
+    if k.v != 1 {
+        return Err(CoreError::NotSupported("version"));
+    }
+    Ok((at, k))
+}
+
+/// Everything that belongs to the chat and is whole here, and how many files are not.
+fn all_files(files: &Files) -> Result<(BTreeMap<String, u64>, u64)> {
+    let roots: Vec<(String, u64, bool)> = {
+        let db = files.log.lock();
+        let mut q = db.prepare_cached(
+            "SELECT DISTINCT r.root, r.size, r.tree FROM roots r JOIN things t ON t.id=r.item WHERE t.removed=0 AND t.kind<>'clip'",
+        )?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    let (mut out, mut away) = (BTreeMap::new(), 0);
+    for (root, _, tree) in roots {
+        match files.known(&root)?.filter(|k| k.whole) {
+            Some(k) => {
+                if tree {
+                    // The list of a sealed folder is opened by nobody here; its files have rows of their own.
+                    if let Ok(t) = folder::read(files, &root) {
+                        for e in t.files {
+                            match files.known(&e.root)?.filter(|k| k.whole) {
+                                Some(k) => {
+                                    out.insert(e.root, k.size);
+                                }
+                                None => away += 1,
+                            }
+                        }
+                    }
+                }
+                out.insert(root, k.size);
+            }
+            None => away += 1,
+        }
+    }
+    Ok((out, away))
+}
+
+impl Backup {
+    pub fn key(&self) -> String {
+        hex(&self.key)
+    }
+
+    fn name(&self, what: &str) -> String {
+        let k = blake3::derive_key("yfme backup names", &self.key);
+        blake3::keyed_hash(&k, what.as_bytes()).to_hex()[..40].to_string()
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.at.join("files").join(&name[..2]).join(name)
+    }
+
+    pub fn head(&self) -> Result<Option<Head>> {
+        match std::fs::read(self.at.join("head.json")) {
+            Ok(b) => Ok(Some(serde_json::from_slice(&unseal(&self.key, &b, b"head")?)?)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Bytes that a backup now would write.
+    pub fn fresh(&self, files: &Files) -> Result<u64> {
+        let old = self.head()?.unwrap_or_default();
+        let (all, _) = all_files(files)?;
+        Ok(all
+            .iter()
+            .filter(|(r, _)| !old.files.contains_key(&self.name(r)))
+            .map(|(_, s)| s)
+            .sum())
+    }
+
+    /// Writes what is new. `go` hears how far it is, and stops it with `false`.
+    pub fn run(&self, files: &Files, head: Head, mut go: impl FnMut(u64, u64) -> bool) -> Result<Head> {
+        let stopped = || CoreError::Refused("stopped");
+        let log = &files.log;
+        let old = self.head()?.unwrap_or_default();
+        let (all, away) = all_files(files)?;
+        let mut new = Head {
+            at: log.now(),
+            files: BTreeMap::new(),
+            bytes: 0,
+            away,
+            ..head
+        };
+        let of: u64 = all.values().sum();
+        let mut done = 0;
+        // Files first: a log that speaks of files that are not there would be no backup.
+        let mut written: Vec<String> = vec![];
+        for (root, size) in &all {
+            let name = self.name(root);
+            new.files.insert(name.clone(), (root.clone(), *size));
+            new.bytes += size;
+            let to = self.file(&name);
+            if to.metadata().is_ok_and(|m| m.len() == sealed_size(*size)) {
+                done += size;
+                if !go(done, of) {
+                    return Err(stopped());
+                }
+                continue;
+            }
+            let k = files.known(root)?.filter(|k| k.whole).ok_or(CoreError::Missing)?;
+            if let Some(d) = to.parent() {
+                std::fs::create_dir_all(d)?;
+            }
+            let base = done;
+            self.write(&k.path, &to, *size, name.as_bytes(), |n| go(base + n, of))?
+                .then_some(())
+                .ok_or_else(stopped)?;
+            done += size;
+            written.push(name);
+        }
+        // The log: only what came since, or all of it now and then.
+        let anew = old.logs.len() >= PARTS || old.logs.is_empty();
+        let mut have = if anew { Have::new() } else { old.have.clone() };
+        new.logs = if anew { vec![] } else { old.logs.clone() };
+        let turn = old
+            .logs
+            .iter()
+            .filter_map(|l| l.parse::<u64>().ok())
+            .max()
+            .unwrap_or(0);
+        let mut n = turn;
+        let mut fresh = vec![];
+        loop {
+            let ops = log.missing(&have, 2000)?;
+            if ops.is_empty() {
+                break;
+            }
+            for o in &ops {
+                have.insert(o.dev.clone(), o.seq);
+            }
+            n += 1;
+            let name = n.to_string();
+            std::fs::create_dir_all(self.at.join("log"))?;
+            write_private(
+                &self.at.join("log").join(&name),
+                &seal(&self.key, &serde_json::to_vec(&ops)?, name.as_bytes())?,
+            )?;
+            fresh.push(name);
+            if !go(done, of) {
+                return Err(stopped());
+            }
+        }
+        new.logs.extend(fresh);
+        new.have = have;
+        new.things = log.counts()?.things;
+        // Read back: the whole log, and one piece in 50 of what was written now.
+        for l in &new.logs {
+            self.log_part(l)?;
+        }
+        let mut at = blake3::hash(new.at.to_string().as_bytes()).as_bytes()[0] as u64 % 50;
+        let mut seen = 0u64;
+        for name in &written {
+            let Some((_, size)) = new.files.get(name) else {
+                continue;
+            };
+            let pieces = size.div_ceil(PLAIN as u64).max(1);
+            while at < seen + pieces {
+                self.piece(name, at - seen)?;
+                at += 50;
+            }
+            seen += pieces;
+        }
+        if !go(of, of) {
+            return Err(stopped());
+        }
+        write_private(
+            &self.at.join("head.json"),
+            &seal(&self.key, &serde_json::to_vec(&new)?, b"head")?,
+        )?;
+        // Only now what nobody needs any more.
+        for l in old.logs.iter().filter(|l| !new.logs.contains(l)) {
+            let _ = std::fs::remove_file(self.at.join("log").join(l));
+        }
+        for name in old.files.keys().filter(|n| !new.files.contains_key(*n)) {
+            let _ = std::fs::remove_file(self.file(name));
+        }
+        Ok(new)
+    }
+
+    /// Seals one file piece by piece. Goes on with what a stopped backup left.
+    fn write(
+        &self,
+        from: &Path,
+        to: &Path,
+        size: u64,
+        name: &[u8],
+        mut go: impl FnMut(u64) -> bool,
+    ) -> Result<bool> {
+        let part = to.with_extension("part");
+        let mut out = File::options().create(true).read(true).append(true).open(&part)?;
+        let mut i = out.metadata()?.len() / PIECE as u64;
+        out.set_len(i * PIECE as u64)?;
+        let mut f = File::open(from)?;
+        f.seek(SeekFrom::Start(i * PLAIN as u64))?;
+        let mut buf = vec![0; PLAIN];
+        loop {
+            let from = i * PLAIN as u64;
+            let n = (size.saturating_sub(from)).min(PLAIN as u64) as usize;
+            f.read_exact(&mut buf[..n])?;
+            out.write_all(&seal(&self.key, &buf[..n], &about(name, i))?)?;
+            i += 1;
+            if !go(from + n as u64) {
+                return Ok(false);
+            }
+            if i * PLAIN as u64 >= size {
+                break;
+            }
+        }
+        out.sync_all()?;
+        drop(out);
+        std::fs::rename(part, to)?;
+        Ok(true)
+    }
+
+    fn piece(&self, name: &str, i: u64) -> Result<Vec<u8>> {
+        let mut f = File::open(self.file(name))?;
+        f.seek(SeekFrom::Start(i * PIECE as u64))?;
+        let mut b = vec![];
+        f.take(PIECE as u64).read_to_end(&mut b)?;
+        unseal(&self.key, &b, &about(name.as_bytes(), i))
+    }
+
+    fn log_part(&self, name: &str) -> Result<Vec<Op>> {
+        let b = std::fs::read(self.at.join("log").join(name))?;
+        Ok(serde_json::from_slice(&unseal(&self.key, &b, name.as_bytes())?)?)
+    }
+
+    /// Reads all of it. Gives the names of what is damaged, as the person knows them.
+    pub fn check(&self) -> Result<Vec<String>> {
+        let head = self.head()?.ok_or(CoreError::Missing)?;
+        let mut bad = vec![];
+        for l in &head.logs {
+            if self.log_part(l).is_err() {
+                bad.push(format!("log/{l}"));
+            }
+        }
+        for (name, (root, size)) in &head.files {
+            let pieces = size.div_ceil(PLAIN as u64).max(1);
+            if (0..pieces).any(|i| self.piece(name, i).is_err()) {
+                bad.push(root.clone());
+            }
+        }
+        Ok(bad)
+    }
+
+    /// Puts the whole chat into this log, and its files into this folder. What is damaged is left out and named.
+    pub fn restore(
+        &self,
+        files: &Files,
+        mut go: impl FnMut(u64, u64) -> bool,
+    ) -> Result<(Head, Vec<String>)> {
+        let head = self.head()?.ok_or(CoreError::Missing)?;
+        for l in &head.logs {
+            files.log.apply(&self.log_part(l)?)?;
+        }
+        let names = names_of(&files.log)?;
+        let (mut done, mut bad) = (0, vec![]);
+        for (name, (root, size)) in &head.files {
+            if !files.whole(root)? {
+                let tmp = files.scratch();
+                let made: Result<bool> = (|| {
+                    let mut out = File::create(&tmp)?;
+                    for i in 0..size.div_ceil(PLAIN as u64).max(1) {
+                        out.write_all(&self.piece(name, i)?)?;
+                        if !go(done + i * PLAIN as u64, head.bytes) {
+                            return Ok(false);
+                        }
+                    }
+                    Ok(true)
+                })();
+                match made {
+                    Ok(true) => {
+                        let as_name = names
+                            .get(root)
+                            .cloned()
+                            .unwrap_or_else(|| format!("small/{}", &root[..12]));
+                        let got = files.keep(&tmp, &as_name, crate::files::How::Take)?;
+                        if got.root != *root {
+                            bad.push(root.clone());
+                        }
+                    }
+                    Ok(false) => {
+                        let _ = std::fs::remove_file(&tmp);
+                        return Err(CoreError::Refused("stopped"));
+                    }
+                    Err(e) => {
+                        let _ = std::fs::remove_file(&tmp);
+                        if e.code() == "disk_full" {
+                            return Err(e);
+                        }
+                        bad.push(root.clone());
+                    }
+                }
+            }
+            done += size;
+        }
+        go(head.bytes, head.bytes);
+        Ok((head, bad))
+    }
+}
+
+fn about(name: &[u8], i: u64) -> Vec<u8> {
+    [name, b"/", i.to_string().as_bytes()].concat()
+}
+
+fn sealed_size(size: u64) -> u64 {
+    size + size.div_ceil(PLAIN as u64).max(1) * crate::seal::EXTRA as u64
+}
+
+/// The names files had, so that a restored folder looks as before.
+fn names_of(log: &Log) -> Result<BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+    let db = log.lock();
+    let mut q = db.prepare("SELECT value FROM fields WHERE field='files' AND value<>'null'")?;
+    let mut rows = q.query([])?;
+    while let Some(r) = rows.next()? {
+        for f in crate::thing::files_of(Some(&serde_json::from_str(&r.get::<_, String>(0)?)?)) {
+            if !f.name.is_empty() && f.role == "main" && !f.tree {
+                out.insert(f.root, crate::files::safe_name(&f.name));
+            }
+        }
+    }
+    Ok(out)
+}
+
+impl Engine {
+    fn own_backup(&self) -> Own {
+        std::fs::read(self.dir.join("backup.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+
+    fn keep_own(&self, o: &Own) -> Result<()> {
+        write_private(&self.dir.join("backup.json"), &serde_json::to_vec_pretty(o)?)
+    }
+
+    /// For the page Backup.
+    pub fn backup_state(&self) -> Result<Value> {
+        let o = self.own_backup();
+        if o.folder.is_empty() {
+            return Ok(json!({ "folder": null, "running": Value::Null }));
+        }
+        let there = place(Path::new(&o.folder)).join("keys.json").is_file();
+        let fresh = if there {
+            open_with_key(Path::new(&o.folder), &o.key)
+                .and_then(|b| b.fresh(&self.files))
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        let running = held(&self.backup.now).map(|(a, b)| json!({ "done": a, "of": b }));
+        Ok(json!({
+            "folder": o.folder, "there": there, "at": if o.at > 0 { Some(o.at) } else { None }, "bytes": o.bytes, "away": o.away, "fresh": fresh,
+            "nightly": o.nightly, "words": o.words, "written": o.written, "problem": o.problem, "running": running,
+        }))
+    }
+
+    pub fn backup_set(&self, nightly: Option<bool>, written: Option<bool>) -> Result<()> {
+        let mut o = self.own_backup();
+        o.nightly = nightly.unwrap_or(o.nightly);
+        o.written = written.unwrap_or(o.written);
+        self.keep_own(&o)
+    }
+
+    /// Starts a backup and comes back at once. The first time it makes the keys and gives the words.
+    pub fn backup_run(&self, folder: &str, password: Option<&str>) -> Result<Value> {
+        let mut o = self.own_backup();
+        let mut now = held(&self.backup.now);
+        if now.is_some() {
+            return Ok(json!({ "running": true }));
+        }
+        let at = PathBuf::from(if folder.is_empty() { &o.folder } else { folder });
+        if at.as_os_str().is_empty() || !at.is_dir() {
+            return Err(CoreError::Missing);
+        }
+        if at.starts_with(&self.dir) || at.starts_with(self.files.dir()) {
+            return Err(CoreError::Refused("inside yfme"));
+        }
+        let same = Path::new(&o.folder) == at && !o.key.is_empty();
+        let mut words = None;
+        let b = if same {
+            open_with_key(&at, &o.key)?
+        } else if place(&at).join("keys.json").exists() {
+            // A disk that holds a backup already, of this chat or of an older one.
+            open_with_password(&at, password.unwrap_or(""))?
+        } else {
+            let (b, w) = make(&at, password.unwrap_or(""))?;
+            words = Some(w.clone());
+            o.words = w;
+            b
+        };
+        if !same {
+            o = Own {
+                folder: at.to_string_lossy().into(),
+                key: b.key(),
+                nightly: true,
+                words: if words.is_some() { o.words } else { String::new() },
+                ..Default::default()
+            };
+        }
+        o.problem = None;
+        self.keep_own(&o)?;
+        *now = Some((0, 0));
+        drop(now);
+        self.backup.stop.store(false, Ordering::SeqCst);
+        let me = self.clone();
+        std::thread::Builder::new()
+            .name("backup".into())
+            .spawn(move || me.backup_now(b, o))?;
+        self.refresh();
+        Ok(json!({ "running": true, "words": words }))
+    }
+
+    fn backup_now(&self, b: Backup, mut o: Own) {
+        let wrapped = self.seal.wrapped(&self.log).ok().flatten();
+        let head = Head {
+            device: self.node.name(),
+            key: if wrapped.is_none() {
+                self.seal.key().ok().map(|k| hex(&k))
+            } else {
+                None
+            },
+            wrapped,
+            ..Default::default()
+        };
+        let mut told = Instant::now();
+        let out = b.run(&self.files, head, |a, of| {
+            *held(&self.backup.now) = Some((a, of));
+            if told.elapsed().as_millis() > 400 {
+                told = Instant::now();
+                self.refresh();
+            }
+            !self.backup.stop.load(Ordering::Relaxed)
+        });
+        match out {
+            Ok(h) => {
+                (o.at, o.bytes, o.away, o.problem) = (h.at, h.bytes, h.away, None);
+                let _ = self.settings.set(&self.log, "backup_seen", json!(h.at));
+            }
+            Err(e) => {
+                log::warn!("backup: {}", e.code());
+                o.problem = Some(if e.why() == "stopped" {
+                    "stopped".into()
+                } else {
+                    e.code().into()
+                });
+            }
+        }
+        // What was changed on the page meanwhile stays.
+        let now = self.own_backup();
+        let _ = self.keep_own(&Own {
+            nightly: now.nightly,
+            written: now.written,
+            ..o
+        });
+        *held(&self.backup.now) = None;
+        self.event(json!({ "t": "backed_up", "problem": self.own_backup().problem }));
+        self.refresh();
+    }
+
+    /// Asked every ten minutes: at night, when the disk is there and the last one is from another day.
+    pub fn backup_nightly(&self) -> Result<()> {
+        let o = self.own_backup();
+        if !o.nightly || o.key.is_empty() || held(&self.backup.now).is_some() {
+            return Ok(());
+        }
+        let now = self.log.now();
+        let z = self.habits.read().unwrap_or_else(|e| e.into_inner()).1.clone();
+        let local = z.local(now);
+        let hour = local.rem_euclid(DAY as i64) / 3_600_000;
+        let days = local.div_euclid(DAY as i64) - z.local(o.at).div_euclid(DAY as i64);
+        let due = days >= 1 && (hour < 6 || days >= 2);
+        if due && place(Path::new(&o.folder)).join("keys.json").is_file() {
+            self.backup_run("", None)?;
+        }
+        Ok(())
+    }
+
+    fn open_backup(&self, folder: &str, password: Option<&str>, words: Option<&str>) -> Result<Backup> {
+        let at = Path::new(folder);
+        match (password, words) {
+            (_, Some(w)) if !w.trim().is_empty() => open_with_words(at, w),
+            (Some(p), _) => open_with_password(at, p),
+            _ => Err(CoreError::WrongPassword),
+        }
+    }
+
+    /// What a backup holds, before anything is brought back.
+    pub fn restore_look(&self, folder: &str, password: Option<&str>, words: Option<&str>) -> Result<Value> {
+        let h = self
+            .open_backup(folder, password, words)?
+            .head()?
+            .ok_or(CoreError::Missing)?;
+        let free = crate::files::free_space(&self.files.dir());
+        Ok(
+            json!({ "at": h.at, "things": h.things, "bytes": h.bytes, "files": h.files.len(), "device": h.device, "away": h.away, "free": free }),
+        )
+    }
+
+    /// Brings a chat back from a disk. This device keeps its own key; the others wait on the list for "remove or keep".
+    pub async fn restore(&self, folder: &str, password: Option<&str>, words: Option<&str>) -> Result<Value> {
+        let b = self.open_backup(folder, password, words)?;
+        let own_hidden = self.log.counts()?.hidden;
+        let me = self.clone();
+        let (head, bad) = tokio::task::spawn_blocking(move || {
+            let h = b.head()?.ok_or(CoreError::Missing)?;
+            if own_hidden > 0 {
+                // Two keys for one chat cannot be. Hidden things here are shown first.
+                return Err(CoreError::Refused("hidden things here"));
+            }
+            if crate::files::free_space(&me.files.dir()).is_some_and(|f| f < h.bytes) {
+                return Err(std::io::Error::from(std::io::ErrorKind::StorageFull).into());
+            }
+            let mut told = Instant::now();
+            b.restore(&me.files, |a, of| {
+                if told.elapsed().as_millis() > 300 || a == of {
+                    told = Instant::now();
+                    me.event(json!({ "t": "restoring", "done": a, "of": of }));
+                }
+                !me.backup.stop.load(Ordering::Relaxed)
+            })
+        })
+        .await
+        .map_err(link)??;
+        if let Some(k) = head
+            .key
+            .as_deref()
+            .and_then(unhex)
+            .and_then(|k| <[u8; 32]>::try_from(k).ok())
+        {
+            self.seal.take(k, true)?;
+        } else if head.wrapped.is_some() {
+            // The PIN of the old chat opens it, as before.
+            self.seal.forget();
+        }
+        self.log.add_device(&self.log.me, &self.node.name())?;
+        self.log.set(
+            &format!("device:{}", self.log.me),
+            "kind",
+            json!(self.node.kind()),
+        )?;
+        // The old devices, for "remove or keep".
+        let others: HashSet<String> = self.log.others()?.into_iter().collect();
+        self.settings.set(&self.log, "old_devices", json!(others))?;
+        let me = self.clone();
+        tokio::task::spawn_blocking(move || crate::keep::sweep(&me.files).and_then(|_| me.count_all()))
+            .await
+            .map_err(link)??;
+        self.emit(json!({ "e": "lists" }));
+        self.changed(vec!["all".into()]);
+        Ok(json!({ "things": head.things, "damaged": bad.len(), "devices": others.len() }))
+    }
+
+    /// Writes down anew how much of each thing is here.
+    pub fn count_all(&self) -> Result<()> {
+        let ids: Vec<String> = {
+            let db = self.log.lock();
+            let mut q = db.prepare("SELECT id FROM things WHERE files>0")?;
+            let rows = q.query_map([], |r| r.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        for id in ids {
+            crate::keep::count(&self.files, &id)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    fn chat(dir: &Path, n: usize) -> Arc<Files> {
+        let log = Arc::new(Log::open(&dir.join("log.db"), &format!("dev{n}")).unwrap());
+        Arc::new(Files::new(log, dir.join("files")).unwrap())
+    }
+    fn put(f: &Files, i: usize, bytes: &[u8]) -> String {
+        let id = format!("{i:032x}");
+        let g = f.keep_bytes(bytes, &format!("f{i}.bin")).unwrap();
+        f.log
+            .set_all(&[
+                (id.clone(), "kind".into(), json!("file")),
+                (id.clone(), "at".into(), json!(i + 1)),
+                (id.clone(), "text".into(), json!(format!("walrus {i}"))),
+                (
+                    id.clone(),
+                    "files".into(),
+                    json!([{ "role": "main", "name": format!("f{i}.bin"), "root": g.root, "size": g.size }]),
+                ),
+            ])
+            .unwrap();
+        g.root
+    }
+
+    #[test]
+    fn it_comes_back_as_it_was() {
+        let (d, disk, e) = (
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+        );
+        let a = chat(d.path(), 1);
+        for i in 0..30 {
+            put(&a, i, &vec![i as u8; i * 1000]);
+        }
+        let big = put(
+            &a,
+            99,
+            &(0..PIECE + 777).map(|i| (i % 251) as u8).collect::<Vec<_>>(),
+        );
+        let (b, words) = make(disk.path(), "blue disk").unwrap();
+        assert_eq!(b.fresh(&a).unwrap(), b.fresh(&a).unwrap());
+        b.run(&a, Head::default(), |_, _| true).unwrap();
+        assert_eq!(b.fresh(&a).unwrap(), 0);
+        // Only what is new.
+        put(&a, 200, b"new one");
+        assert_eq!(b.fresh(&a).unwrap(), 7);
+        a.log.set(&format!("{:032x}", 3), "note", json!("later")).unwrap();
+        let h = b.run(&a, Head::default(), |_, _| true).unwrap();
+        assert_eq!((h.logs.len(), h.files.len()), (2, 32));
+        // The disk shows no name and no word.
+        let mut all = vec![];
+        fn walk(d: &Path, all: &mut Vec<PathBuf>) {
+            for x in std::fs::read_dir(d).unwrap().flatten() {
+                if x.path().is_dir() {
+                    walk(&x.path(), all)
+                } else {
+                    all.push(x.path())
+                }
+            }
+        }
+        walk(disk.path(), &mut all);
+        for p in &all {
+            let bytes = std::fs::read(p).unwrap();
+            assert!(
+                !p.to_string_lossy().contains(&big[..12]) && !bytes.windows(6).any(|w| w == b"walrus"),
+                "{p:?}"
+            );
+        }
+        // By password, by words, and not by anything else.
+        assert!(matches!(
+            open_with_password(disk.path(), "Blue disk"),
+            Err(CoreError::WrongPassword)
+        ));
+        assert_eq!(check_words(&words), (vec![], true));
+        let mut typo: Vec<&str> = words.split(' ').collect();
+        typo[4] = "wlrus";
+        assert_eq!(check_words(&typo.join(" ")), (vec![4], false));
+        assert!(matches!(
+            open_with_words(disk.path(), &typo.join(" ")),
+            Err(CoreError::WrongPassword)
+        ));
+        let r = open_with_words(disk.path(), &words.to_uppercase()).unwrap();
+        let n = chat(e.path(), 2);
+        let (_, bad) = r.restore(&n, |_, _| true).unwrap();
+        assert_eq!(
+            (bad.len(), n.log.picture().unwrap() == a.log.picture().unwrap()),
+            (0, true)
+        );
+        assert!(n.whole(&big).unwrap());
+        assert!(n.dir().read_dir().unwrap().count() > 0);
+        // One flipped byte is found and named, and the rest still comes back.
+        let p = b.file(&b.name(&big));
+        let mut x = std::fs::read(&p).unwrap();
+        x[PIECE + 50] ^= 1;
+        std::fs::write(&p, x).unwrap();
+        assert_eq!(b.check().unwrap(), vec![big.clone()]);
+        let f = tempfile::tempdir().unwrap();
+        let n = chat(f.path(), 3);
+        assert_eq!(
+            open_with_password(disk.path(), "blue disk")
+                .unwrap()
+                .restore(&n, |_, _| true)
+                .unwrap()
+                .1,
+            vec![big]
+        );
+        assert!(n.log.picture().unwrap() == a.log.picture().unwrap());
+    }
+
+    #[test]
+    fn stopped_anywhere_the_last_good_one_opens() {
+        let (d, disk) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let a = chat(d.path(), 1);
+        for i in 0..6 {
+            put(&a, i, &vec![i as u8; 20_000]);
+        }
+        let (b, _) = make(disk.path(), "blue disk").unwrap();
+        b.run(&a, Head::default(), |_, _| true).unwrap();
+        let mut last = a.log.picture().unwrap();
+        for turn in 0..100u64 {
+            put(&a, 100 + turn as usize, &vec![turn as u8; 5000 + turn as usize]);
+            let mut left = turn * 7 % 23;
+            let done = b.run(&a, Head::default(), |_, _| {
+                left = left.wrapping_sub(1);
+                left != 0
+            });
+            if done.is_ok() {
+                last = a.log.picture().unwrap();
+            }
+            let t = tempfile::tempdir().unwrap();
+            let n = chat(t.path(), 2);
+            let (_, bad) = b.restore(&n, |_, _| true).unwrap();
+            assert!(bad.is_empty() && n.log.picture().unwrap() == last, "turn {turn}");
+        }
+    }
+}

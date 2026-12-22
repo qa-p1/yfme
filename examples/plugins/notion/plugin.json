@@ -1,0 +1,9 @@
+{
+  "id": "notion",
+  "name": "Notion export",
+  "version": "1.0",
+  "icon": "export",
+  "about": "Puts a note or a link on a page in your Notion.",
+  "permissions": ["net:api.notion.com", "secret:key", "secret:page"],
+  "main": "main.lua"
+}

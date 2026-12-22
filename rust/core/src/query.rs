@@ -169,6 +169,21 @@ impl Log {
         Ok(Page { things, before })
     }
 
+    /// Whether one thing would be in this list.
+    pub fn fits(&self, id: &str, q: &Query) -> Result<bool> {
+        let mut w = filter(q, &self.me);
+        w.args.push(id.to_string().into());
+        let sql = format!(
+            "SELECT 1 FROM things t WHERE {} AND t.id=?{}",
+            w.sql.join(" AND "),
+            w.args.len()
+        );
+        let db = self.lock();
+        let mut s = db.prepare_cached(&sql)?;
+        let found = s.exists(params_from_iter(w.args))?;
+        Ok(found)
+    }
+
     pub fn counts(&self) -> Result<Counts> {
         let db = self.lock();
         let mut out = Counts::default();

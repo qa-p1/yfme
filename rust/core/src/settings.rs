@@ -18,6 +18,8 @@ const SHARED: &[&str] = &[
     "rates",
     "backup_seen",
     "codes_after",
+    "places",
+    "old_devices",
 ];
 
 /// What each setting is until the person changes it.
@@ -34,7 +36,10 @@ fn first(name: &str) -> Value {
         "low_battery" => json!(20),
         "video_size" => json!("1080"),
         "clip_days" => json!(30),
-        "clip_ignore" | "watched" | "albums" | "searches" | "first_done" => json!([]),
+        "clip_ignore" | "watched" | "albums" | "searches" | "first_done" | "places" | "old_devices" => {
+            json!([])
+        }
+        "plugins" => json!({}),
         "lock_after" => json!(60),
         "codes_after" => json!(60),
         "relay" => json!(""),
@@ -129,6 +134,11 @@ impl Settings {
             "shortcuts",
             "codes_after",
             "week_start",
+            "places",
+            "old_devices",
+            "plugins",
+            "backup_seen",
+            "rates",
         ];
         let mut out: Map<String, Value> = NAMES.iter().map(|n| (n.to_string(), self.get(log, n))).collect();
         for (k, v) in crate::held(&self.here).iter() {
