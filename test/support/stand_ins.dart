@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart' show TileCoordinates, TileLayer, T
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/system/camera_box.dart';
 import 'package:yfme/system/open_file.dart';
+import 'package:yfme/system/passing.dart';
 import 'package:yfme/system/paste.dart';
 import 'package:yfme/system/pick.dart';
 import 'package:yfme/system/recorder.dart';
@@ -207,4 +208,28 @@ class FakeTiles extends TileProvider {
 
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) => _square;
+}
+
+/// Keeps what is written in memory. The story reads it back by the first part of its address.
+class FakePassing implements Passing {
+  final files = <String, List<int>>{};
+  final did = <String>[];
+
+  @override
+  Future<DropFile> own(DropFile f) async {
+    did.add('own ${f.path}');
+    return f.copyWith(take: true);
+  }
+
+  @override
+  Future<List<int>> read(Uri at) async =>
+      files[at.pathSegments.first.split('.').first] ?? (throw const AppFailure('no_copy'));
+
+  @override
+  Future<String> write(List<int> bytes, String name) async {
+    // The story takes the letters of an address for the name of a picture.
+    final id = name.endsWith('.png') ? 'map' : 'file${String.fromCharCode(97 + files.length)}';
+    files[id] = bytes;
+    return 'fake:///$id.made/$name';
+  }
 }
