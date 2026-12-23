@@ -10,7 +10,7 @@
 - **Works on it:** notes, drawings, photos, videos and PDFs.
 - **Hands a thing to a friend** with a link that works once.
 
-Nobody counts what you do. yfme connects to your own devices, and to these: the site of a link you drop; the public relays of the iroh project, which help your devices find each other away from home and cannot read anything; Hugging Face, when you turn on a feature that needs a model, like speech into words; the Python package index, for updates of the video saver; OpenStreetMap, when you open a map; and the European Central Bank, once a day after you wrote a sum with two currencies.
+Nobody counts what you do. yfme connects to your own devices, and to these: the site of a link you drop; the public relays and the address service of the iroh project, which help your devices find each other away from home and cannot read anything; Hugging Face, when you turn on a feature that needs a model, like speech into words; the Python package index, for updates of the video saver; OpenStreetMap, when you open a map; the European Central Bank, once a day after you wrote a sum with two currencies; and the hosts a plugin names, if you add a plugin and allow them.
 
 ## Install it
 
@@ -18,11 +18,13 @@ Nobody counts what you do. yfme connects to your own devices, and to these: the 
 |---|---|---|
 | Android 7 or later | `yfme-android-arm64.apk` | Open it and allow your browser to install apps. If it does not fit your phone, take `yfme-android-universal.apk`. |
 | iPhone, iPad, iOS 15 or later | `altstore.json` or `yfme-ios-unsigned.ipa` | See below. |
-| Windows 10 or later | `yfme-windows-setup.exe` | Windows does not know yfme and warns. Press More info, then Run anyway. Without installing: `yfme-windows-x64.zip`. |
+| Windows 11, or Windows 10 with its last update (22H2) | `yfme-windows-setup.exe` | Windows does not know yfme and warns. Press More info, then Run anyway. Without installing: `yfme-windows-x64.zip`. |
 | macOS 13 or later | `yfme-macos.dmg` | Drag yfme into Applications and open it. macOS refuses the first time: System Settings, Privacy and Security, Open Anyway. |
-| Debian, Ubuntu, Mint | `yfme-linux-amd64.deb` | `sudo apt install ./yfme-linux-amd64.deb` |
-| Other Linux | `yfme-linux-x86_64.AppImage` | Allow it to run and open it. It needs mpv and WebKitGTK from your system, and says so when they are missing. To unpack yourself: `yfme-linux-x64.tar.gz`. |
-| A machine without a screen | `yfme-cli-linux-x64.tar.gz`, `yfme-cli-linux-arm64.tar.gz` | `yfme home`, and scan the code it shows. |
+| Debian 12, Ubuntu 22.04, Mint 21, or later | `yfme-linux-amd64.deb` | `sudo apt install ./yfme-linux-amd64.deb` |
+| Other Linux as new as those | `yfme-linux-x86_64.AppImage` | Allow it to run and open it. It needs mpv and WebKitGTK from your system, and says so when they are missing. To unpack yourself: `yfme-linux-x64.tar.gz`. |
+| A Linux machine without a screen | `yfme-cli-linux-x64.tar.gz`, `yfme-cli-linux-arm64.tar.gz` | Run `yfme home`, and scan the code it shows. More in the README inside. |
+
+The apps for Windows and Linux are for 64-bit Intel and AMD processors. For ARM, like a Raspberry Pi, there is the program without a window.
 
 **iPhone and iPad.** Apple lets an app from outside its store in only with your own Apple ID; a free one is enough. In AltStore or SideStore add this source: `https://github.com/qa-p1/yfme/releases/latest/download/altstore.json`. Or open the `.ipa` with Sideloadly. Keep the app's extensions when the tool asks: they are the share sheet, the keyboard and the widgets. With a free Apple ID it has to be renewed every 7 days, and yfme uses 4 of the 10 app ids that Apple gives each week.
 
