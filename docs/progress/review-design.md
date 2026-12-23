@@ -70,8 +70,10 @@ so lists are longer. Pink is mixed from the kit's colours, which have none. Time
 - **A page kept what it showed before** when its address changed to another thing or tab. It begins anew now; the library keeps its words.
 - **Large letters.** Names of sliders were cut (`SliderRow`), words beside a button broke into single syllables (`ButtonRow`), numbers in the
   sidebar pushed the names out.
-- **Waiting.** Eight pages were blank for as long as the answer took. After 0.4 s they show that they read (`Waiting`).
+- **Waiting.** Ten pages were blank for as long as the answer took. After 0.4 s they show that they read (`Waiting`).
 - **Failed is not gone.** A thing that could not be read was said to be removed (`NoThing`).
 - **Ink in the dark** could not be seen among the colours of the pen.
 
-Looked for and not found: empty callbacks, `TODO`, `FIXME`, "coming soon", `UnimplementedError`, exclamation marks, "please", "sorry", dashes.
+Searched for in our own code: `TODO`, `FIXME`, "coming soon", "not implemented", exclamation marks, "please", "sorry" and dashes on the screen.
+None, but for a comment of Flutter's Linux template and code that a tool writes; the bundled QuickJS has its own. The empty callbacks in `lib`
+swallow a click or a key on purpose (`picker.dart`, `drop_box.dart`, `note.dart`, `pen_canvas.dart`) or belong to a sidebar list that is empty.
