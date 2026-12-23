@@ -533,3 +533,188 @@ async fn exports_phones_and_addresses() {
     let p = picture(&d.path().join("page.png"), 300, 400);
     assert!(a.ask("scan_page", json!({ "path": p })).await["path"].is_string());
 }
+
+/// iPhones, Macs and Windows have a reader of their own that knows more alphabets. The app asks it, once for each picture.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_systems_own_reader_is_asked_once() {
+    let a = app_on("Mac", "macos").await;
+    let at = |n: &str| a.dir.path().join(n);
+    let photo = a
+        .drop(json!({ "kind": "photo", "files": [{ "path": picture(&at("a.png"), 60, 40) }] }))
+        .await;
+    a.wait("asked", || !a.events("words_wanted").is_empty()).await;
+    let r = a.ask("to_read", json!({})).await;
+    assert_eq!(
+        (r["thing"].as_str(), r["pdf"].as_bool()),
+        (Some(photo.as_str()), Some(false))
+    );
+    assert!(Path::new(r["path"].as_str().unwrap()).is_file());
+    let line = |t: &str| json!([{ "text": t, "box": [0.1, 0.2, 0.3, 0.1] }]);
+    let read = |id: &str, t: &str| json!({ "t": "read", "thing": id, "lines": line(t) });
+    a.run(read(&photo, "Привет, мир")).await.unwrap();
+    assert_eq!(a.thing(&photo).await["f"]["read"], "Привет, мир");
+    let b = a.ask("boxes", json!({ "thing": photo })).await;
+    assert_eq!(b["lines"].as_array().unwrap().len(), 1);
+    assert_eq!(a.ask("to_read", json!({})).await["thing"], json!(null), "once");
+    // Less than what stands there is not taken.
+    a.run(read(&photo, "Прив")).await.unwrap();
+    assert_eq!(a.thing(&photo).await["f"]["read"], "Привет, мир");
+
+    // The pages of a scan. A text file needs nobody.
+    std::fs::write(at("b.txt"), "plain words that need no reader").unwrap();
+    let text = a
+        .drop(json!({ "kind": "file", "files": [{ "path": at("b.txt") }] }))
+        .await;
+    a.until("the text", &text, |t| t["f"]["read"].is_string()).await;
+    let scan = a
+        .drop(json!({ "kind": "scan", "files": [{ "path": pdf(&at("c.pdf"), 1) }] }))
+        .await;
+    a.until("the scan", &scan, |t| t["f"]["job/words"]["done"].is_u64())
+        .await;
+    let r = a.ask("to_read", json!({})).await;
+    assert_eq!(
+        (r["thing"].as_str(), r["pdf"].as_bool()),
+        (Some(scan.as_str()), Some(true))
+    );
+    // Hidden meanwhile: it is not asked for, and what was read is not written down.
+    a.run(json!({ "t": "lock.pin", "pin": "2580" })).await.unwrap();
+    a.run(json!({ "t": "hide", "ids": [scan] })).await.unwrap();
+    assert_eq!(a.ask("to_read", json!({})).await["thing"], json!(null));
+
+    // Another picture in the same thing is another picture.
+    a.run(json!({ "t": "edit.keep", "thing": photo, "path": picture(&at("d.png"), 50, 50), "name": "d.png", "version": true }))
+        .await
+        .unwrap();
+    a.until("read again", &photo, |t| t["f"]["job/words"]["done"].is_u64())
+        .await;
+    assert_eq!(a.ask("to_read", json!({})).await["thing"], json!(photo));
+    a.run(json!({ "t": "setting", "name": "words", "value": false }))
+        .await
+        .unwrap();
+    assert_eq!(
+        a.ask("to_read", json!({})).await["thing"],
+        json!(null),
+        "switched off"
+    );
+
+    let l = app("Desk PC").await;
+    let id = l
+        .drop(json!({ "kind": "photo", "files": [{ "path": picture(&at("e.png"), 60, 40) }] }))
+        .await;
+    l.until("read", &id, |t| t["f"]["job/words"]["done"].is_u64())
+        .await;
+    assert_eq!(
+        l.ask("to_read", json!({})).await["thing"],
+        json!(null),
+        "Linux has none"
+    );
+}
+
+/// "Put new recipes here": asked until three were taken, and then by itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn new_things_go_into_the_collection_they_suit() {
+    let a = app("Desk PC").await;
+    let means = |id: &str, v: [f32; 3]| {
+        let l = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        let v = yfme_core::jobs::meaning::pack(&v.map(|x| x / l));
+        let db = a.core.log.lock_for_tests();
+        db.execute(
+            "INSERT OR REPLACE INTO vectors VALUES(?1,0,'meaning',?2)",
+            rusqlite::params![id, v],
+        )
+        .unwrap();
+    };
+    let coll = a
+        .run(json!({ "t": "coll.put", "fields": { "name": "Recipes" } }))
+        .await
+        .unwrap();
+    let coll = coll.as_str().unwrap().to_string();
+    let inside = format!("in/{coll}");
+    let mut old = vec![];
+    for i in 0..5 {
+        let id = a
+            .drop(json!({ "text": format!("recipe {i}"), "collections": if i < 4 { vec![&coll] } else { vec![] } }))
+            .await;
+        means(&id, [1.0, 0.1 * i as f32, 0.0]);
+        old.push(id);
+    }
+    a.run(json!({ "t": "coll.put", "id": coll, "fields": { "auto": true } }))
+        .await
+        .unwrap();
+    a.core.jobs.sort_in(&a.core, &old[4]).unwrap();
+    assert_eq!(
+        a.thing(&old[4]).await["f"]["fits"],
+        json!(null),
+        "it was there before"
+    );
+    tokio::time::sleep(Duration::from_millis(5)).await;
+
+    let other = a.drop(json!({ "text": "a train ticket" })).await;
+    means(&other, [0.0, 0.0, 1.0]);
+    a.core.jobs.sort_in(&a.core, &other).unwrap();
+    assert_eq!(a.thing(&other).await["f"]["fits"], json!(null));
+
+    let waiting = || async { a.ask("fits", json!({ "collection": coll })).await["things"].clone() };
+    for i in 0..5 {
+        let id = a.drop(json!({ "text": format!("new recipe {i}") })).await;
+        means(&id, [1.0, 0.15, 0.0]);
+        a.core.jobs.sort_in(&a.core, &id).unwrap();
+        let t = a.thing(&id).await;
+        if i == 4 {
+            assert_eq!(t["f"][&inside], json!(true), "three were taken");
+            assert_eq!(waiting().await, json!([]));
+            break;
+        }
+        assert_eq!(t["f"][&inside], json!(null), "{i}");
+        assert_eq!(waiting().await[0]["id"], json!(id));
+        // The second is refused, and it is not asked again.
+        let said = if i == 1 {
+            json!({ "fits": false })
+        } else {
+            json!({ (inside.clone()): true })
+        };
+        a.run(json!({ "t": "put", "thing": id, "fields": said }))
+            .await
+            .unwrap();
+        a.core.jobs.sort_in(&a.core, &id).unwrap();
+        assert_eq!(waiting().await, json!([]), "{i}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_hears_of_one_copy_once_and_of_an_old_backup() {
+    let a = app("Desk PC").await;
+    let note = || a.core.state()["settings"]["note"].clone();
+    let ahead = |days: u64| a.core.log.now() + days * DAY;
+    a.core.backup_note(ahead(30)).unwrap();
+    assert_eq!(note(), json!(null), "there is nothing to lose yet");
+    a.drop(json!({ "text": "the only one" })).await;
+    a.core.backup_note(ahead(6)).unwrap();
+    assert_eq!(note(), json!(null));
+    a.core.backup_note(ahead(8)).unwrap();
+    assert_eq!(note(), json!("one_copy"));
+    a.run(json!({ "t": "setting", "name": "note", "value": null }))
+        .await
+        .unwrap();
+    a.core.backup_note(ahead(100)).unwrap();
+    assert_eq!(note(), json!(null), "once");
+
+    let now = a.core.log.now();
+    a.run(json!({ "t": "setting", "name": "backup_seen", "value": now }))
+        .await
+        .unwrap();
+    // The note about one copy counts from now, as told a hundred days ahead would.
+    a.run(json!({ "t": "setting", "name": "note_at", "value": now }))
+        .await
+        .unwrap();
+    a.core.backup_note(ahead(13)).unwrap();
+    assert_eq!(note(), json!(null));
+    a.core.backup_note(ahead(15)).unwrap();
+    assert_eq!(note(), json!("old_backup"));
+    // A new backup takes it away, also one that another device made.
+    a.run(json!({ "t": "setting", "name": "backup_seen", "value": ahead(15) }))
+        .await
+        .unwrap();
+    a.core.backup_note(ahead(16)).unwrap();
+    assert_eq!(note(), json!(null));
+}

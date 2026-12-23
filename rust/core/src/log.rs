@@ -95,6 +95,7 @@ impl Log {
              CREATE TABLE IF NOT EXISTS fields(item TEXT, field TEXT, hlc INTEGER, dev TEXT, value TEXT,
                PRIMARY KEY(item, field)) WITHOUT ROWID;
              CREATE INDEX IF NOT EXISTS f_on ON fields(field, item) WHERE field>='on/' AND field<'on0';
+             CREATE INDEX IF NOT EXISTS f_fits ON fields(value, item) WHERE field='fits';
              CREATE TABLE IF NOT EXISTS things(id TEXT PRIMARY KEY, kind TEXT, at INTEGER, by TEXT, seq INTEGER,
                to_ TEXT, hidden INTEGER, removed INTEGER, pinned INTEGER, starred INTEGER, opened INTEGER, size INTEGER,
                host TEXT, name TEXT, ext TEXT, until_ INTEGER, opens INTEGER, files INTEGER) WITHOUT ROWID;

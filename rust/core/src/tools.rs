@@ -138,6 +138,14 @@ impl Engine {
         Ok(())
     }
 
+    /// Whether the picker may paste into the app below.
+    fn may_paste(&self, _ask: bool) -> bool {
+        #[cfg(all(feature = "desk", not(any(target_os = "android", target_os = "ios"))))]
+        return !crate::node::offline() && crate::clip::system::may_paste(_ask);
+        #[cfg(not(all(feature = "desk", not(any(target_os = "android", target_os = "ios")))))]
+        false
+    }
+
     pub(crate) fn set_shortcuts(&self) -> Result<Value> {
         #[cfg(all(feature = "desk", not(any(target_os = "android", target_os = "ios"))))]
         {
@@ -522,6 +530,9 @@ impl Engine {
                 .hear_so_far(self, Path::new(&s("path")), n("from").unwrap_or(0))?,
             "copy" => json!(self.copy_of(&s("thing"), a.get("plain") == Some(&json!(true)))?),
             "boxes" => self.boxes_of(&s("thing"))?,
+            "may_paste" => json!({ "may": self.may_paste(a.get("ask") == Some(&json!(true))) }),
+            // For the app, which hands it to the system's own reader.
+            "to_read" => self.jobs.to_read(self)?.unwrap_or(json!({ "thing": null })),
             "wave" => {
                 let t = self.thing(&s("thing"))?.ok_or(CoreError::Missing)?;
                 let (p, _) = match t.files().iter().find(|f| f.role == "sound") {
@@ -538,6 +549,7 @@ impl Engine {
                 let all = self.jobs.suits(self, &s("thing"))?;
                 json!({ "collection": all.first().map(|c| &c.0) })
             }
+            "fits" => json!({ "things": self.jobs.fits(self, &s("collection"))? }),
             // Pictures: what the steps make of it, in a file for the page to show before it is kept.
             "edit_picture" => {
                 let steps: Vec<Step> = serde_json::from_value(a.get("steps").cloned().unwrap_or(json!([])))?;

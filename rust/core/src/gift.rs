@@ -249,7 +249,8 @@ impl Engine {
                 k.path
             };
             // Where a photo was taken is nobody's business but the person's.
-            let clean = matches!(mime_of(&f.name), "image/jpeg" | "image/png" | "image/webp")
+            let clean = mime_of(&f.name)
+                .starts_with("image/")
                 .then(|| crate::image_tools::without_place(&path).ok().flatten())
                 .flatten();
             let path = match clean {
