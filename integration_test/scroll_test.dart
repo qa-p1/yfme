@@ -27,8 +27,6 @@ void main() {
     await app.until(() => find.textContaining('number').evaluate().isNotEmpty, 'the chat');
     final opened = watch.elapsedMilliseconds;
     await app.rest(2000);
-    await app.tap(find.textContaining('Show'));
-    await app.rest(1000);
 
     final frames = <double>[];
     void note(List<FrameTiming> all) =>

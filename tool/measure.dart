@@ -12,6 +12,7 @@ Future<void> main(List<String> args) async {
   final things = numbers.isEmpty ? '100000' : numbers.first;
   final megabytes = numbers.length < 2 ? '1024' : numbers[1];
   final m = await _core(things, megabytes);
+  stdout.writeln(jsonEncode(m)); // they are there even when the app does not run here
   final app = args.contains('--app') ? await _app(things) : const <String, Object?>{};
 
   double at(String name, [String what = 'p95']) => switch (m[name] ?? app[name]) {
@@ -107,5 +108,5 @@ Map<String, Object?> _last(String out, ProcessResult r, String Function(String) 
   for (final l in const LineSplitter().convert(out).reversed.map(json)) {
     if (l.startsWith('{')) return jsonDecode(l) as Map<String, Object?>;
   }
-  throw StateError('It gave no numbers (exit code ${r.exitCode}).\n${r.stderr}');
+  throw StateError('It gave no numbers (exit code ${r.exitCode}).\n${r.stdout}\n${r.stderr}');
 }
