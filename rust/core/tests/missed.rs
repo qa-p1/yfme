@@ -178,7 +178,7 @@ async fn what_is_pinned_stays_when_its_time_has_come() {
         .await
         .unwrap();
     let gone = a.core.log.blank(a.core.log.now() + 120_000).unwrap();
-    assert_eq!(gone, [goes.clone()]);
+    assert_eq!(gone, std::slice::from_ref(&goes));
     assert_eq!(a.thing(&kept).await["f"]["text"], "the code of the gate");
     assert!(a.thing(&goes).await["f"].get("text").is_none_or(Value::is_null));
 }
