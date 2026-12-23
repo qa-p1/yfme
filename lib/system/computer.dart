@@ -22,6 +22,9 @@ abstract interface class ComputerWays {
   String? get noRightClick;
   Future<bool> get rightClick;
   Future<void> setRightClick({required bool on});
+
+  /// What to write in a terminal that does not know `yfme`. Null where every terminal knows it, and on phones.
+  String? get commandLine;
 }
 
 final computerProvider = Provider<ComputerWays>((ref) => SystemComputer());
@@ -96,6 +99,13 @@ class SystemComputer implements ComputerWays {
       _system == 'windows' ? 'yfme.exe' : 'yfme',
     ]),
   );
+
+  @override
+  String? get commandLine {
+    if (!can || _system == 'linux' && _app.startsWith('/usr/')) return null;
+    final at = _env['APPIMAGE'] ?? cli;
+    return at.contains(' ') ? '"$at"' : at;
+  }
 
   @override
   String? get noRightClick => !can

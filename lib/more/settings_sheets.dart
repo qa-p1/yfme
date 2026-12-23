@@ -100,7 +100,6 @@ class _VideoSheet extends ConsumerWidget {
     final p = context.yf;
     final size = ref.now((s) => str(s.settings['video_size']));
     final sound = ref.now((s) => s.on('sound_only'));
-    // Not in the core's list of settings, so it can be missing. Then it is on.
     final words = ref.now((s) => s.settings['save_captions'] != false);
     return Column(
       mainAxisSize: MainAxisSize.min,

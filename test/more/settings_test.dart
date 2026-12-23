@@ -25,6 +25,8 @@ class FakeComputer implements ComputerWays {
   @override
   bool can = true;
   @override
+  String? commandLine;
+  @override
   bool startsUp = true;
   @override
   String? noRightClick;

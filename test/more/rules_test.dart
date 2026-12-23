@@ -8,6 +8,7 @@ import 'package:yfme/more/plugins.dart';
 import 'package:yfme/more/rule_when_sheet.dart';
 import 'package:yfme/more/rules.dart';
 import 'package:yfme/system/albums.dart';
+import 'package:yfme/system/computer.dart';
 import 'package:yfme/system/folders.dart';
 import 'package:yfme/system/pick.dart';
 import 'package:yfme/system/plugin_keys.dart';
@@ -421,6 +422,21 @@ void main() {
     await tap(t, find.text('Command line'));
     await tap(t, iconButton('Copy yfme find invoice'));
     expect(copied, ['yfme find invoice']);
+  });
+
+  testWidgets('a terminal that does not know yfme gets the whole path', (t) async {
+    final copied = watchCopies(t);
+    const at = '/Applications/yfme.app/Contents/Resources/bin/yfme';
+    overrides.add(
+      computerProvider.overrideWithValue(
+        SystemComputer(system: 'macos', app: '/Applications/yfme.app/Contents/MacOS/yfme'),
+      ),
+    );
+    core = ToldCore(on: 'pc');
+    await open(t, size: wide);
+    await tap(t, find.text('Command line'));
+    await tap(t, iconButton('Copy $at'));
+    expect(copied, [at]);
   });
 }
 
