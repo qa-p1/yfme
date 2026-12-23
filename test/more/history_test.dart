@@ -4,9 +4,11 @@ import 'package:yf_kit/yf_kit.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/more/history.dart';
 import 'package:yfme/more/versions.dart';
+import 'package:yfme/system/open_file.dart';
 
 import '../support/pump.dart';
 import '../support/shots.dart';
+import '../support/stand_ins.dart';
 import '../support/told.dart';
 
 /// Older versions cannot be read.
@@ -19,12 +21,17 @@ class NoVersions extends ToldCore {
 
 void main() {
   late ToldCore core;
-  setUp(() => core = ToldCore());
+  late FakeOpener opener;
+  setUp(() {
+    core = ToldCore();
+    opener = FakeOpener();
+  });
 
   Future<void> open(WidgetTester t, {String? thing}) => pumpScreen(
     t,
     behind(HistoryPage(thing: thing)),
     core: core,
+    overrides: [fileOpenerProvider.overrideWithValue(opener)],
     size: const Size(390, 1100),
   );
 
@@ -133,6 +140,11 @@ void main() {
     await settle(t);
     expect(find.textContaining('Speech.docx, '), findsOneWidget);
     expect(find.text('Compared to now'), findsNothing);
+    await tapText(t, 'See this one');
+    await tapText(t, 'See the one of now');
+    expect(opener.did, hasLength(2));
+    expect(opener.did.toSet(), hasLength(2));
+    expect(opener.did.first, allOf(startsWith('link '), endsWith('Speech.docx')));
   });
 
   testWidgets('nothing there, and a core that cannot say', (t) async {

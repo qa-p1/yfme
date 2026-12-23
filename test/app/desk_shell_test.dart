@@ -6,6 +6,7 @@ import 'package:yfme/core/core_api.dart';
 import 'package:yfme/desk/picker.dart';
 import 'package:yfme/system/screenshot.dart';
 import 'package:yfme/system/windows.dart';
+import 'package:yfme/ui/kind.dart';
 
 import '../support/fake_desk.dart';
 import '../support/fake_window.dart';
@@ -187,5 +188,15 @@ void main() {
     expect(find.byType(PickerPage), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     expect(small.did, ['hide']);
+  });
+
+  testWidgets('a computer that is made the Home device says that it has a screen, once', (t) async {
+    await open(t);
+    expect(core.told.whereType<Wants>(), isEmpty);
+    await core.run(MakeHome(core.now.me.id));
+    await settle(t);
+    await settle(t);
+    expect(core.told.whereType<Wants>().single.toJson(), containsPair('what', 'screen'));
+    expect(core.now.me.hasScreen, isTrue);
   });
 }

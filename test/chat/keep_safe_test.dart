@@ -1,11 +1,9 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yfme/chat/chat.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake_core.dart';
 
 import '../support/pump.dart';
-import '../support/told.dart';
 
 const _one = 'All of this is on one device only.';
 

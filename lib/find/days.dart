@@ -4,11 +4,9 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
-import '../ui/kind.dart';
 import '../ui/long_page.dart';
 import '../ui/old_card.dart';
 import '../ui/say.dart';
-import '../ui/thing_picture.dart';
 import '../ui/waiting.dart';
 import 'tiles.dart';
 

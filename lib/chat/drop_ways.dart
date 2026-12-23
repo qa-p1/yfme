@@ -7,7 +7,9 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/albums.dart';
 import '../system/camera_box.dart';
+import '../system/camera_roll.dart';
 import '../system/next_drop.dart';
 import '../system/pick.dart';
 import '../system/screen_recorder.dart';
@@ -138,14 +140,15 @@ Future<bool> _camera(BuildContext context, WidgetRef ref, String note) async {
 Future<bool> _screen(BuildContext context, WidgetRef ref, String note) async {
   final way = await ref.read(screenWayProvider.future);
   if (!context.mounted) return false;
+  final next = ref.read(nextDropProvider);
+  final into = next.on(Drop(note: note.trim().isEmpty ? null : note.trim()));
   if (way == ScreenWay.system) {
-    await showYfSheet<void>(context, builder: (_) => const _SystemScreen());
+    await showYfSheet<void>(context, builder: (_) => _SystemScreen(into));
     return false;
   }
-  final next = ref.read(nextDropProvider);
-  await ref
-      .read(screenRecordingProvider.notifier)
-      .start(next.on(Drop(note: note.trim().isEmpty ? null : note.trim())));
+  await ref.read(screenRecordingProvider.notifier).start(into);
+  // The choice was for the film. A hidden one needs yfme unlocked until it is there.
+  if (!next.isPlain && !next.hide) ref.read(nextDropProvider.notifier).clear();
   return true;
 }
 
@@ -374,19 +377,58 @@ class _ContactSheetState extends State<_ContactSheet> {
 }
 
 /// Where only the system may record the screen.
-class _SystemScreen extends ConsumerWidget {
-  const _SystemScreen();
+class _SystemScreen extends ConsumerStatefulWidget {
+  const _SystemScreen(this.into);
+
+  /// How the film goes into the chat.
+  final Drop into;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SystemScreen> createState() => _SystemScreenState();
+}
+
+class _SystemScreenState extends ConsumerState<_SystemScreen> {
+  bool _refused = false;
+
+  /// An iPhone puts the film among the photos, where yfme looks for it when it is opened again.
+  Future<void> _wait() async {
+    try {
+      await ref.read(cameraRollProvider)?.awaitScreen(widget.into);
+      if (mounted) Navigator.of(context).pop();
+    } on AppFailure catch (e) {
+      if (!mounted) return;
+      if (e.code != 'no_permission') return showFailure(context, e);
+      setState(() => _refused = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.yf;
     final iphone = ref.now((s) => s.me.kind == DeviceKind.iphone || s.me.kind == DeviceKind.ipad);
     return _Sheet(
       title: 'Record the screen',
       text: iphone ? 'Start it from Control Centre. It lands here when you stop.' : 'This desktop lets only its own recorder see the screen. Drop the film here when it is done.',
       children: [
-        if (iphone)
-          YfPrimaryButton(label: 'Got it', onTap: () => Navigator.of(context).pop())
-        else
+        if (iphone && _refused) ...[
+          Text(
+            'yfme may not see your photos, so it cannot take the film from there. Share it to yfme from Photos, or '
+            'allow it to see all of them.',
+            style: YfType.body.copyWith(color: p.warn),
+          ),
+          YfPrimaryButton(
+            label: 'Open the settings',
+            icon: Ph.gearSix,
+            onTap: () => ref.read(albumsProvider).openSettings().ignore(),
+          ),
+          YfQuietButton(label: 'I will share it', onTap: () => Navigator.of(context).pop()),
+        ] else if (iphone) ...[
+          Text(
+            'The film is saved to Photos, so yfme asks to see them. It takes only this film, when you open yfme again.',
+            style: YfType.body.copyWith(color: p.inkSoft),
+          ),
+          YfPrimaryButton(label: 'Got it', onTap: () => _wait().ignore()),
+        ] else
           YfPrimaryButton(
             label: 'Open the recorder',
             icon: Ph.monitorPlay,

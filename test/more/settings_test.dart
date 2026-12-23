@@ -9,6 +9,7 @@ import 'package:yfme/more/keys_sheet.dart';
 import 'package:yfme/more/settings.dart';
 import 'package:yfme/system/about_app.dart';
 import 'package:yfme/system/computer.dart';
+import 'package:yfme/system/disk_lock.dart';
 import 'package:yfme/system/pick.dart';
 import 'package:yfme/system/site_keeper.dart';
 
@@ -383,5 +384,30 @@ void main() {
         expect(find.text(route), findsOneWidget);
       }
     });
+  });
+
+  group('a disk that is not encrypted', () {
+    Future<void> on(WidgetTester t, bool? locked) async {
+      core = ToldCore(on: 'pc');
+      overrides = [
+        ...overrides,
+        diskLockedProvider.overrideWith((ref) async => locked),
+        diskLockProvider.overrideWithValue(DiskLock(system: 'linux')),
+      ];
+      await wide(t);
+      await settle(t);
+    }
+
+    testWidgets('is said on a computer, with what helps', (t) async {
+      await on(t, false);
+      await tapText(t, 'This disk is not encrypted');
+      expect(find.textContaining('Windows'), findsWidgets);
+    });
+    for (final locked in [true, null]) {
+      testWidgets('nothing is said when it is $locked', (t) async {
+        await on(t, locked);
+        expect(find.text('This disk is not encrypted'), findsNothing);
+      });
+    }
   });
 }

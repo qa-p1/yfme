@@ -7,6 +7,7 @@ import 'package:yfme/chat/drop.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake_core.dart';
 import 'package:yfme/system/camera_box.dart';
+import 'package:yfme/system/camera_roll.dart';
 import 'package:yfme/system/next_drop.dart';
 import 'package:yfme/system/paste.dart';
 import 'package:yfme/system/pick.dart';
@@ -16,12 +17,21 @@ import '../support/checks.dart';
 import '../support/pump.dart';
 import '../support/stand_ins.dart';
 
+class _Roll extends Fake implements CameraRoll {
+  bool may = true;
+  final waits = <Drop>[];
+  @override
+  Future<void> awaitScreen(Drop into) async =>
+      may ? waits.add(into) : throw const AppFailure('no_permission');
+}
+
 void main() {
   late FakeCore core;
   late FakePicker picker;
   late FakeCamera camera;
   late FakeScreenRecorder screen;
   late FakePaste paste;
+  late _Roll roll;
 
   setUp(() {
     core = FakeCore.full();
@@ -29,6 +39,7 @@ void main() {
     camera = FakeCamera();
     screen = FakeScreenRecorder();
     paste = FakePaste();
+    roll = _Roll();
   });
 
   List<Object> stand() => [
@@ -36,6 +47,7 @@ void main() {
     cameraProvider.overrideWithValue(camera),
     screenRecorderProvider.overrideWithValue(screen),
     pasteProvider.overrideWithValue(paste),
+    cameraRollProvider.overrideWithValue(roll),
   ];
 
   Future<void> show(WidgetTester t, {String? way, Widget? page}) => pumpScreen(
@@ -169,6 +181,21 @@ void main() {
     await show(t);
     await tap(t, 'Record screen');
     expect(find.text('Start it from Control Centre. It lands here when you stop.'), findsOneWidget);
+    await tap(t, 'Got it');
+    expect(roll.waits, hasLength(1));
+    expect(find.text('Got it'), findsNothing);
+  });
+
+  testWidgets('an iPhone that may not see the photos says what helps', (t) async {
+    screen.how = ScreenWay.system;
+    roll.may = false;
+    core.become((s) => s.copyWith(me: s.me.copyWith(kind: DeviceKind.iphone)));
+    await show(t);
+    await tap(t, 'Record screen');
+    await tap(t, 'Got it');
+    expect(find.textContaining('Share it to yfme from Photos'), findsOneWidget);
+    await tap(t, 'I will share it');
+    expect(find.textContaining('Share it to yfme from Photos'), findsNothing);
   });
 
   testWidgets('what this device cannot do is not there', (t) async {

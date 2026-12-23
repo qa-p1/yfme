@@ -39,6 +39,14 @@ class _Photos implements PhotoRoll {
   Future<bool> get allowed async => may;
   @override
   Future<List<RollItem>> since(String album, DateTime since) async => albums[album] ?? const [];
+  final films = <RollItem>[];
+  @override
+  Future<void> ask() async => may ? null : throw const AppFailure('no_permission');
+  @override
+  Future<List<RollItem>> screens(DateTime since) async => [
+    for (final f in films)
+      if (!f.at.isBefore(since)) f,
+  ];
   @override
   void watch(VoidCallback changed) => this.changed = changed;
   @override
@@ -151,5 +159,52 @@ void main() {
     await r.look();
     expect(core.names, ['c.jpg', 'cloud.jpg']);
     r.stop();
+  });
+
+  group('the screen of an iPhone', () {
+    RollItem film(String id, DateTime at) => RollItem(
+      id: id,
+      at: at,
+      file: () async => DropFile(path: '/tmp/$id.mp4', name: '$id.mp4', take: true),
+    );
+
+    testWidgets('the newest film comes once, also after a new start, as it was chosen', (t) async {
+      await choose(['camera']);
+      photos.films.add(film('before', at(-5)));
+      final first = roll()..start();
+      await t.pump();
+      await first.awaitScreen(const Drop(note: 'A bug', to: 'pc'));
+      await first.look();
+      expect(core.dropped, isEmpty);
+      first.stop();
+
+      photos.films.addAll([film('one', at(1)), film('two', at(2))]);
+      // It lies in a chosen album too.
+      photos.albums['camera'] = [photos.films.last];
+      final r = roll()..start();
+      await t.pump();
+      expect(core.names, ['two.mp4']);
+      final d = core.dropped.single;
+      expect((d.kind, d.title, d.note, d.to), ('video', 'Screen recording', 'A bug', 'pc'));
+      photos.films.add(film('three', at(3)));
+      await r.look();
+      expect(core.names, ['two.mp4']);
+      r.stop();
+    });
+
+    testWidgets('not without the permission, and not for ever', (t) async {
+      final r = roll()..start();
+      await t.pump();
+      photos.may = false;
+      await expectLater(r.awaitScreen(const Drop()), throwsA(isA<AppFailure>()));
+      photos.may = true;
+      await r.awaitScreen(const Drop());
+      Clock.stop(at(25 * 60));
+      photos.films.add(film('late', at(1)));
+      await r.look();
+      expect(core.dropped, isEmpty);
+      expect(memory.kept, isNot(contains('screen')));
+      r.stop();
+    });
   });
 }

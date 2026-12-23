@@ -4,8 +4,10 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/open_file.dart';
 import '../ui/amounts.dart';
 import '../ui/say.dart';
+import '../ui/thing_picture.dart';
 
 /// The older versions of one thing: see, compare, bring back.
 Future<void> showVersions(BuildContext context, String thing) =>
@@ -137,13 +139,39 @@ class _VersionsSheetState extends ConsumerState<VersionsSheet> {
               else
                 SelectableText(text, style: YfType.body.copyWith(color: p.ink)),
             ] else
-              for (final f in files.where((f) => f.role == 'main'))
+              for (final f in files.where((f) => f.role == 'main')) ...[
+                if (f.mime.startsWith('image/'))
+                  ThingPicture(f, kind: 'photo', height: 220, fit: BoxFit.contain),
                 Text(
                   t?.main == null || f.total == t!.main!.total
                       ? '${f.name}, ${sizeText(f.total)}'
                       : '${f.name}, ${sizeText(f.total)}. Now it has ${sizeText(t.main!.total)}.',
                   style: YfType.body.copyWith(color: p.inkSoft),
                 ),
+                // Side by side with the one of now, each in its own app.
+                if (!f.tree)
+                  Row(
+                    spacing: YfSpace.s,
+                    children: [
+                      Expanded(
+                        child: YfQuietButton(
+                          label: 'See this one',
+                          icon: Ph.eye,
+                          onPage: true,
+                          onTap: () => _see(f),
+                        ),
+                      ),
+                      if (t?.main != null)
+                        Expanded(
+                          child: YfQuietButton(
+                            label: 'See the one of now',
+                            onPage: true,
+                            onTap: () => _see(t!.main!),
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
             YfQuietButton(
               label: 'Bring this one back',
               icon: Ph.arrowCounterClockwise,
@@ -154,6 +182,15 @@ class _VersionsSheetState extends ConsumerState<VersionsSheet> {
         ],
       ),
     );
+  }
+
+  /// Over yfme's own address, which also brings in what is not on this device.
+  Future<void> _see(FileRef f) async {
+    try {
+      await ref.read(fileOpenerProvider).link(ref.read(coreProvider).file(f.root, f.name));
+    } on Object catch (e) {
+      if (mounted) showFailure(context, e);
+    }
   }
 
   Future<void> _back(String version) async {

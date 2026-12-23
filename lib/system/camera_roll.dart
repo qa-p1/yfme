@@ -15,6 +15,8 @@ import '../core/log.dart';
 // New photos and videos of the albums that were chosen in Rules go into the chat by themselves, each one once. The albums are
 // the setting `albums` of this device: `[{id, name}]`. What was there before an album was chosen is left alone. What is
 // deleted on the phone stays in the chat, because only new ones are ever looked at.
+//
+// An iPhone's own recorder puts its films among the photos too. The one that "Record screen" on Drop waits for comes from there.
 
 /// A photo or a video on the phone.
 @immutable
@@ -36,6 +38,13 @@ abstract interface class PhotoRoll {
 
   /// What an album has from [since] on, the oldest first.
   Future<List<RollItem>> since(String album, DateTime since);
+
+  /// Asks whether yfme may see all of them. Throws `no_permission` when it may not.
+  Future<void> ask();
+
+  /// The films that the phone's own recorder made of its screen from [since] on, the oldest first. Only iPhones need this:
+  /// there no app can do it itself.
+  Future<List<RollItem>> screens(DateTime since);
 
   /// Tells when anything changed.
   void watch(VoidCallback changed);
@@ -105,6 +114,44 @@ class CameraRoll with WidgetsBindingObserver {
     if (_runs) _soon = Timer(_settles, () => look().ignore());
   }
 
+  /// The person starts the phone's own recorder next. The newest film it makes goes into the chat like [into] when yfme is
+  /// opened again, also when the phone closed it meanwhile. Throws `no_permission`.
+  Future<void> awaitScreen(Drop into) async {
+    await _photos.ask();
+    await _memory.write({
+      ...await _memory.read(),
+      'screen': {'since': Clock.now().millisecondsSinceEpoch, 'into': into.toJson()},
+    });
+  }
+
+  /// So long it is worth looking for it.
+  static const _waits = Duration(days: 1);
+
+  /// Takes the newest film of the screen, if one is waited for.
+  Future<void> _screen() async {
+    final kept = await _memory.read();
+    final waits = object(kept['screen']);
+    if (waits.isEmpty) return;
+    final since = moment(waits['since']);
+    Future<void> over([String? id]) => _memory.write(
+      {
+        ...kept,
+        // Else it would come once more with its album.
+        'seen': [...listOf(kept['seen'], str), ?id],
+      }..remove('screen'),
+    );
+    if (Clock.now().difference(since) > _waits) return over();
+    if (!await _photos.allowed) return;
+    final film = (await _photos.screens(since)).lastOrNull;
+    final file = await film?.file();
+    if (film == null || file == null || !_runs) return;
+    await _core.drop(
+      Drop.fromJson(object(waits['into']))
+          .copyWith(kind: 'video', title: 'Screen recording', at: film.at, files: [file]),
+    );
+    await over(film.id);
+  }
+
   /// Takes in everything that is new. While it does, another call only makes it look once more.
   Future<void> look() async {
     if (_busy) {
@@ -115,6 +162,7 @@ class CameraRoll with WidgetsBindingObserver {
     try {
       do {
         _once = false;
+        await _screen();
         await _take();
       } while (_once && _runs);
     } on Object catch (e) {
@@ -135,7 +183,9 @@ class CameraRoll with WidgetsBindingObserver {
     // An album counts from the moment it was chosen. One that was given up starts anew when it is chosen again.
     final albums = {for (final id in chosen) id: wholeOr(before[id]) ?? now.millisecondsSinceEpoch};
     final seen = {for (final id in listOf(kept['seen'], str)) id};
-    Future<void> keep() => _memory.write({'albums': albums, 'seen': seen.toList()});
+    final screen = kept['screen'];
+    Future<void> keep() =>
+        _memory.write({'albums': albums, 'seen': seen.toList(), 'screen': ?screen});
     if (jsonEncode(albums) != jsonEncode(before)) {
       if (albums.isEmpty) seen.clear();
       await keep();
@@ -184,19 +234,41 @@ class PhonePhotos implements PhotoRoll {
   }
 
   @override
+  Future<void> ask() async {
+    final may = await PhotoManager.requestPermissionExtend(
+      requestOption: const PermissionRequestOption(),
+    );
+    // With only some pictures a new film would never be among them.
+    if (may != PermissionState.authorized) throw const AppFailure('no_permission', why: 'photos');
+  }
+
+  @override
+  Future<List<RollItem>> screens(DateTime since) async {
+    if (!Platform.isIOS) return const [];
+    final all = await PhotoManager.getAssetPathList(
+      onlyAll: true,
+      type: RequestType.video,
+      filterOption: _from(since),
+    );
+    final out = <RollItem>[];
+    for (final a in await all.firstOrNull?.getAssetListRange(start: 0, end: 100) ?? const []) {
+      // Control Centre gives all its films this name.
+      if (!(await a.titleAsync).startsWith('RPReplay')) continue;
+      out.add(RollItem(id: a.id, at: a.createDateTime, file: () => _file(a)));
+    }
+    return out;
+  }
+
+  static FilterOptionGroup _from(DateTime since) => FilterOptionGroup(
+    createTimeCond: DateTimeCond(min: since, max: DateTime.now().add(const Duration(days: 1))),
+    orders: const [OrderOption(asc: true)],
+  );
+
+  @override
   Future<List<RollItem>> since(String album, DateTime since) async {
     final AssetPathEntity one;
     try {
-      one = await AssetPathEntity.fromId(
-        album,
-        filterOption: FilterOptionGroup(
-          createTimeCond: DateTimeCond(
-            min: since,
-            max: DateTime.now().add(const Duration(days: 1)),
-          ),
-          orders: const [OrderOption(asc: true)],
-        ),
-      );
+      one = await AssetPathEntity.fromId(album, filterOption: _from(since));
     } on Object {
       // The album was deleted.
       return const [];

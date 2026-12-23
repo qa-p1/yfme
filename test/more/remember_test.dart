@@ -8,6 +8,7 @@ import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake_core.dart';
 import 'package:yfme/more/coming.dart';
 import 'package:yfme/more/remember.dart';
+import 'package:yfme/ui/old_card.dart';
 import 'package:yfme/more/remind.dart';
 import 'package:yfme/system/open_file.dart';
 import 'package:yfme/system/notify.dart';
@@ -187,10 +188,17 @@ void main() {
       expect(find.text('Did it rain?'), findsNothing);
     });
 
-    testWidgets('old things can be switched off', (t) async {
+    testWidgets('one old thing is brought back, until that is switched off', (t) async {
       await pumpScreen(t, const RememberPage(), core: core);
+      expect(find.byType(OldCard), findsOneWidget);
+      await tapText(t, 'Open');
+      expect(find.textContaining('/thing/'), findsOneWidget);
+      await pumpScreen(t, const RememberPage(), core: core);
+      await tapText(t, 'Let it go');
+      expect(core.last<Remove>().ids, hasLength(1));
       await tapText(t, 'Bring back old things');
       expect(core.now.on('bring_back_old'), isFalse);
+      expect(find.byType(OldCard), findsNothing);
     });
 
     testWidgets('nothing to remember says how to begin', (t) async {
