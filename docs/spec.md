@@ -57,6 +57,7 @@ This list is complete, and Settings, About shows it to the person.
 | Hugging Face | When you turn on a feature that needs a model. The size is shown first. |
 | The Python package index | To update the video saver, once a week or when you press Check |
 | OpenStreetMap | When you open a map |
+| The maps site of a short link | When you make a place of a link from a maps app, to ask where it leads |
 | The European Central Bank | Once a day, after you have written a sum with two currencies |
 
 ## What each system allows
@@ -101,6 +102,13 @@ the search bar, chips for each kind, the chat, the drop box.
 - Tap opens it. Long press opens Hold. Swipe right to remind, left to pin.
 - The drop box: write and press Enter, paste, or hold the mic to record. The plus opens Drop. A link
   written or pasted is saved like a shared one.
+- An @ in the drop box says what to do with the words: `@reminder call Mum tomorrow at 5`, `@location home` (keeps where
+  this device is, named Home and with that tag), `@todo`, `@list`, `@shopping`, `@directions home`, `@find`, `@note`, `@later`,
+  `@wifi`, every way in of Drop, and a device's name for "only there". While an @ is written, a list above the box shows
+  what fits; once it is a command, one line says what will come of it, with a cross to keep the words as plain text.
+  What is missing is asked for: `@location` alone opens the map. An @ with a name yfme does not know is only text.
+- On a phone the keyboard goes away with a tap beside what is written, with scrolling, and when another page opens. This
+  holds on every page.
 - Copies made on a device within the same hour are one line, "Copied on Desk PC", showing the newest.
   It opens Clipboard. A switch in Settings hides them.
 - A line that is only a sum shows its answer below ("18% of 129", "23.22"). Units and currencies too; currency
@@ -110,9 +118,17 @@ the search bar, chips for each kind, the chat, the drop box.
 note with its first words, an event, a checklist that can be ticked in place, a receipt with what was found, a
 folder, a place, code in a fixed-width face with a copy button, a sum.
 
-**Drop.** Everything that can be dropped, as pictured. "Send it to" picks all devices or some: a thing sent
+**Drop.** Everything that can be dropped, in three parts: what is there already (photos, videos, files, folder, music,
+contact), what is taken now (camera, paper, a code, voice, the screen, a place), and what is written (note, checklist, drawing,
+reminder, for later, Wi-Fi). "Send it to" picks all devices or some: a thing sent
 to one device shows only there and here. "Hide it" and "Remove it after a day" apply to what is dropped next.
 Several things picked together go in as one group with one note.
+- Place: where this device is, or the pin moved anywhere on the map, or a link or two numbers from another maps app. Its page
+  opens the way there in Google Maps, Apple Maps, Waze, OpenStreetMap or, on Android, any other maps app. yfme asks which one, and can
+  keep the answer. A place that is copied or shared carries its name and a link to a map.
+- Scan a code: any code. What it says is shown first; nothing opens or is kept by itself.
+- Wi-Fi: its name and password, shown as a code that a guest's camera joins with. The password stands nowhere in the chat.
+- Contact: its page calls, writes, shows the way, and saves it to the phone's contacts.
 - Record screen: Android and computers record in yfme. On iPhone it says "Start it from Control Centre. It lands
   here when you stop", and yfme takes the newest recording when it opens.
 

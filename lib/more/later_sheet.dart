@@ -3,19 +3,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
-import '../core/live.dart';
+import '../system/next_drop.dart';
 import '../ui/say.dart';
 
 /// A note to yourself that nobody can read before its day.
 class LaterSheet extends ConsumerStatefulWidget {
-  const LaterSheet({super.key});
+  const LaterSheet({super.key, this.text = ''});
+
+  /// What stands there already.
+  final String text;
 
   @override
   ConsumerState<LaterSheet> createState() => _LaterSheetState();
 }
 
 class _LaterSheetState extends ConsumerState<LaterSheet> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.text);
   late DateTime _day = DateTime(Clock.now().year + 1);
 
   @override
@@ -25,7 +28,7 @@ class _LaterSheetState extends ConsumerState<LaterSheet> {
   }
 
   Future<void> _keep() async {
-    final id = await ref.drop(
+    final id = await ref.dropNext(
       Drop(
         kind: 'note',
         title: 'A note to you',

@@ -6,8 +6,10 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/maps.dart';
 import '../system/paste.dart';
 import '../system/share_out.dart';
+import '../system/way_there.dart';
 import '../ui/kind.dart';
 import '../ui/no_thing.dart';
 import '../ui/say.dart';
@@ -335,6 +337,13 @@ class _Rows extends ConsumerWidget {
           title: 'Open on another device',
           detail: others.map((d) => d.name).join(', '),
           onTap: () => hold.sheet(() => OpenOnSheet(thing: t)).ignore(),
+        ),
+      if (one && t.kind == 'place' && !MapSpot.of(t).isEmpty)
+        YfRow(
+          icon: Ph.navigationArrow,
+          title: 'Show me the way',
+          detail: ref.now(mapsOf)?.label,
+          onTap: () => ref.goTo(context, MapSpot.of(t)).ignore(),
         ),
       if (canShare)
         Builder(

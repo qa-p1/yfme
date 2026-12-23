@@ -10,6 +10,7 @@ import 'package:yfme/system/open_file.dart';
 import 'package:yfme/system/passing.dart';
 import 'package:yfme/system/paste.dart';
 import 'package:yfme/system/pick.dart';
+import 'package:yfme/system/places.dart';
 import 'package:yfme/thing/draw/board.dart';
 import 'package:yfme/thing/note.dart';
 import 'package:yfme/thing/note/line_field.dart';
@@ -27,12 +28,14 @@ void main() {
   late FakeOpener opener;
   late FakePaste paste;
   late FakePassing passing;
+  late FakePlaces places;
   setUp(() {
     core = FakeCore.full()..still();
     picker = FakePicker();
     opener = FakeOpener();
     paste = FakePaste();
     passing = FakePassing();
+    places = FakePlaces();
   });
 
   List<Override> stand() => [
@@ -40,6 +43,7 @@ void main() {
     fileOpenerProvider.overrideWithValue(opener),
     pasteProvider.overrideWithValue(paste),
     passingProvider.overrideWithValue(passing),
+    placesProvider.overrideWithValue(places),
     sheetPictureProvider.overrideWithValue((_) async => const [1, 2, 3]),
     mapTilesProvider.overrideWithValue(FakeTiles.new),
   ];
@@ -81,6 +85,39 @@ void main() {
 
   testWidgets('Note', (t) async {
     await shoot(t, 'Note', const Pushed(ThingPage(thing: 'cabinnote')), overrides: stand());
+  });
+
+  testWidgets('pictures of a place and of a Wi-Fi', (t) async {
+    await shoot(t, 'Place', const Pushed(ThingPage(thing: 'parked')), overrides: stand());
+    await shoot(
+      t,
+      'Place-pin',
+      const Pushed(ThingPage(thing: 'parked')),
+      dark: false,
+      overrides: stand(),
+      before: () => tap(t, find.text('Move the pin')),
+    );
+    final phone = FakeCore.full()..still();
+    phone.become((s) => s.copyWith(me: s.me.copyWith(kind: DeviceKind.iphone)));
+    await shoot(
+      t,
+      'Place-maps',
+      const Pushed(ThingPage(thing: 'parked')),
+      light: false,
+      core: phone,
+      overrides: stand(),
+      before: () => tap(t, find.text('Show me the way')),
+    );
+    final id = await core.drop(
+      const Drop(kind: 'code', title: 'Guests', text: 'WIFI:T:WPA;S:Guests;P:open sesame;;'),
+    );
+    await shoot(
+      t,
+      'Wifi',
+      Pushed(ThingPage(thing: id)),
+      core: core,
+      overrides: stand(),
+    );
   });
 
   testWidgets('writing is saved, and Enter goes on in the list', (t) async {
@@ -359,12 +396,96 @@ void main() {
     await tap(t, find.text('Friday, 9:30'));
     expect(find.text('/remind?thing=dentist'), findsOneWidget);
     await open(t, 'parked');
-    await tap(t, find.text('Show me the way'));
-    expect(opener.did.last, contains('to=54.9743'));
     await open(t, 'copy1');
     expect(find.text('Copied today on Desk PC in Mail'), findsOneWidget);
     await tap(t, find.text('Copy it'));
     expect(paste.got?['text'], contains('bakery'));
+  });
+
+  testWidgets('a place opens in the maps that were chosen, for once or for good', (t) async {
+    core.become((s) => s.copyWith(me: s.me.copyWith(kind: DeviceKind.iphone)));
+    await open(t, 'parked');
+    await tap(t, find.text('Show me the way'));
+    for (final app in ['Apple Maps', 'Google Maps', 'Waze', 'OpenStreetMap']) {
+      expect(find.text(app), findsOneWidget);
+    }
+    await tap(t, find.text('Google Maps'));
+    expect(opener.did.last, contains('google.com/maps/dir/?api=1&destination=54.9743%2C-1.6087'));
+    expect(core.now.settings['maps'], isNull);
+    await tap(t, find.text('Show me the way'));
+    await tap(t, find.text('Always use the one I pick'));
+    await tap(t, find.text('Apple Maps'));
+    expect(core.now.settings['maps'], 'apple');
+    // From now on it opens at once.
+    opener.did.clear();
+    await tap(t, find.text('Show me the way'));
+    expect(opener.did.single, contains('maps.apple.com/directions'));
+    await tap(t, find.text('See on a map'));
+    expect(opener.did.last, contains('maps.apple.com/place'));
+    await tap(t, find.text('Use other maps'));
+    await tap(t, find.text('Always use the one I pick'));
+    await tap(t, find.text('Waze'));
+    expect(opener.did.last, contains('waze.com/ul'));
+    expect(core.now.settings['maps'], isNull);
+  });
+
+  testWidgets('a place is copied with a link, and its pin can be moved', (t) async {
+    await open(t, 'parked');
+    await tap(t, find.text('Copy'));
+    expect(paste.got?['text'], contains('google.com/maps/search/?api=1&query=54.9743,-1.6087'));
+    await tap(t, find.text('Move the pin'));
+    places.moved!((lat: 55, lon: -1.5));
+    await settle(t);
+    await tap(t, find.text('Save'));
+    final got = (await core.thing('parked'))!;
+    expect((got.place!.lat, got.place!.lon, got.title), (55, -1.5, 'Parked here'));
+  });
+
+  testWidgets('a link of another map sets the pin', (t) async {
+    await open(t, 'parked');
+    await tap(t, find.text('Move the pin'));
+    final link = find.widgetWithText(TextField, 'Or a link from a maps app');
+    await t.enterText(link, 'https://www.google.com/maps?q=51.5,-0.12');
+    await settle(t);
+    await tap(t, button('Find it'));
+    expect(find.text('Found it.'), findsOneWidget);
+    await t.enterText(link, 'nothing');
+    await settle(t);
+    await tap(t, button('Find it'));
+    expect(find.textContaining('No place is in that'), findsOneWidget);
+    await tap(t, find.text('Save'));
+    expect((await core.thing('parked'))!.place!.lat, 51.5);
+  });
+
+  testWidgets('a Wi-Fi hides its password until it is asked for', (t) async {
+    final id = await core.drop(
+      const Drop(kind: 'code', title: 'Guests', text: 'WIFI:T:WPA;S:Guests;P:open sesame;;'),
+    );
+    await open(t, id);
+    expect(find.text('Guests'), findsOneWidget);
+    expect(find.text('open sesame'), findsNothing);
+    await tap(t, button('Show the password'));
+    expect(find.text('open sesame'), findsOneWidget);
+    await tap(t, find.text('Copy the password'));
+    expect(paste.got?['text'], 'open sesame');
+    await tap(t, find.text('Change'));
+    await t.enterText(find.widgetWithText(TextField, 'Password'), 'new;one');
+    await tap(t, find.text('Save'));
+    expect((await core.thing(id))!.words, r'WIFI:T:WPA;S:Guests;P:new\;one;;');
+    await everywhere(
+      t,
+      () => ThingPage(thing: id),
+      core: () => core,
+      overrides: stand(),
+    );
+  });
+
+  testWidgets('a new checklist begins with a line and is kept as a list', (t) async {
+    await pumpScreen(t, const Pushed(NotePage(list: true)), core: core, overrides: stand());
+    await t.enterText(find.byType(TextField).last, 'Tent');
+    await settle(t);
+    final got = (await core.things(const Query(), limit: 1)).things.single;
+    expect((got.kind, got.words), ('list', 'Tent'));
   });
 
   testWidgets('the arrow keys go from line to line, and Ctrl Z takes back', (t) async {

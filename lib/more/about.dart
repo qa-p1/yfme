@@ -30,6 +30,11 @@ const whereItConnects = [
     'To keep the video saver new, once a week or when you press Check.',
   ),
   (Ph.mapPin, 'OpenStreetMap', 'When you open a map.'),
+  (
+    Ph.mapTrifold,
+    'The maps site of a short link',
+    'When you make a place of a link from a maps app, to ask where it leads.',
+  ),
   (Ph.coins, 'The European Central Bank', 'Once a day, after you wrote a sum with two currencies.'),
   (
     Ph.puzzlePiece,

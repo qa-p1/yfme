@@ -31,6 +31,7 @@ abstract interface class Picker {
   Future<List<DropFile>> photos();
   Future<List<DropFile>> videos();
   Future<List<DropFile>> files();
+  Future<List<DropFile>> music();
   Future<DropFile?> folder();
   Future<Person?> contact();
 
@@ -65,10 +66,19 @@ class SystemPicker implements Picker {
   Future<List<DropFile>> videos() => _pick(FileType.video);
   @override
   Future<List<DropFile>> files() => _pick(FileType.any);
+  @override
+  Future<List<DropFile>> music() =>
+      // On an iPhone the system's own type is the music library, which gives out no files and asks for a right of its own.
+      Platform.isAndroid ? _pick(FileType.audio) : _pick(FileType.custom, _sounds);
 
-  Future<List<DropFile>> _pick(FileType type) async {
+  static const _sounds = [
+    'mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'opus', 'aiff', 'aif', 'm4b', 'wma', //
+  ];
+
+  Future<List<DropFile>> _pick(FileType type, [List<String>? only]) async {
     final picked = await FilePicker.pickFiles(
       type: type,
+      allowedExtensions: only,
       // Any size, original quality: nothing is made smaller or turned into another format on the way.
       darwinOptions: const DarwinOptions(
         assetRepresentationMode: DarwinAssetRepresentationMode.current,
@@ -184,10 +194,17 @@ class SystemPicker implements Picker {
   }
 
   @override
-  Future<bool> get mayLocate async => switch (await Geolocator.checkPermission()) {
-    LocationPermission.always || LocationPermission.whileInUse => true,
-    _ => false,
-  };
+  Future<bool> get mayLocate async {
+    try {
+      return switch (await Geolocator.checkPermission()) {
+        LocationPermission.always || LocationPermission.whileInUse => true,
+        _ => false,
+      };
+    } on Object {
+      // A Linux without a service for places.
+      return false;
+    }
+  }
 
   @override
   Future<Place> here() async {

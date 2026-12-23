@@ -579,6 +579,7 @@ extension _Asks on FakeCore {
 
   Map<String, Object?> _copyOf(Thing t, {required bool plain}) {
     if (_part(t.id, me) < 1) throw const AppFailure('not_found');
+    if (_says(t) case final said?) return {'text': said};
     final text = [
       t.words,
       _paragraphs(t).join('\n'),
@@ -595,6 +596,31 @@ extension _Asks on FakeCore {
         : {
             'files': [for (final f in t.mains) path(f)],
           };
+  }
+
+  /// What a place and a Wi-Fi say to somebody who has no yfme. The same as `clip/say.rs`.
+  String? _says(Thing t) {
+    if (t.kind == 'place') {
+      final at = t.place;
+      return [
+        if (t.title.trim().isNotEmpty)
+          t.title.trim()
+        else if (at?.name.isNotEmpty ?? false)
+          at!.name,
+        if (t.words.trim().isNotEmpty) t.words.trim(),
+        if (at != null && (at.lat != 0 || at.lon != 0))
+          'https://www.google.com/maps/search/?api=1&query=${at.lat},${at.lon}',
+      ].join('\n');
+    }
+    final wifi = t.kind == 'code'
+        ? RegExp(r'^WIFI:.*?S:((?:\\.|[^;])*);(?:.*?P:((?:\\.|[^;])*);)?').firstMatch(t.words)
+        : null;
+    if (wifi == null) return null;
+    String plain(String s) => s.replaceAllMapped(RegExp(r'\\(.)'), (m) => m[1]!);
+    return [
+      'Wi-Fi: ${plain(wifi[1]!)}',
+      if (wifi[2] != null) 'Password: ${plain(wifi[2]!)}',
+    ].join('\n');
   }
 
   /// Bars that look like a voice, the same each time for the same thing.

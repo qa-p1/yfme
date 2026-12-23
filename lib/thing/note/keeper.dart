@@ -58,9 +58,10 @@ class NoteKeeper {
           Drop(
             kind: doc.kind,
             title: out['title'] as String?,
+            text: out['text'] as String?,
             more: {
               for (final e in out.entries)
-                if (e.key.startsWith('p/')) e.key: e.value,
+                if (e.key.startsWith('p/') || e.key.startsWith('tick/')) e.key: e.value,
             },
           ),
         ),

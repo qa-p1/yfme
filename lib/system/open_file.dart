@@ -85,7 +85,7 @@ class SystemOpener implements FileOpener {
 
   @override
   Future<void> link(Uri to) async {
-    if (!const {'https', 'http', 'mailto', 'tel', 'geo'}.contains(to.scheme)) {
+    if (!const {'https', 'http', 'mailto', 'tel', 'sms', 'geo'}.contains(to.scheme)) {
       throw const AppFailure('refused', why: 'link');
     }
     if (!await launchUrl(to, mode: LaunchMode.externalApplication)) {

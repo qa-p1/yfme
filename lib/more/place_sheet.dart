@@ -3,9 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
-import '../core/live.dart';
-import '../system/open_file.dart';
 import '../system/places.dart';
+import '../system/spot_sheet.dart';
 import '../ui/explain.dart';
 import '../ui/slider_row.dart';
 
@@ -148,7 +147,7 @@ class _PlaceSheetState extends ConsumerState<PlaceSheet> {
                         ),
                   ),
                 ),
-                Positioned(right: 6, bottom: 0, child: _Credit(p: p)),
+                const Positioned(right: 6, bottom: 0, child: MapCredit()),
               ],
             ),
           ),
@@ -178,34 +177,4 @@ class _PlaceSheetState extends ConsumerState<PlaceSheet> {
       ],
     );
   }
-}
-
-/// OpenStreetMap asks for its name on every map, with the way to its rules.
-class _Credit extends ConsumerWidget {
-  const _Credit({required this.p});
-  final YfPalette p;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => YfPress(
-    radius: YfRadii.pill,
-    onTap: () => ref
-        .read(fileOpenerProvider)
-        .link(Uri.parse('https://www.openstreetmap.org/copyright'))
-        .catchError((Object e) {
-          if (context.mounted) showFailure(context, e);
-        }),
-    child: SizedBox(
-      height: YfSize.minTap,
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(YfRadii.pill),
-          ),
-          child: Text('© OpenStreetMap contributors', style: YfType.small.copyWith(color: p.ink)),
-        ),
-      ),
-    ),
-  );
 }

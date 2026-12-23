@@ -9,6 +9,9 @@ The first yfme: one chat with yourself, on Android, iPhone, iPad, Windows, macOS
 - Find by words, date, place or kind, and by the text in a photo.
 - Copy on one device, paste on another.
 - Reminders at a time or at a place.
+- Write @ in the chat: "@reminder call Mum tomorrow at 5", "@location home", "@list milk, eggs" and more.
+- Places open in Google Maps, Apple Maps, Waze or any maps app you like, and can be picked on a map or from a link.
+- Wi-Fi with a code for guests, contacts that call and write with a tap, and any code read by the camera.
 - Notes, drawings, photos, videos and PDFs can be changed in yfme.
 - A thing for a friend, with a link that works once.
 - A program for the command line, `yfme`, on every computer.

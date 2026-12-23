@@ -211,7 +211,7 @@ void main() {
     await press(t, 'Pick more');
     await t.tap(button('Pick nothing'));
     await settle(t);
-    expect(find.text('Drop anything'), findsOneWidget);
+    expect(find.text('Drop anything, or @'), findsOneWidget);
   });
 
   testWidgets(

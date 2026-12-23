@@ -381,3 +381,25 @@ With a stopwatch or a filmed screen, best on a phone that is five years old, wit
 4. A search shows its first hits before the finger is back at the screen.
 
 Look at: `tool/measure.dart`, `docs/progress/Z2.md`.
+
+### 47. Places in other maps (each device)
+
+1. Drop a place. On its page press Show me the way, and take each of the maps in turn: the app opens where it is installed, and the browser where
+   not, with the way from here to the pin. On Android "Another app" lets you choose.
+2. Take Google Maps with "Always use the one I pick". The next time it opens at once. Settings, "Show the way in" changes it.
+3. In Google Maps and in Apple Maps share a place to yfme. Its page says "Keep it as a place". The pin is where it was there.
+4. Copy a place and send it to somebody without yfme: the link opens a map at the pin.
+
+### 48. An @ in the chat, and the keyboard (Android, iPhone, iPad)
+
+1. Write "@location home". A place named Home is in the chat, with the pin where you stand. "@location" alone opens the map.
+2. Write "@reminder water the plants in 2 minutes". It rings.
+3. With the keyboard open, on the chat, Search, Drop, a note and Settings: tap beside the text, and scroll. The keyboard goes each time. In a
+   note, Bold and Checklist leave it open. Open another page while it is open, and come back: it stays closed.
+
+### 49. Codes, Wi-Fi and contacts (Android, iPhone, Mac)
+
+1. Scan a code: a link, a Wi-Fi code from a router, and the bars on a packet. Nothing opens by itself.
+2. Drop a Wi-Fi. A phone without yfme joins it with its camera on the code.
+3. Drop a contact. Call, Message and Mail open the phone's own apps. "Save to my contacts" offers to save it.
+4. Music opens the files of the iPhone, without a question about the music library.

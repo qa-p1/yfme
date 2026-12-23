@@ -5,9 +5,9 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
-import '../core/log.dart';
-import '../system/notify.dart';
+import '../system/next_drop.dart';
 import '../system/places.dart';
+import '../system/ring.dart';
 import '../ui/explain.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
@@ -56,6 +56,7 @@ class _RemindPageState extends ConsumerState<RemindPage> {
     super.initState();
     _words.text = _was = widget.text ?? '';
     if (widget.thing != null) _open(widget.thing!);
+    _readDropped().ignore();
   }
 
   @override
@@ -118,9 +119,26 @@ class _RemindPageState extends ConsumerState<RemindPage> {
     for (final x in listOf(_core.now.settings['places'], object)) Place.fromJson(x),
   ];
 
+  /// Places in the chat, so that "when I get home" knows the home that was dropped there.
+  List<Place> _dropped = const [];
+
+  Future<void> _readDropped() async {
+    final all = await _core.things(const Query(kinds: {'place'}), limit: 200);
+    if (!mounted) return;
+    setState(
+      () => _dropped = [
+        for (final t in all.things)
+          if (t.place case final at? when at.lat != 0 || at.lon != 0)
+            at.copyWith(name: t.title.trim().isEmpty ? at.name : t.title.trim(), metres: 150),
+      ],
+    );
+    // The words may have been read before.
+    _understood(_read);
+  }
+
   Place? _known(String name) {
     String bare(String s) => s.toLowerCase().replaceFirst(RegExp('^(the|my) '), '');
-    return _places.where((p) => bare(p.name) == bare(name)).firstOrNull;
+    return [..._places, ..._dropped].where((p) => bare(p.name) == bare(name)).firstOrNull;
   }
 
   WrittenPlace? get _written {
@@ -272,7 +290,7 @@ class _RemindPageState extends ConsumerState<RemindPage> {
     );
     final t = _thing;
     final done = t == null
-        ? await ref.drop(Drop(kind: 'event', title: _title, remind: r))
+        ? await ref.dropNext(Drop(kind: 'event', title: _title, remind: r))
         : await ref.run(
             SetFields(t.id, {
               'remind': r.toJson(),
@@ -289,28 +307,16 @@ class _RemindPageState extends ConsumerState<RemindPage> {
     if (mounted) _leave(at == null && r.place == null && r.on == null ? 'In your to-dos' : _line);
   }
 
-  /// The system asks once, with the first reminder, when it is clear what for. Remember says so when the answer was no.
-  Future<void> _mayRing() async {
-    final notify = ref.read(notifyProvider);
-    if (notify == null) return;
-    try {
-      if (await notify.bell.right() == BellRight.none && !_core.now.on('bell_asked') && mounted) {
-        final go = await explain(
-          context,
-          icon: Ph.bell,
-          title: 'Let it ring',
-          text: 'yfme shows a notification when a reminder is due, and for nothing you did not ask for.',
-        );
-        await _core.run(const Setting('bell_asked', true));
-        if (go) await notify.bell.right(ask: true);
-      }
-    } on Object catch (e) {
-      Log.error('remind: asking for notifications', e);
-    }
-    if (!mounted) return;
-    ref.invalidate(bellRightProvider);
-    notify.again();
-  }
+  Future<void> _mayRing() => askToRing(
+    ref,
+    explain: () => explain(
+      context,
+      icon: Ph.bell,
+      title: 'Let it ring',
+      text:
+          'yfme shows a notification when a reminder is due, and for nothing you did not ask for.',
+    ),
+  );
 
   /// A phone may only ring at a place when it may know where it is while yfme is closed.
   Future<void> _rightToRing() async {

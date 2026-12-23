@@ -7,6 +7,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/disk_lock.dart';
 import '../system/site_keeper.dart';
+import '../system/way_there.dart';
 import '../ui/amounts.dart';
 import '../ui/button_row.dart';
 import '../ui/say.dart';
@@ -195,6 +196,12 @@ List<Widget> lookRows(BuildContext context, WidgetRef ref) => [
     title: 'Your week starts on',
     detail: weekText(ref.now((s) => s.settings['week_start'])),
     onTap: () => chooseWeek(context, ref),
+  ),
+  YfRow(
+    icon: Ph.navigationArrow,
+    title: 'Show the way in',
+    detail: ref.now((s) => mapsOf(s)?.label) ?? 'Ask me each time',
+    onTap: () => chooseMaps(context, ref),
   ),
 ];
 

@@ -7,10 +7,12 @@
 - **Finds it again.** By words, by the text in a photo, by date, place or kind, and by what is said in a video when you turn that on. All of it is worked out on your own devices.
 - **Copies between them.** Copy on the computer, paste on the phone.
 - **Reminds you** at a time or at a place.
+- **Does what you write.** Type @ in the chat: `@reminder call Mum tomorrow at 5`, `@location home`, `@list milk, eggs`.
+- **Shows you the way** to a place in Google Maps, Apple Maps, Waze or the maps app you like.
 - **Works on it:** notes, drawings, photos, videos and PDFs.
 - **Hands a thing to a friend** with a link that works once.
 
-Nobody counts what you do. yfme connects to your own devices, and to these: the site of a link you drop; the public relays and the address service of the iroh project, which help your devices find each other away from home and cannot read anything; Hugging Face, when you turn on a feature that needs a model, like speech into words; the Python package index, for updates of the video saver; OpenStreetMap, when you open a map; the European Central Bank, once a day after you wrote a sum with two currencies; and the hosts a plugin names, if you add a plugin and allow them.
+Nobody counts what you do. yfme connects to your own devices, and to these: the site of a link you drop; the public relays and the address service of the iroh project, which help your devices find each other away from home and cannot read anything; Hugging Face, when you turn on a feature that needs a model, like speech into words; the Python package index, for updates of the video saver; OpenStreetMap, when you open a map; the maps site of a short link, when you make a place of it; the European Central Bank, once a day after you wrote a sum with two currencies; and the hosts a plugin names, if you add a plugin and allow them.
 
 ## Install it
 

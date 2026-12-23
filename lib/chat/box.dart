@@ -14,13 +14,17 @@ import '../system/pick.dart';
 import '../system/recorder.dart';
 import '../ui/drop_box.dart';
 import '../ui/explain.dart';
+import 'at.dart';
+import 'at_do.dart';
+import 'at_strip.dart';
+import 'drop_ways.dart';
 
 /// The drop box with what it does: drops what is written, takes what was copied, records while the microphone is held.
 class ChatBox extends ConsumerStatefulWidget {
   const ChatBox({
     super.key,
     this.focus,
-    this.hint = 'Drop anything',
+    this.hint = 'Drop anything, or @',
     this.wide = false,
     this.paste = true,
   });
@@ -57,13 +61,83 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
   late final Recorder _recorder = ref.read(recorderProvider);
 
   @override
+  void initState() {
+    super.initState();
+    _text.addListener(_written);
+  }
+
+  @override
   void dispose() {
+    _text.removeListener(_written);
     if (_recording != null) _recorder.cancel().ignore();
     _stopClock();
     super.dispose();
   }
 
-  Future<bool> _drop(String text) async => await ref.dropNext(Drop(text: text)) != null;
+  late final TextEditingController _text = ref.read(_draftProvider);
+
+  /// The words with an @ that shall stand as they are.
+  bool _plain = false;
+
+  /// The same for the words that just left the box: it is empty before they are dropped.
+  bool _sentPlain = false;
+
+  /// What this device can do. It is asked while the box is built.
+  Set<At> _cans = const {};
+  bool _can(At a) => _cans.contains(a);
+
+  /// Another text begins anew.
+  void _written() {
+    final text = _text.text;
+    _sentPlain = text.isEmpty && (_plain || _sentPlain);
+    if (_plain && !text.contains('@')) setState(() => _plain = false);
+  }
+
+  Future<bool> _drop(String text) async {
+    final plain = _sentPlain;
+    _sentPlain = false;
+    final call = plain ? null : AtCall.of(text);
+    if (call != null && _can(call.what)) return doAt(context, ref, call);
+    // `@rem` and Enter: the first that begins so, to go on writing.
+    final half = RegExp(r'^@([\p{L}-]*)$', unicode: true).firstMatch(text.trim())?[1];
+    final like = plain || half == null ? null : At.like(half).where(_can).firstOrNull;
+    if (like != null) {
+      _text.value = TextEditingValue(
+        text: '@${like.name} ',
+        selection: TextSelection.collapsed(offset: like.name.length + 2),
+      );
+      return true;
+    }
+    final done = await ref.dropNext(Drop(text: text)) != null;
+    // The words come back into the box as they were.
+    if (!done && plain && mounted) setState(() => _plain = true);
+    return done;
+  }
+
+  /// Puts [word] in place of the @ that is being written.
+  void _put(String word) {
+    final now = atBeingWritten(_text.value);
+    if (now == null) return;
+    var end = now.end;
+    // One space behind it is enough.
+    if (word.isNotEmpty && end < _text.text.length && _text.text[end] == ' ') end++;
+    _text.value = TextEditingValue(
+      text: _text.text.replaceRange(now.start, end, word),
+      selection: TextSelection.collapsed(offset: now.start + word.length),
+    );
+  }
+
+  Future<void> _pick(At a) async {
+    if (a.opens == null) return _put('@${a.name} ');
+    _put('');
+    final note = _text.text.trim();
+    if (await goIn(context, ref, a.opens!, note: note) && mounted) _text.clear();
+  }
+
+  void _only(Device d) {
+    _put('');
+    ref.read(nextDropProvider.notifier).to(d.id);
+  }
 
   Future<void> _paste() async {
     final Pasted got;
@@ -192,8 +266,32 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
   }
 
   @override
-  Widget build(BuildContext context) => DropBox(
-    controller: ref.watch(_draftProvider),
+  Widget build(BuildContext context) {
+    _cans = {
+      for (final a in At.values)
+        if (a.opens == null || canGo(ref, a.opens!)) a,
+    };
+    return TextFieldTapRegion(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AtStrip(
+            text: _text,
+            off: _plain,
+            can: _can,
+            onPick: (a) => _pick(a).ignore(),
+            onDevice: _only,
+            onPlain: () => setState(() => _plain = true),
+          ),
+          _box(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _box(BuildContext context) => DropBox(
+    controller: _text,
     focus: widget.focus,
     hint: widget.hint,
     wide: widget.wide,

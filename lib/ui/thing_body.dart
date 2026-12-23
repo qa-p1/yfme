@@ -310,6 +310,16 @@ class ThingBody extends StatelessWidget {
 
   List<Widget> _code(BuildContext context) {
     final p = context.yf;
+    // A Wi-Fi that was kept. Its password stays off the chat.
+    if (t.words.startsWith('WIFI:')) {
+      return [
+        _Tile(
+          leading: _badge(context, Ph.wifiHigh),
+          title: t.title.trim().isEmpty ? 'A Wi-Fi' : t.title,
+          detail: 'Wi-Fi, with a code to join',
+        ),
+      ];
+    }
     final copy = card.on.copy;
     return [
       YfPress(

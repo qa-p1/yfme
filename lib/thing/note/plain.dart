@@ -7,15 +7,21 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../../core/core_api.dart';
 import '../../core/live.dart';
+import '../../system/codes.dart';
 import '../../system/map_tiles.dart';
+import '../../system/maps.dart';
 import '../../system/open_file.dart';
 import '../../system/paste.dart';
+import '../../system/spot_sheet.dart';
+import '../../system/way_there.dart';
 import '../../ui/kind.dart';
 import '../../ui/place_map.dart';
 import '../../ui/say.dart';
 import '../../ui/thing_body.dart' show codeStyle;
 import '../../ui/thing_picture.dart';
+import '../../ui/tool_tiles.dart';
 import 'line.dart' show moved;
+import 'wifi.dart';
 
 /// Short things with a look of their own: a sum with its answer, code, a reminder, a place, a copy.
 class PlainPage extends ConsumerWidget {
@@ -43,6 +49,7 @@ class PlainPage extends ConsumerWidget {
       'sum' => [_Sum(t)],
       'event' => [_Event(t)],
       'place' => [_PlaceOf(t)],
+      'code' when WifiNet.of(t.words) != null => [WifiOf(t, WifiNet.of(t.words)!)],
       'code' => [
         YfCard(
           child: SavedField(
@@ -310,18 +317,37 @@ class _PlaceOf extends ConsumerWidget {
   const _PlaceOf(this.t);
   final Thing t;
 
+  Future<void> _move(BuildContext context, WidgetRef ref, MapSpot spot) async {
+    final got = await showYfSheet<ChosenSpot>(
+      context,
+      builder: (_) => SpotSheet(
+        title: spot.hasPoint ? 'Move the pin' : 'Set the pin',
+        button: 'Save',
+        icon: Ph.check,
+        at: spot.hasPoint ? t.place : null,
+        name: spot.name,
+      ),
+    );
+    if (got == null) return;
+    await ref.run(SetFields(t.id, {'title': got.name, 'place': got.place?.toJson()}));
+  }
+
+  Future<void> _copy(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref
+          .read(pasteProvider)
+          .put(await ref.read(coreProvider).ask(Ask('copy', {'thing': t.id})));
+      if (context.mounted) showYfToast(context, 'Copied, with a link to the map');
+    } on Object catch (e) {
+      if (context.mounted) showFailure(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.yf;
-    final at = t.place;
-    Future<void> go(Uri to) async {
-      try {
-        await ref.read(fileOpenerProvider).link(to);
-      } on Object catch (e) {
-        if (context.mounted) showFailure(context, e);
-      }
-    }
-
+    final spot = MapSpot.of(t);
+    final app = ref.now(mapsOf);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: YfSpace.blocks,
@@ -329,7 +355,7 @@ class _PlaceOf extends ConsumerWidget {
         SavedField(
           t,
           'title',
-          value: t.title.isNotEmpty ? t.title : at?.name ?? '',
+          value: spot.name,
           style: YfType.display.copyWith(color: p.ink),
           hint: 'A name',
         ),
@@ -340,20 +366,44 @@ class _PlaceOf extends ConsumerWidget {
           hint: 'What to remember about it',
           keyboard: TextInputType.multiline,
         ),
-        if (at != null && (at.lat != 0 || at.lon != 0)) ...[
+        if (spot.hasPoint)
           PlaceMap(
-            places: [at],
+            places: [t.place!],
             tiles: ref.watch(mapTilesProvider),
             height: 300,
-            onCredit: () => go(Uri.https('www.openstreetmap.org', '/copyright')).ignore(),
+            onCredit: () => ref
+                .read(fileOpenerProvider)
+                .link(Uri.https('www.openstreetmap.org', '/copyright'))
+                .catchError((Object e) {
+                  if (context.mounted) showFailure(context, e);
+                })
+                .ignore(),
           ),
+        ToolTiles([
+          if (!spot.isEmpty)
+            Tool(Ph.mapTrifold, 'See on a map', () => ref.goTo(context, spot, way: false).ignore()),
+          Tool(
+            Ph.mapPin,
+            spot.hasPoint ? 'Move the pin' : 'Set the pin',
+            () => _move(context, ref, spot).ignore(),
+          ),
+          if (!spot.isEmpty) Tool(Ph.copy, 'Copy', () => _copy(context, ref).ignore()),
+          Tool(Ph.shareNetwork, 'Share', () => context.push('/friend/${t.id}').ignore()),
+        ]),
+        if (!spot.isEmpty) ...[
           YfPrimaryButton(
             label: 'Show me the way',
             icon: Ph.navigationArrow,
-            onTap: () =>
-                go(Uri.https('www.openstreetmap.org', '/directions', {'to': '${at.lat},${at.lon}'}))
-                    .ignore(),
+            trailing: app?.label,
+            onTap: () => ref.goTo(context, spot).ignore(),
           ),
+          if (app != null)
+            YfQuietButton(
+              label: 'Use other maps',
+              icon: Ph.mapTrifold,
+              onPage: true,
+              onTap: () => ref.goTo(context, spot, ask: true).ignore(),
+            ),
         ],
       ],
     );

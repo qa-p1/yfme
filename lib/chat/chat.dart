@@ -157,7 +157,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               Expanded(
                 flex: 577,
                 child: _middle(
-                  const ChatBox(wide: true, hint: 'Write, paste, or drop anything here'),
+                  const ChatBox(wide: true, hint: 'Write, paste or drop anything here, or @'),
                   gap: YfSpace.m,
                 ),
               ),

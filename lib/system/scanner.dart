@@ -22,8 +22,13 @@ abstract interface class CodeScanner {
   /// False on Windows and Linux: there the code is shown or typed.
   bool get can;
 
-  /// The camera's picture. [onCode] gives what a code says, the same one only once in a row.
-  Widget view({required ValueChanged<String> onCode, required ValueChanged<ScanProblem> onProblem});
+  /// The camera's picture. [onCode] gives what a code says, the same one only once in a row. With [any] it reads every sort of
+  /// code, also those on packets.
+  Widget view({
+    required ValueChanged<String> onCode,
+    required ValueChanged<ScanProblem> onProblem,
+    bool any = false,
+  });
 
   /// Where the person can allow the camera again.
   Future<void> openSettings();
@@ -42,24 +47,26 @@ class SystemScanner implements CodeScanner {
   Widget view({
     required ValueChanged<String> onCode,
     required ValueChanged<ScanProblem> onProblem,
-  }) => _Camera(onCode: onCode, onProblem: onProblem);
+    bool any = false,
+  }) => _Camera(onCode: onCode, onProblem: onProblem, any: any);
 
   @override
   Future<void> openSettings() => AppSettings.openAppSettings();
 }
 
 class _Camera extends StatefulWidget {
-  const _Camera({required this.onCode, required this.onProblem});
+  const _Camera({required this.onCode, required this.onProblem, required this.any});
   final ValueChanged<String> onCode;
   final ValueChanged<ScanProblem> onProblem;
+  final bool any;
 
   @override
   State<_Camera> createState() => _CameraState();
 }
 
 class _CameraState extends State<_Camera> {
-  final _camera = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
+  late final _camera = MobileScannerController(
+    formats: [widget.any ? BarcodeFormat.all : BarcodeFormat.qrCode],
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
   bool _told = false;
