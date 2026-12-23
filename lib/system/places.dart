@@ -22,6 +22,9 @@ abstract interface class Places {
   /// `not_supported` when positions are switched off or nobody knows.
   Future<Spot> here();
 
+  /// What was allowed already. Null when the system would ask now, so that yfme can say before that what it is for.
+  Future<PlaceRight?> given();
+
   /// Asks for what a reminder at a place needs: knowing it while yfme is closed.
   Future<PlaceRight> askAlways();
 
@@ -85,6 +88,17 @@ class SystemPlaces implements Places {
     LocationPermission.whileInUse => PlaceRight.whenOpen,
     _ => PlaceRight.never,
   };
+
+  @override
+  Future<PlaceRight?> given() async {
+    try {
+      final p = await Geolocator.checkPermission();
+      return p == LocationPermission.denied ? null : _right(p);
+    } on Object {
+      // Linux asks nobody.
+      return PlaceRight.never;
+    }
+  }
 
   @override
   Future<PlaceRight> askAlways() async {

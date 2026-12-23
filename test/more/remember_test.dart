@@ -37,6 +37,11 @@ class FakePlaces implements Places {
 
   @override
   Future<Spot> here() async => fails == null ? (lat: 54.97, lon: -1.61) : throw fails!;
+
+  /// The system was not asked yet.
+  bool fresh = false;
+  @override
+  Future<PlaceRight?> given() async => fresh ? null : right;
   @override
   Future<PlaceRight> askAlways() async {
     asked++;
@@ -417,6 +422,27 @@ void main() {
       expect(find.text('/remember'), findsOneWidget);
     });
 
+    testWidgets('it says what for before the system asks where this phone is', (t) async {
+      places.fresh = true;
+      await remind(t, text: 'x when I get home');
+      await tapText(t, 'Set reminder');
+      expect(places.asked, 0);
+      await tapText(t, 'Not now');
+      expect(places.asked, 0);
+      expect(find.text('This phone will not ring there'), findsOneWidget);
+      await tapText(t, 'Leave it like this');
+      expect(made().place!.name, 'home');
+
+      await remind(t, text: 'x');
+      await tapText(t, 'At a place');
+      await tapText(t, 'Another place');
+      expect(find.text('Go on'), findsNothing, reason: 'the map alone asks nothing');
+      await tapText(t, 'I am there now');
+      expect(find.text('Show the map where you are'), findsOneWidget);
+      await tapText(t, 'Go on');
+      expect(places.moved, isNotNull);
+    });
+
     testWidgets('on my PC', (t) async {
       await remind(t, text: 'scan the letter');
       await tapText(t, 'On my PC');
@@ -527,7 +553,12 @@ void main() {
       for (var i = 0; i < 2; i++) {
         await open(t, const RemindPage(text: 'dentist tomorrow at half nine'));
         await tapText(t, 'Set reminder');
+        if (i == 0) {
+          expect(bell.asked, 0, reason: 'first it says what for');
+          await tapText(t, 'Go on');
+        }
         expect(bell.asked, 1);
+        expect(find.text('/remember'), findsOneWidget);
       }
     });
 

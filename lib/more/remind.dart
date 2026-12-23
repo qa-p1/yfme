@@ -8,6 +8,7 @@ import '../core/live.dart';
 import '../core/log.dart';
 import '../system/notify.dart';
 import '../system/places.dart';
+import '../ui/explain.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
 import '../ui/when_field.dart';
@@ -293,7 +294,16 @@ class _RemindPageState extends ConsumerState<RemindPage> {
     final notify = ref.read(notifyProvider);
     if (notify == null) return;
     try {
-      if (await notify.bell.right() == BellRight.none) await notify.bell.right(ask: true);
+      if (await notify.bell.right() == BellRight.none && !_core.now.on('bell_asked') && mounted) {
+        final go = await explain(
+          context,
+          icon: Ph.bell,
+          title: 'Let it ring',
+          text: 'yfme shows a notification when a reminder is due, and for nothing you did not ask for.',
+        );
+        await _core.run(const Setting('bell_asked', true));
+        if (go) await notify.bell.right(ask: true);
+      }
     } on Object catch (e) {
       Log.error('remind: asking for notifications', e);
     }
@@ -305,7 +315,16 @@ class _RemindPageState extends ConsumerState<RemindPage> {
   /// A phone may only ring at a place when it may know where it is while yfme is closed.
   Future<void> _rightToRing() async {
     final places = ref.read(placesProvider);
-    final right = await places.askAlways();
+    var go = true;
+    if (await places.given() == null && mounted) {
+      go = await explain(
+        context,
+        icon: Ph.mapPin,
+        title: 'Ring at ${_place!.name}',
+        text: 'For that yfme has to know where this phone is, also while it is closed. It stays on this phone.',
+      );
+    }
+    final right = go ? await places.askAlways() : PlaceRight.never;
     if (right == PlaceRight.always || !mounted) return;
     await showYfSheet<void>(
       context,

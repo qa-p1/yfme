@@ -6,6 +6,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/open_file.dart';
 import '../system/places.dart';
+import '../ui/explain.dart';
 import '../ui/slider_row.dart';
 
 /// A place with a name: found on the map, or where the person is now. Gives it back, or one without a name when it is to be
@@ -56,13 +57,26 @@ class _PlaceSheetState extends ConsumerState<PlaceSheet> {
     super.dispose();
   }
 
+  /// Goes to where the person is. When the system would have to ask for that, only a tap on the button does it.
   Future<void> _here({bool asked = true}) async {
+    final places = ref.read(placesProvider);
+    if (await places.given() == null) {
+      if (!asked || !mounted) return;
+      final go = await explain(
+        context,
+        icon: Ph.mapPin,
+        title: 'Show the map where you are',
+        text: 'yfme asks for your place only now. It stays on your devices.',
+      );
+      if (!go) return;
+    }
+    if (!mounted) return;
     setState(() {
       _looking = true;
       _problem = null;
     });
     try {
-      final at = await ref.read(placesProvider).here();
+      final at = await places.here();
       if (!mounted) return;
       setState(() {
         _at = at;
