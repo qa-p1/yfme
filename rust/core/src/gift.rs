@@ -24,8 +24,6 @@ pub struct One {
     pub name: String,
     pub size: u64,
     path: PathBuf,
-    /// Made in the clear for this gift only.
-    tmp: bool,
 }
 
 struct Near {
@@ -38,6 +36,8 @@ struct Near {
     /// A folder goes as a zip that is made while it is sent.
     folder: Option<Vec<(PathBuf, String, u64, u64)>>,
     folder_size: u64,
+    /// Files made in the clear for this gift only.
+    plain: Vec<PathBuf>,
     text: String,
     sent: Arc<AtomicU64>,
     done: AtomicU64,
@@ -55,6 +55,8 @@ struct Far {
     roots: HashSet<String>,
     /// The friend has all of it.
     taken: bool,
+    /// The device that opened the link first. It is for nobody else.
+    friend: Option<String>,
 }
 
 #[derive(Default)]
@@ -94,30 +96,32 @@ impl Gifts {
             if let Some(t) = held(&n.task).take() {
                 t.abort();
             }
-            for f in n.files.iter().filter(|f| f.tmp) {
-                let _ = std::fs::remove_file(&f.path);
+            for p in &n.plain {
+                let _ = std::fs::remove_file(p);
             }
         }
         *held(&self.far) = None;
     }
 
     /// What a friend with this secret may have.
-    pub fn opens(&self, secret: &str, now: u64) -> Option<(Value, HashSet<String>)> {
+    pub fn opens(&self, secret: &str, who: &str, now: u64) -> Option<(Value, HashSet<String>)> {
         let mut far = held(&self.far);
         if far.as_ref().is_some_and(|f| f.until < now) {
             *far = None;
         }
         // Compared as hashes, so the time it takes says nothing.
         let same = |a: &str, b: &str| blake3::hash(a.as_bytes()) == blake3::hash(b.as_bytes());
-        far.as_ref()
-            .filter(|f| !f.taken && same(&f.secret, secret))
-            .map(|f| (f.what.clone(), f.roots.clone()))
+        let f = far.as_mut().filter(|f| !f.taken && same(&f.secret, secret))?;
+        if f.friend.get_or_insert_with(|| who.to_string()).as_str() != who {
+            return None;
+        }
+        Some((f.what.clone(), f.roots.clone()))
     }
 
     /// The friend says that all of it arrived. The link is used up.
-    pub fn taken(&self, secret: &str) -> bool {
+    pub fn taken(&self, secret: &str, who: &str) -> bool {
         match held(&self.far).as_mut() {
-            Some(f) if f.secret == secret => {
+            Some(f) if f.secret == secret && f.friend.as_deref() == Some(who) => {
                 f.taken = true;
                 true
             }
@@ -155,8 +159,13 @@ impl Engine {
         CoreError::Missing
     }
 
-    pub async fn gift_near(&self, id: &str) -> Result<Value> {
+    pub(crate) fn gift_over(&self) {
         self.gifts.stop();
+        self.node.set_gift(None);
+    }
+
+    pub async fn gift_near(&self, id: &str) -> Result<Value> {
+        self.gift_over();
         let me = self.clone();
         let i = id.to_string();
         let near = tokio::task::spawn_blocking(move || me.pack_near(&i))
@@ -184,6 +193,20 @@ impl Engine {
     }
 
     fn pack_near(&self, id: &str) -> Result<Near> {
+        let mut plain = vec![];
+        let out = self.pack_near_into(id, &mut plain);
+        match out {
+            Ok(n) => Ok(Near { plain, ..n }),
+            Err(e) => {
+                for p in plain {
+                    let _ = std::fs::remove_file(p);
+                }
+                Err(e)
+            }
+        }
+    }
+
+    fn pack_near_into(&self, id: &str, plain: &mut Vec<PathBuf>) -> Result<Near> {
         let t = self.thing(id)?.ok_or(CoreError::Missing)?;
         let (mut files, mut list, mut size) = (vec![], None, 0);
         for f in t.files().into_iter().filter(|f| f.role == "main") {
@@ -201,7 +224,9 @@ impl Engine {
                         .filter(|k| k.whole)
                         .ok_or_else(|| self.wait_for(id))?;
                     let path = if f.sealed {
-                        hidden::open_for_now(&self.files, &self.seal, &e.root)?
+                        let p = hidden::open_for_now(&self.files, &self.seal, &e.root)?;
+                        plain.push(p.clone());
+                        p
                     } else {
                         k.path
                     };
@@ -217,7 +242,9 @@ impl Engine {
                 .filter(|k| k.whole)
                 .ok_or_else(|| self.wait_for(id))?;
             let path = if f.sealed {
-                hidden::open_for_now(&self.files, &self.seal, &f.root)?
+                let p = hidden::open_for_now(&self.files, &self.seal, &f.root)?;
+                plain.push(p.clone());
+                p
             } else {
                 k.path
             };
@@ -225,22 +252,19 @@ impl Engine {
             let clean = matches!(mime_of(&f.name), "image/jpeg" | "image/png" | "image/webp")
                 .then(|| crate::image_tools::without_place(&path).ok().flatten())
                 .flatten();
-            let (path, tmp) = match clean {
+            let path = match clean {
                 Some(b) => {
                     let p = self.files.scratch();
+                    plain.push(p.clone());
                     std::fs::write(&p, b)?;
-                    if f.sealed {
-                        let _ = std::fs::remove_file(&path);
-                    }
-                    (p, true)
+                    p
                 }
-                None => (path, f.sealed),
+                None => path,
             };
             files.push(One {
                 name: f.name,
                 size: std::fs::metadata(&path)?.len(),
                 path,
-                tmp,
             });
         }
         let link = t.f.get("link").and_then(|l| l["url"].as_str()).unwrap_or("");
@@ -264,6 +288,7 @@ impl Engine {
             files,
             folder: list,
             folder_size: size,
+            plain: vec![],
             text: text.join("\n\n"),
             sent: Arc::default(),
             done: AtomicU64::new(0),
@@ -274,7 +299,7 @@ impl Engine {
     }
 
     pub async fn gift_far(&self, id: &str) -> Result<Value> {
-        self.gifts.stop();
+        self.gift_over();
         if !self.settings.on(&self.log, "away") {
             return Err(CoreError::NotSupported("away"));
         }
@@ -318,18 +343,19 @@ impl Engine {
             what,
             roots,
             taken: false,
+            friend: None,
         });
         let me = Arc::downgrade(&self.0);
-        *self.node.gift_hook.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(move |s| {
+        self.node.set_gift(Some(Arc::new(move |s, who| {
             let me = Engine(me.upgrade()?);
             if let Some(s) = s.strip_prefix("done:") {
-                if me.gifts.taken(s) {
+                if me.gifts.taken(s, who) {
                     me.refresh();
                 }
                 return None;
             }
-            me.gifts.opens(s, me.log.now())
-        }));
+            me.gifts.opens(s, who, me.log.now())
+        })));
         self.refresh();
         Ok(self.gifts.state())
     }
@@ -374,6 +400,7 @@ impl Engine {
         for f in &refs {
             self.fetch_gift(&c, &f.root, &f.name, total, &count).await?;
             if f.tree {
+                folder::learn(&self.files, &f.root)?;
                 for e in folder::read(&self.files, &f.root)?.files {
                     self.fetch_gift(&c, &e.root, &e.p, total, &count).await?;
                 }
@@ -404,7 +431,11 @@ impl Engine {
         more.insert("save".into(), Value::Null);
         let id = self
             .drop(Drop {
-                kind: crate::thing::known_kind(thing["kind"].as_str().unwrap_or("text")).into(),
+                kind: match crate::thing::known_kind(thing["kind"].as_str().unwrap_or("text")) {
+                    "clip" => "text", // nobody else puts something on this person's clipboards
+                    k => k,
+                }
+                .into(),
                 text: thing["f"]["text"].as_str().map(str::to_string),
                 files,
                 more,
@@ -456,6 +487,8 @@ impl Engine {
         tokio::task::spawn_blocking(move || f.finish(&r))
             .await
             .map_err(link)??;
+        // Its thing comes only when all is here.
+        self.files.fresh(root, None)?;
         Ok(())
     }
 }
@@ -786,11 +819,13 @@ mod tests {
             what: json!({}),
             roots: ["r".to_string()].into(),
             taken: false,
+            friend: None,
         });
-        assert!(g.opens("x", 50).is_none());
-        assert!(g.opens("s", 50).is_some());
-        assert!(!g.taken("x") && g.taken("s"));
-        assert!(g.opens("s", 60).is_none());
+        assert!(g.opens("x", "sam", 50).is_none());
+        assert!(g.opens("s", "sam", 50).is_some());
+        assert!(g.opens("s", "somebody", 50).is_none() && g.opens("s", "sam", 51).is_some());
+        assert!(!g.taken("x", "sam") && !g.taken("s", "somebody") && g.taken("s", "sam"));
+        assert!(g.opens("s", "sam", 60).is_none());
         *held(&g.far) = Some(Far {
             secret: "s".into(),
             link: String::new(),
@@ -799,8 +834,9 @@ mod tests {
             what: json!({}),
             roots: HashSet::new(),
             taken: false,
+            friend: None,
         });
-        assert!(g.opens("s", 101).is_none() && g.state().is_null());
+        assert!(g.opens("s", "sam", 101).is_none() && g.state().is_null());
     }
 
     #[test]

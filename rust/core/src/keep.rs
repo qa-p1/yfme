@@ -326,6 +326,16 @@ pub fn tap(files: &Files, thing: &str, path: Option<&str>, anyway: bool) -> Resu
     Ok(())
 }
 
+/// One file that is needed here, whatever this device keeps.
+pub fn tap_root(files: &Files, root: &str) -> Result<()> {
+    files
+        .log
+        .lock()
+        .prepare_cached("INSERT INTO wants VALUES(?1,?2,0) ON CONFLICT(root) DO UPDATE SET at=?2")?
+        .execute(params![root, files.log.now()])?;
+    Ok(())
+}
+
 /// A file that could go from this device, if another one has it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Free {
@@ -536,7 +546,8 @@ impl Asking {
 
 /// True when this device has the file whole, in its own folder, and read it lately. Reads it now if not.
 pub fn vouch(files: &Files, root: &str, them: &str) -> Result<bool> {
-    let ok = files.known(root)?.is_some_and(|k| k.whole && !k.stays);
+    // One that no thing here speaks of goes with the next sweep, so nobody may count on it.
+    let ok = files.known(root)?.is_some_and(|k| k.whole && !k.stays) && files.speaks_of(root)?;
     if ok {
         files
             .log
@@ -576,8 +587,9 @@ pub fn fresh(files: &Files, root: &str) -> Result<bool> {
 /// Files that no thing speaks of any more go at once.
 pub fn sweep(files: &Files) -> Result<u64> {
     let mut n = 0;
-    for root in files.orphans()? {
-        n += files.forget(&root)?;
+    let orphans = files.orphans()?;
+    for root in &orphans {
+        n += files.forget_orphan(root)?;
     }
     files.stray()?;
     let db = files.log.lock();
@@ -587,6 +599,10 @@ pub fn sweep(files: &Files) -> Result<u64> {
         [],
     )?;
     db.execute("DELETE FROM wants WHERE NOT EXISTS(SELECT 1 FROM roots r WHERE r.root=wants.root) AND NOT EXISTS(SELECT 1 FROM trees t WHERE t.root=wants.root)", [])?;
+    drop(db);
+    if !orphans.is_empty() {
+        files.log.write_back()?;
+    }
     Ok(n)
 }
 

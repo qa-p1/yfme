@@ -107,6 +107,7 @@ impl CoreError {
                 K::StorageFull | K::QuotaExceeded | K::FileTooLarge => "disk_full",
                 K::PermissionDenied | K::ReadOnlyFilesystem => "no_permission",
                 K::NotFound => "not_found",
+                K::NotConnected => "no_disk",
                 _ => "unknown",
             },
             CoreError::Db(rusqlite::Error::SqliteFailure(e, _))

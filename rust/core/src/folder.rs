@@ -205,9 +205,21 @@ pub fn pack(
     old: Option<&Tree>,
     said: impl Fn(u64, u64) + Sync,
 ) -> Result<(Tree, Got)> {
+    pack_as(files, top, name, old, None, said)
+}
+
+/// As [pack], with a word on how its files are taken in. Without one, a large folder stays where the person has it.
+pub fn pack_as(
+    files: &Files,
+    top: &Path,
+    name: &str,
+    old: Option<&Tree>,
+    how: Option<How>,
+    said: impl Fn(u64, u64) + Sync,
+) -> Result<(Tree, Got)> {
     let (found, mut skipped) = walk(top)?;
     let size: u64 = found.iter().map(|f| f.size).sum();
-    let how = if size > COPY_UP_TO { How::Stay } else { How::Copy };
+    let how = how.unwrap_or(if size > COPY_UP_TO { How::Stay } else { How::Copy });
     let folder = safe_name(name);
     let before: HashMap<&str, &Entry> = old
         .map(|t| t.files.iter().map(|e| (e.p.as_str(), e)).collect())

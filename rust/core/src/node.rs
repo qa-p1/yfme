@@ -245,7 +245,8 @@ pub type Hook = Arc<dyn Fn(Event) + Send + Sync>;
 /// Asked before this device does a job for another one.
 pub type JobHook = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
 /// Answers on the gift link.
-pub type GiftHook = Arc<dyn Fn(&str) -> Option<(Value, HashSet<String>)> + Send + Sync>;
+/// Gets the secret and the device that asks.
+pub type GiftHook = Arc<dyn Fn(&str, &str) -> Option<(Value, HashSet<String>)> + Send + Sync>;
 
 pub struct Link {
     pub conn: Connection,
@@ -281,7 +282,11 @@ pub struct Inner {
     answer: Mutex<Option<oneshot::Sender<bool>>>,
     hook: RwLock<Option<Hook>>,
     pub job_hook: RwLock<Option<JobHook>>,
-    pub gift_hook: RwLock<Option<GiftHook>>,
+    gift_hook: RwLock<Option<GiftHook>>,
+    /// Counts the gifts, so that a line that was opened for an older one gives nothing more.
+    gift_turn: AtomicU64,
+    /// How many wrong codes came. Each one makes the next answer slower.
+    wrong: AtomicU64,
     /// Pieces sent, for tests and for the speed on screen.
     pub sent: AtomicU64,
     pub sending: Mutex<HashMap<(String, String), Sent>>,
@@ -405,6 +410,8 @@ impl Node {
             hook: RwLock::new(None),
             job_hook: RwLock::new(None),
             gift_hook: RwLock::new(None),
+            gift_turn: AtomicU64::new(0),
+            wrong: AtomicU64::new(0),
             sent: AtomicU64::new(0),
             sending: Mutex::default(),
             held_back: RwLock::default(),
@@ -794,8 +801,12 @@ impl Node {
                 _ => return Err(CoreError::Refused("out of turn")),
             };
             if !same(&p, &proof(&key, "join", &them, &self.id())) {
+                // A new code comes after three tries, so the tries themselves have to be few: whoever guesses waits.
+                let n = self.wrong.fetch_add(1, Ordering::SeqCst).min(8);
+                tokio::time::sleep(Duration::from_millis(100 << n).min(Duration::from_secs(20))).await;
                 return Err(CoreError::WrongCode);
             }
+            self.wrong.store(0, Ordering::SeqCst);
             if self.log.is_gone(&them)? {
                 return Err(CoreError::Gone);
             }
@@ -849,6 +860,7 @@ impl Node {
     /// From now on hidden things are sealed with another key: that of the chat this device joined.
     fn take_key(&self, new: Option<[u8; 32]>, wrapped: Option<Wrapped>, which: Option<String>) -> Result<()> {
         let hidden = self.log.sealed()?;
+        let laid = new.filter(|_| wrapped.is_none());
         if hidden.is_empty() && new.is_none() && wrapped.is_none() {
             return Ok(());
         }
@@ -866,12 +878,18 @@ impl Node {
         }
         if let Some(k) = new {
             set.push(("set:key_id".into(), "v".into(), json!(key_id(&k))));
-            self.seal.take(k, wrapped.is_none())?;
         } else if wrapped.is_some() {
             // Locked over there. What this chat said of its own old key must not stand against it.
             set.push(("set:key_id".into(), "v".into(), json!(which)));
         }
+        // The new key is on the disk before the first value that only it opens, and the old one until the last is written.
+        if let Some(k) = &laid {
+            self.seal.ready(k)?;
+        }
         self.log.set_all(&set)?;
+        if let Some(k) = laid {
+            self.seal.take(k, true)?;
+        }
         if wrapped.is_some() {
             self.seal.forget(); // opened by that chat's PIN from now on
         }
@@ -1007,6 +1025,8 @@ impl Node {
     }
 
     /// Open connections, with the id of the device.
+    ///
+    /// Never one that was removed, also when its line is still up: it would be asked whether it keeps a file, and told what is new.
     pub fn linked(&self) -> Vec<(String, Connection)> {
         let ids: Vec<String> = held(&self.links).keys().cloned().collect();
         ids.into_iter()
@@ -1015,6 +1035,9 @@ impl Node {
     }
 
     pub fn conn(&self, id: &str) -> Option<Connection> {
+        if !self.log.trusts(id).unwrap_or(false) {
+            return None;
+        }
         held(&self.links)
             .get(id)?
             .iter()
@@ -1028,13 +1051,15 @@ impl Node {
         while let Ok((mut s, mut r)) = c.accept_bi().await {
             // Asked for every request, so a device removed a moment ago is out at once.
             if !self.log.trusts(&them)? {
-                let why = if self.log.is_gone(&them)? {
-                    "gone"
-                } else {
-                    "unknown"
-                };
+                let gone = self.log.is_gone(&them)?;
+                let why = if gone { "gone" } else { "unknown" };
                 let _ = say(&mut s, &Msg::No { why: why.into() }).await;
                 let _ = s.finish();
+                if gone {
+                    let _ = timeout(Duration::from_secs(5), s.stopped()).await;
+                    c.close(0u32.into(), b"gone");
+                    break;
+                }
                 continue;
             }
             let Ok(slot) = slots.clone().acquire_owned().await else {
@@ -1402,6 +1427,7 @@ impl Node {
                 continue;
             }
             last.clone_from(&have);
+            self.let_go_of_removed();
             for (them, c) in self.linked() {
                 let (me, have) = (self.clone(), have.clone());
                 tokio::spawn(async move {
@@ -1414,6 +1440,20 @@ impl Node {
                 });
             }
         }
+    }
+
+    /// Closes the lines to devices that were removed. An honest one dials again, hears that it is out, and forgets the chat.
+    fn let_go_of_removed(&self) {
+        let mut l = held(&self.links);
+        l.retain(|id, all| {
+            let ours = self.log.trusts(id).unwrap_or(true);
+            if !ours {
+                for x in all {
+                    x.conn.close(0u32.into(), b"removed");
+                }
+            }
+            ours
+        });
     }
 
     /// Syncs with a device. Two devices often have two connections, and when the one in use breaks, the other goes on:
@@ -1495,7 +1535,23 @@ impl Node {
             .and_then(unhex)
             .and_then(|k| <[u8; 32]>::try_from(k).ok())
         {
-            Some(k) if key_id(&k) == want => self.seal.take(k, wrapped.is_none()),
+            Some(new) if key_id(&new) == want => {
+                // What was hidden here meanwhile is sealed with the old key, and nobody else will ever have that.
+                let mut set = vec![];
+                for (id, v) in self.log.sealed()? {
+                    if let Ok(x) = crate::hidden::again(&self.files, &id, &v, &k, &new) {
+                        set.extend(x);
+                    }
+                }
+                if wrapped.is_none() {
+                    self.seal.ready(&new)?;
+                }
+                if !set.is_empty() {
+                    self.log.set_all(&set)?;
+                    self.nudge();
+                }
+                self.seal.take(new, wrapped.is_none())
+            }
             _ if wrapped.is_some() => {
                 self.seal.forget();
                 Ok(())
@@ -1559,14 +1615,27 @@ impl Node {
 
     // ---- a present for a friend ----
 
+    /// What is given away now, or nothing any more.
+    pub fn set_gift(&self, h: Option<GiftHook>) {
+        *self.gift_hook.write().unwrap_or_else(|e| e.into_inner()) = h;
+        self.gift_turn.fetch_add(1, Ordering::SeqCst);
+    }
+
     /// Someone who is not one of the person's devices. They get one thing and nothing else.
     async fn gift(&self, c: Connection) -> Result<()> {
+        let them = c.remote_id().to_string();
         let mut allowed: HashSet<String> = HashSet::new();
+        let mut turn = 0;
         while let Ok(Ok((mut s, mut r))) = timeout(PATIENCE, c.accept_bi()).await {
+            let now = self.gift_turn.load(Ordering::SeqCst);
+            if now != turn {
+                allowed.clear(); // the person stopped giving it
+                turn = now;
+            }
             let done = match hear(&mut r).await? {
                 Msg::Gift { secret } => {
                     let h = self.gift_hook.read().unwrap_or_else(|e| e.into_inner()).clone();
-                    match h.and_then(|h| h(&secret)) {
+                    match h.and_then(|h| h(&secret, &them)) {
                         Some((thing, roots)) => {
                             allowed = roots;
                             say(&mut s, &Msg::Given { thing }).await

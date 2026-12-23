@@ -183,25 +183,7 @@ impl Engine {
         let mut f = Map::new();
         for (k, v) in &t.f {
             // What only devices need stays out: where copies are, jobs, old versions.
-            let mine = matches!(
-                k.as_str(),
-                "text"
-                    | "title"
-                    | "note"
-                    | "link"
-                    | "said"
-                    | "read"
-                    | "facts"
-                    | "place"
-                    | "contact"
-                    | "pinned"
-                    | "starred"
-                    | "remind"
-                    | "page"
-            ) || k.starts_with("tag/")
-                || k.starts_with("tick/")
-                || k.starts_with("p/")
-                || k.starts_with("say/");
+            let mine = crate::bring::taken_out(k);
             if mine {
                 f.insert(k.clone(), v.clone());
             }

@@ -178,7 +178,7 @@ impl Plugins {
                     if f.is_dir() || !crate::folder::good_path(&name) {
                         continue;
                     }
-                    let to = tmp.join(name);
+                    let to = tmp.join(name.split('/').map(safe_name).collect::<PathBuf>());
                     if let Some(d) = to.parent() {
                         std::fs::create_dir_all(d)?;
                     }
@@ -201,8 +201,18 @@ impl Plugins {
             let info = read_info(&top)?;
             std::fs::create_dir_all(&self.dir)?;
             let to = self.dir.join(&info.id);
+            if mark_of(&top)? != mark_of(&to).unwrap_or_default() {
+                // Other code under the name of one that is there: what was allowed, was allowed to the old one.
+                let (on, _) = self.allowed(core, &info.id);
+                self.write(core, &info.id, json!({ "on": on, "allowed": [] }))?;
+                held(&self.secrets).retain(|k, _| k.0 != info.id);
+            }
+            // The one before goes only when the new one lies beside it, whole.
+            let new = self.dir.join(format!(".{}", info.id));
+            let _ = std::fs::remove_dir_all(&new);
+            copy(&top, &new, 0)?;
             let _ = std::fs::remove_dir_all(&to);
-            copy(&top, &to, 0)?;
+            std::fs::rename(&new, &to)?;
             Ok(info)
         })();
         let _ = std::fs::remove_dir_all(&tmp);
@@ -276,7 +286,13 @@ impl Plugins {
             self.tools(&lua, core, info, allowed, &clock).map_err(bad)?;
         }
         let code = std::fs::read_to_string(self.dir.join(&info.id).join(&info.main))?;
-        let t: Table = lua.load(&code).set_name("plugin").eval().map_err(bad)?;
+        let t: Table = lua
+            .load(&code)
+            .set_name("plugin")
+            // Never compiled code, which Lua does not check.
+            .set_mode(mlua::chunk::ChunkMode::Text)
+            .eval()
+            .map_err(bad)?;
         Ok((lua, t, clock))
     }
 
@@ -562,6 +578,9 @@ fn fetch(
     headers: BTreeMap<String, String>,
     body: Option<Vec<u8>>,
 ) -> Result<(u16, Vec<u8>)> {
+    if crate::node::offline() {
+        return Err(CoreError::Link("offline".into()));
+    }
     let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| CoreError::Refused("method"))?;
     let url = url.to_string();
     // A redirect to another host would go round the permission, so there are none.
@@ -617,6 +636,31 @@ fn program_run(program: &str, args: &[String], input: Option<Vec<u8>>) -> Result
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn program_run(_: &str, _: &[String], _: Option<Vec<u8>>) -> Result<String> {
     Err(CoreError::NotSupported("program"))
+}
+
+/// A fingerprint of everything in a plugin's folder.
+fn mark_of(dir: &Path) -> Result<String> {
+    fn add(dir: &Path, at: &str, deep: u32, h: &mut blake3::Hasher) -> Result<()> {
+        if deep > 4 {
+            return Ok(());
+        }
+        let mut all: Vec<_> = std::fs::read_dir(dir)?.flatten().collect();
+        all.sort_by_key(|e| e.file_name());
+        for e in all {
+            let name = format!("{at}/{}", e.file_name().to_string_lossy());
+            let t = e.file_type()?;
+            if t.is_dir() {
+                add(&e.path(), &name, deep + 1, h)?;
+            } else if t.is_file() && e.metadata()?.len() <= 5_000_000 {
+                h.update(name.as_bytes());
+                h.update(blake3::hash(&std::fs::read(e.path())?).as_bytes());
+            }
+        }
+        Ok(())
+    }
+    let mut h = blake3::Hasher::new();
+    add(dir, "", 0, &mut h)?;
+    Ok(h.finalize().to_hex().to_string())
 }
 
 fn copy(from: &Path, to: &Path, deep: u32) -> Result<()> {

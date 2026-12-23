@@ -626,24 +626,13 @@ impl Engine {
     /// Saves what is behind a link when it is no video: an article, a picture or a file.
     pub async fn save_page(&self, id: &str, url: &str) -> Result<()> {
         use tokio::io::AsyncWriteExt;
-        if !matches!(
-            reqwest::Url::parse(url)
-                .map(|u| u.scheme().to_string())
-                .as_deref(),
-            Ok("http" | "https")
-        ) {
-            return Err(CoreError::Refused("address"));
-        }
-        let mut r = web::client()?
-            .get(url)
-            .header("accept", "text/html,*/*;q=0.8")
-            .header("accept-language", "en,*;q=0.5")
-            .send()
-            .await
-            .map_err(link)?;
-        if !r.status().is_success() {
-            return Err(CoreError::Link(format!("answer {}", r.status().as_u16())));
-        }
+        let at = reqwest::Url::parse(url)
+            .ok()
+            .filter(|u| matches!(u.scheme(), "http" | "https"))
+            .ok_or(CoreError::Refused("address"))?;
+        let reach = web::Reach::of(&at).await;
+        let web = reach.client()?;
+        let mut r = reach.ask(&web, url, "text/html,*/*;q=0.8").await?;
         let kind = r
             .headers()
             .get("content-type")
@@ -701,7 +690,7 @@ impl Engine {
                     continue;
                 }
                 // A picture that does not come is left out; the words stay.
-                let Some((bytes, w, h)) = self.page_picture(&b.src, 1600).await else {
+                let Some((bytes, w, h)) = self.page_picture(&reach, &web, &b.src, 1600).await else {
                     continue;
                 };
                 n += 1;
@@ -727,7 +716,7 @@ impl Engine {
             Some(page.picture.clone())
         };
         if let Some((bytes, w, h)) = match first {
-            Some(p) => self.page_picture(&p, 800).await,
+            Some(p) => self.page_picture(&reach, &web, &p, 800).await,
             None => None,
         } {
             let got = self.files.keep_bytes(&bytes, "small/page.jpg")?;
@@ -770,8 +759,15 @@ impl Engine {
         self.saved_now(id, more).await
     }
 
-    async fn page_picture(&self, src: &str, most: u32) -> Option<(Vec<u8>, u32, u32)> {
-        let (b, ..) = web::get(src, PICTURE).await.ok()?;
+    async fn page_picture(
+        &self,
+        reach: &web::Reach,
+        web: &reqwest::Client,
+        src: &str,
+        most: u32,
+    ) -> Option<(Vec<u8>, u32, u32)> {
+        let r = reach.ask(web, src, "image/*").await.ok()?;
+        let b = web::read(r, PICTURE).await.ok()?;
         tokio::task::spawn_blocking(move || {
             let i = image_tools::load_bytes(&b).ok()?;
             if i.width() < 80 || i.height() < 60 {

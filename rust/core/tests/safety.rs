@@ -174,7 +174,10 @@ async fn two_files_of_one_name_in_one_drop_are_both_kept() {
 fn nobody_may_count_on_what_no_thing_speaks_of() {
     let (f, _d) = files();
     let got = f.keep_bytes(b"left over", "a.txt").unwrap();
-    assert!(!keep::vouch(&f, &got.root, "other").unwrap(), "the next sweep takes it");
+    assert!(
+        !keep::vouch(&f, &got.root, "other").unwrap(),
+        "the next sweep takes it"
+    );
     belongs(&f, ONE, &got.root);
     assert!(keep::vouch(&f, &got.root, "other").unwrap());
 }
@@ -182,10 +185,16 @@ fn nobody_may_count_on_what_no_thing_speaks_of() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clock_that_starts_wrong_lets_nothing_go_for_good() {
     let d = tempfile::tempdir().unwrap();
-    let core = yfme_core::engine::Engine::start(config(d.path(), "Home")).await.unwrap();
+    let core = yfme_core::engine::Engine::start(config(d.path(), "Home"))
+        .await
+        .unwrap();
     let a = |v: Value| core.call(serde_json::from_value(v).unwrap());
-    let id = a(json!({ "q": "drop", "drop": { "text": "removed by mistake" } })).await.unwrap();
-    a(json!({ "q": "run", "command": { "t": "remove", "ids": [id] } })).await.unwrap();
+    let id = a(json!({ "q": "drop", "drop": { "text": "removed by mistake" } }))
+        .await
+        .unwrap();
+    a(json!({ "q": "run", "command": { "t": "remove", "ids": [id] } }))
+        .await
+        .unwrap();
     tokio::time::sleep(Duration::from_millis(500)).await;
     core.stop().await;
     drop(core);
@@ -195,10 +204,16 @@ async fn a_clock_that_starts_wrong_lets_nothing_go_for_good() {
         let old = l.now() - 400 * DAY;
         l.set_local("minute", &json!(old)).unwrap();
         let db = l.lock_for_tests();
-        db.execute("UPDATE fields SET value=?1 WHERE field='removed'", [old.to_string()]).unwrap();
+        db.execute(
+            "UPDATE fields SET value=?1 WHERE field='removed'",
+            [old.to_string()],
+        )
+        .unwrap();
         db.execute("UPDATE things SET removed=?1", [old]).unwrap();
     }
-    let core = yfme_core::engine::Engine::start(config(d.path(), "Home")).await.unwrap();
+    let core = yfme_core::engine::Engine::start(config(d.path(), "Home"))
+        .await
+        .unwrap();
     tokio::time::sleep(Duration::from_millis(1500)).await;
     let t = core.log.thing(id.as_str().unwrap()).unwrap().unwrap();
     assert_eq!(t.text("text"), "removed by mistake");
@@ -217,10 +232,22 @@ async fn a_folder_that_was_copied_for_yfme_is_moved_and_stays() {
         .drop(json!({ "files": [{ "path": from, "folder": true, "take": true }] }))
         .await;
     a.until("folder", &id, |t| t["f"]["files"].is_array()).await;
-    assert!(!from.exists(), "it would go with the inbox after a week, and only it had the files");
-    for (at, name, words) in [("", "one.txt", "one"), ("deep", "two.txt", "two"), ("deep", "again.txt", "one")] {
+    assert!(
+        !from.exists(),
+        "it would go with the inbox after a week, and only it had the files"
+    );
+    for (at, name, words) in [
+        ("", "one.txt", "one"),
+        ("deep", "two.txt", "two"),
+        ("deep", "again.txt", "one"),
+    ] {
         let l = a.ask("folder", json!({ "thing": id, "at": at })).await;
-        let e = l["list"].as_array().unwrap().iter().find(|e| e["name"] == name).unwrap();
+        let e = l["list"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["name"] == name)
+            .unwrap();
         let k = a.core.files.known(e["root"].as_str().unwrap()).unwrap().unwrap();
         assert!(!k.stays && k.path.starts_with(a.core.files.dir()), "{name}");
         assert_eq!(std::fs::read_to_string(k.path).unwrap(), words);
@@ -246,6 +273,7 @@ async fn hiding_never_drops_an_older_version_that_is_not_here() {
     let new = a.core.files.keep_bytes(b"new", "a.txt").unwrap();
     a.run(json!({ "t": "set", "thing": id, "field": "files", "value": [{ "role": "main", "name": "a.txt", "root": new.root, "size": 3 }] })).await.unwrap();
     // The older one lies on another device only.
+    a.core.log.add_device("desk", "Desk PC").unwrap();
     a.core.files.forget(&old).unwrap();
     assert_eq!(
         a.run(json!({ "t": "hide", "ids": [id] })).await,
@@ -296,7 +324,9 @@ async fn a_clock_that_was_ahead_locks_nobody_out_for_years() {
     a.run(json!({ "t": "lock.close" })).await.unwrap();
     a.core.log.skew.store(900 * DAY as i64, Ordering::Relaxed);
     for _ in 0..5 {
-        a.run(json!({ "t": "lock.open", "pin": "0000" })).await.unwrap_err();
+        a.run(json!({ "t": "lock.open", "pin": "0000" }))
+            .await
+            .unwrap_err();
     }
     a.core.log.skew.store(0, Ordering::Relaxed);
     let wait = a.core.state()["lock"]["wait"].as_u64().unwrap();
@@ -317,9 +347,15 @@ async fn what_was_opened_of_a_hidden_thing_goes_when_the_lock_closes() {
     a.ask("file", json!({ "thing": folder, "path": "oak.txt" })).await;
     a.run(json!({ "t": "lock.pin", "pin": "1234" })).await.unwrap();
     a.run(json!({ "t": "hide", "ids": [folder] })).await.unwrap();
-    assert_eq!(find_in_files(&a.core.dir, &[words, "oak.txt"]), Vec::<String>::new());
+    assert_eq!(
+        find_in_files(&a.core.dir, &[words, "oak.txt"]),
+        Vec::<String>::new()
+    );
     let p = a.ask("file", json!({ "thing": folder, "path": "oak.txt" })).await;
-    assert_eq!(std::fs::read(p["path"].as_str().unwrap()).unwrap(), words.as_bytes());
+    assert_eq!(
+        std::fs::read(p["path"].as_str().unwrap()).unwrap(),
+        words.as_bytes()
+    );
     a.run(json!({ "t": "lock.close" })).await.unwrap();
     assert_eq!(find_in_files(&a.core.dir, &[words]), Vec::<String>::new());
 }
@@ -344,17 +380,29 @@ async fn a_change_from_a_device_that_did_not_know_is_hidden_too() {
         .log
         .apply(&[
             op(1, "note", json!("written on the beach")),
-            op(2, "files", json!([{ "role": "main", "name": "holiday.jpg", "root": file.root, "size": file.size }])),
+            op(
+                2,
+                "files",
+                json!([{ "role": "main", "name": "holiday.jpg", "root": file.root, "size": file.size }]),
+            ),
         ])
         .unwrap();
-    assert_eq!(yfme_core::hidden::tuck_all(&a.core.files, &a.core.seal).unwrap(), [id.clone()]);
+    assert_eq!(
+        yfme_core::hidden::tuck_all(&a.core.files, &a.core.seal).unwrap(),
+        [id.clone()]
+    );
     keep::sweep(&a.core.files).unwrap();
     assert_eq!(
         find_in_files(&a.core.dir, &["written on the beach", "a new picture", "holiday"]),
         Vec::<String>::new()
     );
-    let t = yfme_core::hidden::look(&a.core.files, &a.core.seal, &id).unwrap().unwrap();
-    assert_eq!((t.text("text"), t.text("note")), ("plain words", "written on the beach"));
+    let t = yfme_core::hidden::look(&a.core.files, &a.core.seal, &id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (t.text("text"), t.text("note")),
+        ("plain words", "written on the beach")
+    );
     let b = a.core.read(&t.files()[0]).unwrap();
     assert_eq!(b, b"a new picture");
 }
@@ -417,11 +465,7 @@ async fn a_restore_that_was_stopped_goes_on() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_folder_from_a_friend_is_not_swept_and_the_link_is_for_one() {
-    let (a, c, e) = (
-        app("Desk PC").await,
-        app("Friend").await,
-        app("Somebody").await,
-    );
+    let (a, c, e) = (app("Desk PC").await, app("Friend").await, app("Somebody").await);
     let d = tempfile::tempdir().unwrap();
     write(d.path(), "Trip/one.txt", b"one");
     write(d.path(), "Trip/deep/two.txt", b"two");
@@ -442,10 +486,7 @@ async fn a_folder_from_a_friend_is_not_swept_and_the_link_is_for_one() {
     let secret = v["k"].as_str().unwrap();
     let to = a.core.node.at();
     let one = e.core.node.dial_gift(to).await.unwrap();
-    let mine = c
-        .run(json!({ "t": "gift.take", "link": link }))
-        .await
-        .unwrap();
+    let mine = c.run(json!({ "t": "gift.take", "link": link })).await.unwrap();
     let theirs = e
         .core
         .node
@@ -488,14 +529,22 @@ async fn an_export_cannot_say_more_than_an_export() {
         .to_string()
         .as_bytes(),
     );
-    let r = a
-        .run(json!({ "t": "bring", "path": d.path() }))
-        .await
-        .unwrap();
+    let r = a.run(json!({ "t": "bring", "path": d.path() })).await.unwrap();
     assert_eq!((r["came"].as_u64(), r["left_out"].as_u64()), (Some(2), Some(0)));
     let t = a.thing(ONE).await;
-    assert_eq!((&t["f"]["text"], &t["f"]["tag/ok"]), (&json!("hello"), &json!(true)));
-    for k in ["sealed", "hidden", "removed", "until", "files", "on/x", "job/words"] {
+    assert_eq!(
+        (&t["f"]["text"], &t["f"]["tag/ok"]),
+        (&json!("hello"), &json!(true))
+    );
+    for k in [
+        "sealed",
+        "hidden",
+        "removed",
+        "until",
+        "files",
+        "on/x",
+        "job/words",
+    ] {
         assert!(t["f"][k].is_null(), "{k}");
     }
     // Words too long for a field are a file, as when they are dropped.
@@ -528,17 +577,23 @@ async fn a_plugin_that_comes_again_asks_again() {
         write(d.path(), "main.lua", code.as_bytes());
     };
     make("return { buttons = {} }");
-    a.run(json!({ "t": "plugin.add", "path": d.path() })).await.unwrap();
+    a.run(json!({ "t": "plugin.add", "path": d.path() }))
+        .await
+        .unwrap();
     a.run(json!({ "t": "plugin.allow", "id": "shout", "permissions": ["net:example.org", "secret:key"] }))
         .await
         .unwrap();
     let asks = |l: Value| l["plugins"][0]["asks"].as_array().unwrap().len();
     assert_eq!(asks(a.ask("plugins", json!({})).await), 0);
     // The same again changes nothing. Other code under the same name was never allowed anything.
-    a.run(json!({ "t": "plugin.add", "path": d.path() })).await.unwrap();
+    a.run(json!({ "t": "plugin.add", "path": d.path() }))
+        .await
+        .unwrap();
     assert_eq!(asks(a.ask("plugins", json!({})).await), 0);
     make("return { buttons = { { id = \"x\", label = \"X\", run = function(t) end } } }");
-    a.run(json!({ "t": "plugin.add", "path": d.path() })).await.unwrap();
+    a.run(json!({ "t": "plugin.add", "path": d.path() }))
+        .await
+        .unwrap();
     assert_eq!(asks(a.ask("plugins", json!({})).await), 2);
 }
 
@@ -557,7 +612,9 @@ async fn site(body: String, to: String) -> (String, Arc<std::sync::atomic::Atomi
             let mut b = [0; 4096];
             let k = s.read(&mut b).await.unwrap_or(0);
             let out = if String::from_utf8_lossy(&b[..k]).starts_with("GET /away") {
-                format!("HTTP/1.1 302 Found\r\nlocation: {to}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+                format!(
+                    "HTTP/1.1 302 Found\r\nlocation: {to}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+                )
             } else {
                 format!("HTTP/1.1 200 OK\r\ncontent-type: text/html\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
             };
@@ -593,12 +650,30 @@ async fn a_page_cannot_make_yfme_read_the_router() {
 fn addresses_that_are_nobodys_business() {
     use yfme_core::web::at_home;
     for a in [
-        "127.0.0.1", "10.0.0.1", "192.168.1.1", "172.20.0.1", "169.254.169.254", "0.0.0.0", "100.64.1.1", "::1", "::",
-        "fe80::1", "fd00::1", "::ffff:192.168.1.1", "224.0.0.1", "64:ff9b::c0a8:101",
+        "127.0.0.1",
+        "10.0.0.1",
+        "192.168.1.1",
+        "172.20.0.1",
+        "169.254.169.254",
+        "0.0.0.0",
+        "100.64.1.1",
+        "::1",
+        "::",
+        "fe80::1",
+        "fd00::1",
+        "::ffff:192.168.1.1",
+        "224.0.0.1",
+        "64:ff9b::c0a8:101",
     ] {
         assert!(at_home(a.parse().unwrap()), "{a}");
     }
-    for a in ["1.1.1.1", "93.184.216.34", "2606:4700::1111", "172.32.0.1", "100.128.0.1"] {
+    for a in [
+        "1.1.1.1",
+        "93.184.216.34",
+        "2606:4700::1111",
+        "172.32.0.1",
+        "100.128.0.1",
+    ] {
         assert!(!at_home(a.parse().unwrap()), "{a}");
     }
 }
@@ -625,7 +700,11 @@ async fn a_phone_that_begins_anew_is_a_new_device() {
     a.stop().await;
     drop(a);
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(start(&x).await.unwrap().log.me, was, "and the same one the next time");
+    assert_eq!(
+        start(&x).await.unwrap().log.me,
+        was,
+        "and the same one the next time"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -640,7 +719,8 @@ async fn guessing_the_digits_becomes_slow() {
         let wrong = if code == "000000" { "111111" } else { "000000" };
         for _ in 0..3 {
             assert_eq!(
-                b.run(json!({ "t": "pair.code", "device": id, "code": wrong })).await,
+                b.run(json!({ "t": "pair.code", "device": id, "code": wrong }))
+                    .await,
                 Err("wrong_code".into())
             );
         }
@@ -654,8 +734,10 @@ async fn a_removed_device_hears_and_says_nothing_more() {
     let (a, b) = (app("Desk PC").await, app("Lost phone").await);
     pair(&a, &b).await;
     let (ia, ib) = (a.core.log.me.clone(), b.core.log.me.clone());
-    a.wait("linked", || a.core.node.conn(&ib).is_some() && b.core.node.conn(&ia).is_some())
-        .await;
+    a.wait("linked", || {
+        a.core.node.conn(&ib).is_some() && b.core.node.conn(&ia).is_some()
+    })
+    .await;
     // A thief's yfme does not forget the chat when it is told to, and keeps its line open.
     let line = b.core.node.conn(&ia).unwrap();
     a.core
@@ -667,10 +749,7 @@ async fn a_removed_device_hears_and_says_nothing_more() {
     assert!(b
         .core
         .node
-        .ask(
-            &line,
-            &yfme_core::node::Msg::Who { roots: vec![] }
-        )
+        .ask(&line, &yfme_core::node::Msg::Who { roots: vec![] })
         .await
         .is_err());
 }

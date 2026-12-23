@@ -37,6 +37,7 @@ const _texts = {
   'no_link': 'That device cannot be reached now. It goes on by itself when it can.',
   'save_waits': 'There is no connection now. It is saved as soon as there is one.',
   'disk_full': 'The disk is full. It goes on by itself when there is room.',
+  'no_disk': 'The disk with the files is not there. Plug it in, and it goes on.',
   'no_copy': 'No connected device has all of it. It comes when one that does wakes up.',
   'changed': 'The original was moved or changed on its computer.',
   'damaged': 'The file is damaged. Get it again from another device.',

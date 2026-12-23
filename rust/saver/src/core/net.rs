@@ -143,10 +143,19 @@ mod tests {
     fn a_site_cannot_send_us_to_the_router() {
         let u = |s: &str| url::Url::parse(s).expect("an address");
         let site = u("https://cdn.example.org/v.mp4");
-        for to in ["http://192.168.1.1/reboot", "http://127.0.0.1:631/", "http://[::1]/", "http://[::ffff:10.0.0.1]/", "http://localhost/"] {
+        for to in [
+            "http://192.168.1.1/reboot",
+            "http://127.0.0.1:631/",
+            "http://[::1]/",
+            "http://[::ffff:10.0.0.1]/",
+            "http://localhost/",
+        ] {
             assert!(!may_go(&site, &u(to)), "{to}");
         }
         assert!(may_go(&site, &u("https://1.1.1.1/v.mp4")));
-        assert!(may_go(&u("http://192.168.1.5/film"), &u("http://192.168.1.5/film.mp4")));
+        assert!(may_go(
+            &u("http://192.168.1.5/film"),
+            &u("http://192.168.1.5/film.mp4")
+        ));
     }
 }

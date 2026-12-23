@@ -105,7 +105,11 @@ async fn words_come_with_their_times() {
         .collect::<Vec<_>>()
         .join(" ")
         .replace([',', '.', ';'], "");
-    for words in ["fellow americans", "your country can do for you", "you can do for your country"] {
+    for words in [
+        "fellow americans",
+        "your country can do for you",
+        "you can do for your country",
+    ] {
         assert_eq!(all.matches(words).count(), 2, "{words}: {all}");
     }
     for want in [2_000i64, 20_000] {
@@ -216,14 +220,22 @@ async fn sixty_things_and_forty_searches() {
 
 /// What has to be there afterwards: numbers, and a name.
 const SENTENCES: [(&str, &[&str], &str); 10] = [
-    ("The train to Berlin leaves at 14:35 from platform 12.", &["14", "35", "12"], "Berlin"),
+    (
+        "The train to Berlin leaves at 14:35 from platform 12.",
+        &["14", "35", "12"],
+        "Berlin",
+    ),
     ("Anna paid 250 euros for the bicycle.", &["250"], "Anna"),
     ("Peter was born on 17 March 1984.", &["17", "1984"], "Peter"),
     ("Please bring 45 chairs to the hall.", &["45"], ""),
     ("Our flight to Madrid has the number 4821.", &["4821"], "Madrid"),
     ("The code for the door is 7319.", &["7319"], ""),
     ("Maria lives at number 68, on the third floor.", &["68"], "Maria"),
-    ("The invoice of 1250 dollars is due in 30 days.", &["1250", "30"], ""),
+    (
+        "The invoice of 1250 dollars is due in 30 days.",
+        &["1250", "30"],
+        "",
+    ),
     ("David ran 42 kilometres in Paris.", &["42"], "Paris"),
     ("The warranty ends in 2029.", &["2029"], ""),
 ];
@@ -252,7 +264,10 @@ fn digits(s: &str) -> String {
 
 #[test]
 fn digits_of_every_script() {
-    assert_eq!(digits("1.250 Dollar, 14:35, ٤٥, ६८"), "1250 Dollar, 14:35, 45, 68");
+    assert_eq!(
+        digits("1.250 Dollar, 14:35, ٤٥, ६८"),
+        "1250 Dollar, 14:35, 45, 68"
+    );
     assert_eq!(digits("in 2029, 12."), "in 2029, 12.");
 }
 
@@ -287,7 +302,9 @@ async fn ten_sentences_keep_their_numbers_and_names() {
             }
         }
         // Two sentences give two, and an empty line stays.
-        let two = go.text("I am here. You are there.\n\nGood night.", |_| true).unwrap();
+        let two = go
+            .text("I am here. You are there.\n\nGood night.", |_| true)
+            .unwrap();
         if two.lines().count() != 3 || !two.lines().nth(1).unwrap().is_empty() {
             bad.push(format!("{lang}: lines: {two:?}"));
         }
@@ -307,7 +324,8 @@ async fn a_picture_is_found_by_what_it_shows() {
     use yfme_core::jobs::meaning::Eye;
     let m = models(&["picture"]).await;
     let (see, read) = (Eye::open(&m, true).unwrap(), Eye::open(&m, false).unwrap());
-    let red = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(400, 300, image::Rgb([220, 20, 20])));
+    let red =
+        image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(400, 300, image::Rgb([220, 20, 20])));
     let sky = image::DynamicImage::ImageRgb8(image::RgbImage::from_fn(400, 300, |_, y| {
         image::Rgb(if y < 180 {
             [110, 170, 235]
@@ -317,10 +335,7 @@ async fn a_picture_is_found_by_what_it_shows() {
     }));
     let dot = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f32>();
     let pictures = [see.look(&red).unwrap(), see.look(&sky).unwrap()];
-    for (words, right) in [
-        ("a plain red surface", 0),
-        ("a green meadow under a blue sky", 1),
-    ] {
+    for (words, right) in [("a plain red surface", 0), ("a green meadow under a blue sky", 1)] {
         let q = read.words(words).unwrap();
         let s = pictures.each_ref().map(|p| dot(p, &q));
         println!("{words}: {s:?}");

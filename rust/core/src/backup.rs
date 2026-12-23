@@ -43,6 +43,8 @@ pub struct Head {
     pub bytes: u64,
     /// Files that were not on this device, so they are not in here.
     pub away: u64,
+    /// There are hidden things in it, which only its key opens.
+    pub hides: bool,
     pub device: String,
     /// The chat's key, or the key as the PIN opens it.
     pub key: Option<String>,
@@ -164,17 +166,17 @@ fn keys(folder: &Path) -> Result<(PathBuf, Keys)> {
     Ok((at, k))
 }
 
-/// Everything that belongs to the chat and is whole here, and how many files are not.
-fn all_files(files: &Files) -> Result<(BTreeMap<String, u64>, u64)> {
+/// Everything that belongs to the chat and is whole here, and the files that are not.
+fn all_files(files: &Files) -> Result<(BTreeMap<String, u64>, HashSet<String>)> {
     let roots: Vec<(String, u64, bool)> = {
         let db = files.log.lock();
         let mut q = db.prepare_cached(
-            "SELECT DISTINCT r.root, r.size, r.tree FROM roots r JOIN things t ON t.id=r.item WHERE t.removed=0 AND t.kind<>'clip'",
+            "SELECT DISTINCT r.root, r.size, r.tree FROM roots r JOIN things t ON t.id=r.item WHERE t.removed=0 AND (t.kind<>'clip' OR t.pinned=1)",
         )?;
         let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
         rows.collect::<rusqlite::Result<_>>()?
     };
-    let (mut out, mut away) = (BTreeMap::new(), 0);
+    let (mut out, mut away) = (BTreeMap::new(), HashSet::new());
     for (root, _, tree) in roots {
         match files.known(&root)?.filter(|k| k.whole) {
             Some(k) => {
@@ -186,14 +188,18 @@ fn all_files(files: &Files) -> Result<(BTreeMap<String, u64>, u64)> {
                                 Some(k) => {
                                     out.insert(e.root, k.size);
                                 }
-                                None => away += 1,
+                                None => {
+                                    away.insert(e.root);
+                                }
                             }
                         }
                     }
                 }
                 out.insert(root, k.size);
             }
-            None => away += 1,
+            None => {
+                away.insert(root);
+            }
         }
     }
     Ok((out, away))
@@ -237,12 +243,35 @@ impl Backup {
         let stopped = || CoreError::Refused("stopped");
         let log = &files.log;
         let old = self.head()?.unwrap_or_default();
-        let (all, away) = all_files(files)?;
+        let (all, missing) = all_files(files)?;
+        // A file that is in there and not here any more stays in there: this device let it go because others had it, or its disk
+        // damaged it. It goes only when no thing speaks of it, and only when this device knows all that the backup knows.
+        let mine = log.have()?;
+        let knows = old
+            .have
+            .iter()
+            .all(|(d, n)| mine.get(d).copied().unwrap_or(0) >= *n);
+        let apart = !old.have.is_empty() && old.have.keys().all(|d| !mine.contains_key(d));
+        if apart && (old.key != head.key || old.wrapped != head.wrapped) && old.hides {
+            // Another chat with another key. One backup cannot open the hidden things of both.
+            return Err(CoreError::Refused("another chat"));
+        }
+        let mut stays: BTreeMap<String, (String, u64)> = BTreeMap::new();
+        for (name, (root, size)) in &old.files {
+            if !all.contains_key(root) && (!knows || files.speaks_of(root)?) && self.file(name).is_file() {
+                stays.insert(name.clone(), (root.clone(), *size));
+            }
+        }
+        let away = missing
+            .iter()
+            .filter(|r| !stays.contains_key(&self.name(r)))
+            .count() as u64;
         let mut new = Head {
             at: log.now(),
-            files: BTreeMap::new(),
-            bytes: 0,
+            bytes: stays.values().map(|x| x.1).sum(),
+            files: stays,
             away,
+            hides: log.counts()?.hidden > 0 || (old.hides && !knows),
             ..head
         };
         let of: u64 = all.values().sum();
@@ -273,7 +302,7 @@ impl Backup {
             written.push(name);
         }
         // The log: only what came since, or all of it now and then.
-        let anew = old.logs.len() >= PARTS || old.logs.is_empty();
+        let anew = (old.logs.len() >= PARTS && knows) || old.logs.is_empty();
         let mut have = if anew { Have::new() } else { old.have.clone() };
         new.logs = if anew { vec![] } else { old.logs.clone() };
         let turn = old
@@ -290,7 +319,8 @@ impl Backup {
                 break;
             }
             for o in &ops {
-                have.insert(o.dev.clone(), o.seq);
+                let h = have.entry(o.dev.clone()).or_default();
+                *h = o.seq.max(*h);
             }
             n += 1;
             let name = n.to_string();
@@ -357,7 +387,20 @@ impl Backup {
             .truncate(false)
             .write(true)
             .open(&part)?;
-        let mut i = out.metadata()?.len() / PIECE as u64;
+        // After a power cut the last pieces may have a length and no bytes. What cannot be opened is written again.
+        let there = out.metadata()?.len() / PIECE as u64;
+        let mut i = 0;
+        {
+            let mut old = File::open(&part)?;
+            let mut b = vec![0; PIECE];
+            while i < there {
+                old.read_exact(&mut b)?;
+                if unseal(&self.key, &b, &about(name, i)).is_err() {
+                    break;
+                }
+                i += 1;
+            }
+        }
         out.set_len(i * PIECE as u64)?;
         out.seek(SeekFrom::End(0))?;
         let mut f = File::open(from)?;
@@ -675,9 +718,28 @@ impl Engine {
         let me = self.clone();
         let (head, bad) = tokio::task::spawn_blocking(move || {
             let h = b.head()?.ok_or(CoreError::Missing)?;
-            if own_hidden > 0 {
+            // The same backup again, after a stop: what is hidden here came out of it.
+            let same = match (&h.key, &h.wrapped) {
+                (Some(k), _) => me.seal.key().is_ok_and(|x| hex(&x) == *k),
+                (_, w) => w.is_some() && me.seal.wrapped(&me.log)? == *w,
+            };
+            if own_hidden > 0 && !same {
                 // Two keys for one chat cannot be. Hidden things here are shown first.
                 return Err(CoreError::Refused("hidden things here"));
+            }
+            if !same {
+                // Before the first hidden thing comes, so that a stop on the way leaves none that nobody can open.
+                match h
+                    .key
+                    .as_deref()
+                    .and_then(unhex)
+                    .and_then(|k| <[u8; 32]>::try_from(k).ok())
+                {
+                    Some(k) => me.seal.take(k, true)?,
+                    // The PIN of the old chat opens it, as before.
+                    None if h.wrapped.is_some() => me.seal.forget(),
+                    None => {}
+                }
             }
             if crate::files::free_space(&me.files.dir()).is_some_and(|f| f < h.bytes) {
                 return Err(std::io::Error::from(std::io::ErrorKind::StorageFull).into());
@@ -693,17 +755,6 @@ impl Engine {
         })
         .await
         .map_err(link)??;
-        if let Some(k) = head
-            .key
-            .as_deref()
-            .and_then(unhex)
-            .and_then(|k| <[u8; 32]>::try_from(k).ok())
-        {
-            self.seal.take(k, true)?;
-        } else if head.wrapped.is_some() {
-            // The PIN of the old chat opens it, as before.
-            self.seal.forget();
-        }
         self.log.add_device(&self.log.me, &self.node.name())?;
         self.log.set(
             &format!("device:{}", self.log.me),

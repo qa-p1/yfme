@@ -122,15 +122,36 @@ impl Seal {
     /// Opens the key of the chat if it lies in the clear, or makes one for a new chat.
     pub fn start(dir: &Path, log: &Log) -> Result<Seal> {
         let file = dir.join("chat.key");
-        let mut key = None;
-        if let Ok(s) = std::fs::read_to_string(&file) {
-            key = unhex(s.trim()).and_then(|k| k.try_into().ok());
-        }
+        let read = |p: &Path| -> Option<[u8; 32]> {
+            let s = std::fs::read_to_string(p).ok()?;
+            unhex(s.trim()).and_then(|k| k.try_into().ok())
+        };
         let me = Seal {
             file,
-            key: Mutex::new(key),
+            key: Mutex::new(None),
         };
-        if key.is_none() && me.wrapped(log)?.is_none() {
+        let next = me.file.with_extension("next");
+        if me.wrapped(log)?.is_some() {
+            // With a PIN it lies nowhere in the clear. A stop right after it was set may have left it there.
+            for f in [&me.file, &next] {
+                let _ = std::fs::remove_file(f);
+            }
+            return Ok(me);
+        }
+        if let Some(k) = read(&next) {
+            if log.shared("key_id")? == Some(json!(crate::node::key_id(&k))) {
+                std::fs::rename(&next, &me.file)?;
+            } else {
+                let _ = std::fs::remove_file(&next);
+            }
+        }
+        let key = read(&me.file);
+        me.put(key);
+        if key.is_none() {
+            if me.file.exists() && !log.sealed()?.is_empty() {
+                // It cannot be read now. A new one in its place would make all that is hidden unreadable for good.
+                return Err(CoreError::Damaged);
+            }
             let k: [u8; 32] = rand::random();
             write_private(&me.file, hex(&k).as_bytes())?;
             me.put(Some(k));
@@ -185,7 +206,20 @@ impl Seal {
     /// How long to wait before the next try, in milliseconds.
     pub fn wait(&self, log: &Log) -> Result<u64> {
         let v = log.local("pin")?.unwrap_or(Value::Null);
-        Ok(v["next"].as_u64().unwrap_or(0).saturating_sub(log.now()))
+        // Never longer than the last wrong one costs: the clock may have been ahead then.
+        let most = Self::pause(v["wrong"].as_u64().unwrap_or(0));
+        Ok(v["next"]
+            .as_u64()
+            .unwrap_or(0)
+            .saturating_sub(log.now())
+            .min(most))
+    }
+
+    fn pause(wrong: u64) -> u64 {
+        if wrong < TRIES {
+            return 0;
+        }
+        30_000u64 << (wrong - TRIES).min(12)
     }
 
     /// Five tries, then a wait that doubles with each wrong one.
@@ -197,7 +231,7 @@ impl Seal {
         let wrong = log.local("pin")?.and_then(|v| v["wrong"].as_u64()).unwrap_or(0) + 1;
         // Counted before it is checked, so that pulling the plug does not give a free try.
         let next = if wrong >= TRIES {
-            log.now() + (30_000u64 << (wrong - TRIES).min(12))
+            log.now() + Self::pause(wrong)
         } else {
             0
         };
@@ -234,8 +268,10 @@ impl Seal {
         Ok(())
     }
 
-    pub fn ready(&self, _: &[u8; 32]) -> Result<()> {
-        Ok(())
+    /// Lays the key of another chat ready, before anything is sealed with it. A stop in between leaves either the old key and
+    /// what it opens, or the new one: `start` sees from the chat which of them it is.
+    pub fn ready(&self, key: &[u8; 32]) -> Result<()> {
+        write_private(&self.file.with_extension("next"), hex(key).as_bytes())
     }
 
     /// Takes the key of the chat this device joined.
@@ -245,6 +281,7 @@ impl Seal {
         } else {
             let _ = std::fs::remove_file(&self.file);
         }
+        let _ = std::fs::remove_file(self.file.with_extension("next"));
         self.put(Some(key));
         Ok(())
     }

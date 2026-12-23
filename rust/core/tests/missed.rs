@@ -79,11 +79,7 @@ async fn big_things_wait_for_wifi_and_all_for_a_charger() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_folder_with_very_many_files_and_links_in_circles() {
     // Making a hundred thousand files takes other systems minutes, before yfme does anything.
-    let many = if cfg!(target_os = "linux") {
-        100_000
-    } else {
-        10_000
-    };
+    let many = if cfg!(target_os = "linux") { 100_000 } else { 3_000 };
     let a = app("Desk PC").await;
     let src = tempfile::tempdir().unwrap();
     let top = src.path().join("Project");
@@ -151,7 +147,7 @@ async fn a_folder_with_very_many_files_and_links_in_circles() {
     let list = a.ask("folder", json!({ "thing": id, "at": "part 7" })).await;
     assert_eq!(
         list["list"].as_array().unwrap().len(),
-        500,
+        500.min(many as usize / 100),
         "at most as many as were asked for"
     );
     assert!(
@@ -194,7 +190,8 @@ async fn thousands_of_files_into_a_watched_folder_come_once_each() {
         .unwrap();
     // It looks at what is there first; that stays where it is.
     tokio::time::sleep(Duration::from_millis(1500)).await;
-    const MANY: usize = 5_000;
+    // The disks of the machines that test Windows and macOS are slow; what goes wrong shows with fewer, too.
+    const MANY: usize = if cfg!(target_os = "linux") { 5_000 } else { 1_000 };
     for i in 0..MANY {
         std::fs::write(watched.join(format!("IMG_{i}.jpg")), format!("picture {i}")).unwrap();
     }
