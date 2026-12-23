@@ -216,20 +216,6 @@ class ClipDays extends ConsumerWidget {
   }
 }
 
-/// The days alone, for the card on a computer.
-Future<void> chooseClipDays(BuildContext context) => showYfSheet<void>(
-  context,
-  builder: (context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: YfSpace.m,
-    children: [
-      Text('Keep what I copy', style: YfType.heading.copyWith(color: context.yf.ink)),
-      const ClipDays(),
-    ],
-  ),
-);
-
 /// Asks for a new PIN, twice. True when it is set.
 Future<bool> askNewPin(BuildContext context) async =>
     await showYfSheet<bool>(context, builder: (_) => const PinSheet()) ?? false;

@@ -255,6 +255,14 @@ void main() {
     });
   });
 
+  testWidgets('older versions stand there when there are some', (t) async {
+    await show(t, ['cabinnote']);
+    await tap(t, 'Older versions');
+    expect(find.text('/history?thing=cabinnote'), findsOneWidget);
+    await show(t, ['wifi']);
+    expect(find.text('Older versions'), findsNothing);
+  });
+
   testWidgets('a picture is printed on a computer, here or there', (t) async {
     final told = ToldCore();
     core = told..story.plugins = [];

@@ -113,6 +113,15 @@ class _ExtrasPageState extends ConsumerState<ExtrasPage> {
             onFix: _fix,
           ),
       _keyboard(own, 'Turn it on in the Android settings'),
+      YfRow(
+        icon: Ph.squaresFour,
+        title: 'Widget',
+        detail: 'Drop, find, record',
+        onTap: () => _how(
+          'Widget',
+          'Hold an empty place on the Home screen, tap Widgets, and look for yfme.',
+        ),
+      ),
     ], gap: 6),
   ];
 

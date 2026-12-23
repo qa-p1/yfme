@@ -320,6 +320,13 @@ class _Rows extends ConsumerWidget {
     final plugins = one
         ? listOf(ref.watch(askProvider(const Ask('plugins'))).value?['plugins'], object)
         : const <Map<String, Object?>>[];
+    final versions =
+        one && const {'note', 'text', 'list', 'file', 'folder', 'photo', 'drawing'}.contains(t.kind)
+        ? listOf(
+            ref.watch(askProvider(Ask('versions', {'thing': t.id}))).value?['versions'],
+            object,
+          ).length
+        : 0;
     final canShare = one || ref.watch(shareOutProvider).can;
     final rows = <Widget>[
       if (one && others.isNotEmpty)
@@ -371,6 +378,13 @@ class _Rows extends ConsumerWidget {
           title: 'Where it is',
           detail: sayCount(t.devices, 'device'),
           onTap: () => hold.sheet(() => WhereSheet(thing: t.id)).ignore(),
+        ),
+      if (versions > 0)
+        YfRow(
+          icon: Ph.clockCounterClockwise,
+          title: 'Older versions',
+          detail: sayCount(versions, 'version'),
+          onTap: () => context.push('/history?thing=${t.id}').ignore(),
         ),
       YfRow(icon: Ph.eyeSlash, title: 'Hide', onTap: hold.hide),
       _Plain(

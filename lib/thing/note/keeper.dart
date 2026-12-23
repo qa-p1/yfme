@@ -112,12 +112,3 @@ class NoteKeeper {
     return made;
   }
 }
-
-/// What kind of file a name says it is, as far as a page has to know.
-String mimeOfName(String name) => switch (name.split('.').last.toLowerCase()) {
-  'jpg' || 'jpeg' => 'image/jpeg',
-  final e when const {'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'avif', 'tiff'}.contains(e) =>
-    'image/$e',
-  'pdf' => 'application/pdf',
-  _ => 'application/octet-stream',
-};
