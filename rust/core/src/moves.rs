@@ -791,9 +791,8 @@ impl Mover {
         if files.whole(root)? {
             return Ok(true);
         }
-        if !files.finish(root)? {
-            return Ok(false);
-        }
+        // The files of a folder are known before its list counts as here. The other way round, a yfme that ends in between
+        // would take the list alone for the whole folder.
         let tree: bool = files.log.lock().query_row(
             "SELECT EXISTS(SELECT 1 FROM roots WHERE root=?1 AND tree=1)",
             [root],
@@ -803,6 +802,9 @@ impl Mover {
             if let Err(e) = folder::learn(files, root) {
                 log::warn!("moves: a folder's list is no good: {}", e.code());
             }
+        }
+        if !files.finish(root)? {
+            return Ok(false);
         }
         self.dirty(things.clone());
         self.changed(things);

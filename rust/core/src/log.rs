@@ -81,10 +81,14 @@ impl Log {
     pub fn open(file: &Path, me: &str) -> Result<Log> {
         let db = Connection::open(file)?;
         db.busy_timeout(std::time::Duration::from_secs(10))?;
+        // Things have random ids, so each write touches pages all over the file. They are gathered in the journal and put in
+        // place together, up to 64 MB: a new device that gets a whole chat needs far fewer of them on a slow disk.
         db.execute_batch(
             "PRAGMA auto_vacuum=INCREMENTAL;
              PRAGMA journal_mode=WAL;
              PRAGMA synchronous=FULL;
+             PRAGMA wal_autocheckpoint=16000;
+             PRAGMA journal_size_limit=67108864;
              PRAGMA secure_delete=ON;
              PRAGMA cache_size=-16000;
              PRAGMA temp_store=MEMORY;

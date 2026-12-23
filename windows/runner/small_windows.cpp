@@ -113,9 +113,12 @@ SmallWindows::SmallWindows(flutter::BinaryMessenger* messenger,
           result->Error("not_supported");
           return;
         }
-        const int64_t view = window->view();
+        flutter::EncodableList made;
+        made.push_back(flutter::EncodableValue(window->view()));
+        made.push_back(flutter::EncodableValue(
+            static_cast<int64_t>(reinterpret_cast<intptr_t>(window->GetHandle()))));
         windows_.push_back(std::move(window));
-        result->Success(flutter::EncodableValue(view));
+        result->Success(flutter::EncodableValue(made));
       });
 }
 

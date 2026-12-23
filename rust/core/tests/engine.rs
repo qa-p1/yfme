@@ -59,7 +59,9 @@ async fn each_drop_becomes_the_right_thing() {
     let id = a
         .drop(json!({ "note": "The two", "files": [{ "path": p("a.jpg") }, { "path": p("b.jpg") }] }))
         .await;
-    let t = a.until("files", &id, |t| t["f"]["files"].is_array()).await;
+    let t = a
+        .until("files", &id, |t| t["f"]["files"].is_array() && t["here"] == 1.0)
+        .await;
     assert_eq!(
         (
             t["kind"].as_str(),

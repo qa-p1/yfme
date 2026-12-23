@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ffi' show DynamicLibrary, DynamicLibraryExtension, Void;
+import 'dart:ffi' show DynamicLibrary, DynamicLibraryExtension, Pointer, Void;
 import 'dart:io';
 import 'dart:ui' show AppExitType, FlutterView, PlatformDispatcher;
 
@@ -135,8 +135,9 @@ class ViewsInOne extends ChangeNotifier {
   static const _channel = MethodChannel('yfme/small');
   final all = <(FlutterView, SmallInOne)>[];
 
-  Future<SmallInOne> make(Small w, SystemDeskWindows windows) async {
-    final id = await _channel.invokeMethod<int>('make');
+  Future<(SmallInOne, Window?)> make(Small w, SystemDeskWindows windows) async {
+    final made = await _channel.invokeListMethod<int>('make');
+    final id = made?.first;
     FlutterView? view;
     // The engine tells of it a moment later.
     for (var i = 0; i < 100 && view == null; i++) {
@@ -147,7 +148,10 @@ class ViewsInOne extends ChangeNotifier {
     final small = SmallInOne(w, windows);
     all.add((view, small));
     notifyListeners();
-    return small;
+    // Only what is seen stands in the list of all windows there, so this one is asked for by its handle.
+    // The manager's own object is the one that hears of clicks elsewhere and of closing.
+    final frame = Window.createWithNativeWindow(Pointer.fromAddress(made!.last));
+    return (small, frame == null ? null : WindowManager.instance.get(frame.id) ?? frame);
   }
 }
 
@@ -237,8 +241,8 @@ class SystemDeskWindows implements DeskWindows {
     ]);
     try {
       final before = {for (final x in WindowManager.instance.getAll()) x.id};
-      final (tell, inside) = await _page(w);
-      Window? found;
+      final (tell, inside, handed) = await _page(w);
+      var found = handed;
       for (var i = 0; i < 40 && found == null; i++) {
         found = WindowManager.instance.getAll().where((x) => !before.contains(x.id)).firstOrNull;
         if (found == null) await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -275,17 +279,17 @@ class SystemDeskWindows implements DeskWindows {
     }
   }
 
-  /// The page and the frame of it, hidden.
-  Future<(_Tell, SmallInOne?)> _page(Small w) async {
+  /// The page in a frame that is hidden, and the frame itself where the system hands it over.
+  Future<(_Tell, SmallInOne?, Window?)> _page(Small w) async {
     if (views case final views?) {
-      final small = await views.make(w, this);
-      return ((String what) async => small.came(what), small);
+      final (small, frame) = await views.make(w, this);
+      return ((String what) async => small.came(what), small, frame);
     }
     _freeThread();
     final engine = await WindowController.create(
       WindowConfiguration(hiddenAtLaunch: true, arguments: w.name),
     );
-    return ((String what) => engine.invokeMethod<void>('shown', what), null);
+    return ((String what) => engine.invokeMethod<void>('shown', what), null, null);
   }
 
   final _drops = <native.DropTarget>[];

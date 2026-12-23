@@ -1,6 +1,6 @@
 //! Folders: a small list of what is inside, and each file on its own. So one file can be fetched without
 //! the rest, and a folder dropped again sends only what changed.
-use crate::files::{safe_name, valid_root, Files, Got, How, COPY_UP_TO};
+use crate::files::{pieces, safe_name, valid_root, Files, Got, How, COPY_UP_TO};
 use crate::{CoreError, Result};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
@@ -80,9 +80,19 @@ pub fn read(files: &Files, root: &str) -> Result<Tree> {
     parse(&std::fs::read(k.path)?)
 }
 
-/// Writes a list down in the table, so that its files are known to belong to something.
+/// Writes a list down in the table, so that its files are known to belong to something. All its pieces have to be here,
+/// it needs no name yet.
 pub fn learn(files: &Files, root: &str) -> Result<()> {
-    let t = read(files, root)?;
+    let t = if files.whole(root)? {
+        read(files, root)?
+    } else {
+        let k = files.known(root)?.ok_or(CoreError::Missing)?;
+        let mut all = vec![];
+        for i in 0..pieces(k.size) {
+            all.extend(files.piece(root, i)?);
+        }
+        parse(&all)?
+    };
     let mut db = files.log.lock();
     let tx = db.transaction()?;
     let known: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM trees WHERE tree=?1)", [root], |r| {

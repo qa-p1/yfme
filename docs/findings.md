@@ -60,7 +60,8 @@ the spec's platform tables.
   from another in the middle of its frame. With an engine for each small window yfme ended a few seconds after its start, on every machine tried
   (`rx::StateManager11::updateState`, flutter/flutter issue 197347, open on 2026-12-23). So on Windows the small windows are more **views of one engine**:
   `windows/runner/small_windows.cpp` makes them with `FlutterDesktopEngineCreateViewController`, which `flutter_windows.dll` exports but no public header names, and
-  `lib/app/run.dart` starts with `runWidget`. `desktop_drop` knows only the first view, so drops on a small window come from `nativeapi`. When Flutter is
+  `lib/app/run.dart` starts with `runWidget`. `desktop_drop` knows only the first view, so drops on a small window come from `nativeapi`, whose
+  list of all windows leaves out hidden ones, so the frame is asked for by its handle. When Flutter is
   updated: look first whether the function is still there; the build fails if not.
 - `media_kit` sends mpv's complaints as `error`, also ones that stop nothing (no sound device).
 - `connectivity_plus` on Linux throws where nobody can catch it when there is no system bus.

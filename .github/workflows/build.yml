@@ -5,7 +5,10 @@ on:
     branches: ['**']
     tags: ['v*']
     paths-ignore: ['docs/**', 'reference/**', 'prototype/**', '*.md']
+  # Alone, when only one system has to be looked at again.
   workflow_dispatch:
+    inputs:
+      only: { description: 'android, ios, macos, windows, linux or cli; empty for all', default: '' }
 
 permissions:
   contents: read
@@ -19,11 +22,12 @@ env:
   BUNDLE_ID: io.github.qap1.yfme
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 
 jobs:
   android:
+    if: ${{ !inputs.only || inputs.only == 'android' }}
     runs-on: ubuntu-latest
     outputs:
       own_key: ${{ steps.key.outputs.own }}
@@ -34,7 +38,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android' }
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - name: Free the disk
@@ -80,6 +84,7 @@ jobs:
         with: { name: android, path: 'yfme-android-*.apk' }
 
   ios:
+    if: ${{ !inputs.only || inputs.only == 'ios' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -88,7 +93,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-apple-ios' }
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - name: Package the saver
@@ -117,6 +122,7 @@ jobs:
         with: { name: ios, path: yfme-ios-unsigned.ipa }
 
   macos:
+    if: ${{ !inputs.only || inputs.only == 'macos' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -125,7 +131,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-apple-darwin,x86_64-apple-darwin' }
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - name: Package the saver
@@ -143,8 +149,7 @@ jobs:
           # For Macs with Apple's own chip and with Intel's, like the app itself.
           (cd rust && cargo build --release -p yfme --target aarch64-apple-darwin --target x86_64-apple-darwin)
           lipo -create rust/target/{aarch64,x86_64}-apple-darwin/release/yfme -output "$APP/Contents/Resources/bin/yfme"
-          lipo -archs "$APP/Contents/MacOS/yfme" "$APP/Contents/Resources/bin/yfme"
-          [ "$(lipo -archs "$APP/Contents/MacOS/yfme" | wc -w)" = 2 ]
+          for f in MacOS/yfme Resources/bin/yfme; do [ "$(lipo -archs "$APP/Contents/$f" | wc -w)" -eq 2 ]; done
           codesign --force --deep --sign - "$APP"
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
           hdiutil create -volname yfme -srcfolder dmg -ov -format UDZO yfme-macos.dmg
@@ -159,6 +164,7 @@ jobs:
         with: { name: macos, path: yfme-macos.dmg }
 
   windows:
+    if: ${{ !inputs.only || inputs.only == 'windows' }}
     runs-on: windows-latest
     defaults: { run: { shell: bash } }
     steps:
@@ -228,12 +234,13 @@ jobs:
         with: { name: windows, path: 'yfme-windows-*' }
 
   linux:
+    if: ${{ !inputs.only || inputs.only == 'linux' }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - run: .github/linux_packages.sh
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
@@ -272,6 +279,7 @@ jobs:
 
   # The yfme program alone, for a Home device without a screen. It needs no library of a desktop.
   cli:
+    if: ${{ !inputs.only || inputs.only == 'cli' }}
     strategy:
       fail-fast: false
       matrix:

@@ -523,7 +523,9 @@ async fn out_and_in_again() {
         (Some(2), true)
     );
     assert!(find_in_files(&top, &["quoll"]).is_empty());
-    assert_eq!(find_in_files(&top, &["the plan"]).len(), 1);
+    // Once as the file. The list of all things has its words too, when they were read by now.
+    let plan = find_in_files(&top, &["the plan"]);
+    assert_eq!(plan.iter().filter(|f| f.ends_with(".txt")).count(), 1);
     assert_eq!(find_in_files(&top, &["# Stove"]).len(), 1);
     let look = b.ask("bring_look", json!({ "path": top })).await;
     assert_eq!(

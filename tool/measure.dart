@@ -13,7 +13,17 @@ Future<void> main(List<String> args) async {
   final megabytes = numbers.length < 2 ? '1024' : numbers[1];
   final m = await _core(things, megabytes);
   stdout.writeln(jsonEncode(m)); // they are there even when the app does not run here
-  final app = args.contains('--app') ? await _app(things) : const <String, Object?>{};
+  var app = const <String, Object?>{};
+  var broken = false;
+  if (args.contains('--app')) {
+    try {
+      app = await _app(things);
+    } on StateError catch (e) {
+      // The rows of the core count without it.
+      stderr.writeln('The app was not measured. $e');
+      broken = true;
+    }
+  }
 
   double at(String name, [String what = 'p95']) => switch (m[name] ?? app[name]) {
     final Map<String, Object?> s => (s[what]! as num).toDouble(),
@@ -56,7 +66,7 @@ Future<void> main(List<String> args) async {
     stdout.writeln('| $what | $got | $target | ${ok ? 'ok' : 'over'} |');
   }
   stdout.writeln('\n${const JsonEncoder.withIndent('  ').convert({...m, ...app})}');
-  if (rows.any((r) => !r.$4)) exitCode = 1;
+  if (broken || rows.any((r) => !r.$4)) exitCode = 1;
 }
 
 Future<Map<String, Object?>> _core(String things, String megabytes) async {

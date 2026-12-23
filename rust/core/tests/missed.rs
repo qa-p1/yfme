@@ -291,3 +291,18 @@ async fn a_dropped_sound_knows_how_long_it_is() {
     a.until("written down", &id, |t| t["f"]["files"][0]["ms"] == 2500)
         .await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_with_nothing_in_it_arrives_too() {
+    let (a, b) = (app("Desk PC").await, app("Laptop").await);
+    b.run(json!({ "t": "device.keep", "id": b.core.log.me, "keep": { "mode": "all" } }))
+        .await
+        .unwrap();
+    pair(&a, &b).await;
+    let src = tempfile::tempdir().unwrap();
+    let id = file(&a, src.path(), "nothing yet.txt", 0).await;
+    b.until("the empty file", &id, |t| {
+        t["f"]["files"].is_array() && t["here"] == 1.0
+    })
+    .await;
+}

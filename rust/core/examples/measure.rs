@@ -214,6 +214,11 @@ async fn main() {
     })
     .await;
     out.insert("first_sync_s".into(), json!((ms(t) / 100.0).round() / 10.0));
+    if megabytes == 0 {
+        // Only that a new device gets the chat.
+        println!("{}", Value::Object(out));
+        return;
+    }
     tokio::time::sleep(Duration::from_secs(3)).await;
 
     let mut text = vec![];

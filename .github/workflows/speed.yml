@@ -18,6 +18,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults: { run: { shell: bash } }
+    env: { LIBGL_ALWAYS_SOFTWARE: '1' }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -29,6 +30,9 @@ jobs:
         run: .github/linux_packages.sh
       - run: |
           dart --version
-          dart run tool/measure.dart 100000 256 > speed.md || echo 'Something is over its target.' >> speed.md
+          # The system disk of the Windows machines gives a few hundred writes a second, as hardly any computer does today.
+          export TMP="$RUNNER_TEMP" TEMP="$RUNNER_TEMP" TMPDIR="$RUNNER_TEMP"
+          screen=; if [ "$RUNNER_OS" = Linux ]; then screen='xvfb-run -a dbus-run-session --'; fi
+          $screen dart run tool/measure.dart 100000 256 --app > speed.md || echo 'Something is over its target.' >> speed.md
           cat speed.md | tee -a "$GITHUB_STEP_SUMMARY"
           grep -q '^| Search' speed.md

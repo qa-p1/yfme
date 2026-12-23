@@ -18,7 +18,7 @@
 // (github.com/flutter/flutter/issues/197347).
 //
 // The channel `yfme/small`: `make` makes a hidden window and gives the number
-// of the view in it. `lib/app/windows.dart` looks after the rest.
+// of the view in it, and its handle. `lib/app/windows.dart` looks after the rest.
 class SmallWindows {
  public:
   SmallWindows(flutter::BinaryMessenger* messenger,
