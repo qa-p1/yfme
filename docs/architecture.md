@@ -339,7 +339,7 @@ class Remind { DateTime? at; String? every; Place? place; String? on; String tex
 
 All are immutable, with `copyWith`, `==`, `toJson`, `fromJson`. JSON names are the Dart names in snake_case.
 
-- `taking` is how far files being taken in are: thing, then done and of. `counts.reminders` is how many come up. `lock.wait` is how many seconds
+- `taking` is how far files being taken in are: thing, then done and of. `counts.reminders` is how many come up. `lock.wait` is how many milliseconds
   a new try has to wait, and the state with it comes right after the wrong one.
 - `Transfer.id` is `<thing>` for what comes here, `<thing>/<path>` for one file of a folder that was asked for alone, `<thing>><device>` for
   what goes there, and `save/<thing>` for a link being saved. One line for each thing; `files` says how many are on their way. Pause, retry and

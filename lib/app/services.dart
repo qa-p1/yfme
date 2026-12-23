@@ -57,7 +57,9 @@ class AppServices {
       if (_over) return;
       _running.add(s);
       try {
-        await Future.sync(s.start).timeout(
+        // Some give a future of something, which `timeout` would want back from here.
+        Future<void> begin() async => await s.start();
+        await begin().timeout(
           patience,
           onTimeout: () => Log.info('service ${s.name}: the others do not wait for it'),
         );

@@ -201,6 +201,7 @@ void main() {
     final came = <String>[];
     final services = AppServices([
       Service('network', start: () => Completer<void>().future),
+      Service('shortcuts', start: () async => {'works': <String>[]}),
       Service('saver', start: () => came.add('saver')),
     ], patience: const Duration(milliseconds: 20));
     await services.start();

@@ -913,13 +913,7 @@ impl Node {
             }
             if first {
                 self.emit(Event::Links);
-                let me = self.clone();
-                let c = c.clone();
-                tokio::spawn(async move {
-                    if let Err(CoreError::Gone) = me.sync(&c).await {
-                        me.emit(Event::Gone);
-                    }
-                });
+                self.catch_up(&them);
             }
             self.remember_way(&c);
         }
@@ -1114,14 +1108,7 @@ impl Node {
                 self.log.note_peer(them, &have)?;
                 let mine = self.log.have()?;
                 if have.iter().any(|(d, n)| mine.get(d).copied().unwrap_or(0) < *n) {
-                    if let Some(c) = self.conn(them) {
-                        let me = self.clone();
-                        tokio::spawn(async move {
-                            if let Err(CoreError::Gone) = me.sync(&c).await {
-                                me.emit(Event::Gone);
-                            }
-                        });
-                    }
+                    self.catch_up(them);
                 }
                 say(s, &Msg::Ok).await
             }
@@ -1402,26 +1389,48 @@ impl Node {
     async fn telling(self) {
         let mut last = Have::new();
         loop {
-            self.tell.notified().await;
+            // Once a minute also when nothing changed: whatever a broken link swallowed comes to light then.
+            let news = timeout(Duration::from_secs(60), self.tell.notified())
+                .await
+                .is_ok();
             if self.closed.load(Ordering::SeqCst) {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
             let Ok(have) = self.log.have() else { continue };
-            if have == last && !have.is_empty() {
+            if news && have == last && !have.is_empty() {
                 continue;
             }
             last.clone_from(&have);
-            for (_, c) in self.linked() {
+            for (them, c) in self.linked() {
                 let (me, have) = (self.clone(), have.clone());
                 tokio::spawn(async move {
                     let now = me.log.now();
-                    if let Err(CoreError::Gone) = me.ask(&c, &Msg::Nudge { have, now }).await {
-                        me.emit(Event::Gone);
+                    match me.ask(&c, &Msg::Nudge { have, now }).await {
+                        Ok(_) => {}
+                        Err(CoreError::Gone) => me.emit(Event::Gone),
+                        Err(_) => me.catch_up(&them),
                     }
                 });
             }
         }
+    }
+
+    /// Syncs with a device. Two devices often have two connections, and when the one in use breaks, the other goes on:
+    /// then it is asked again there, because no new connection comes that would.
+    fn catch_up(&self, them: &str) {
+        let (me, them) = (self.clone(), them.to_string());
+        tokio::spawn(async move {
+            for n in 0..6 {
+                let Some(c) = me.conn(&them) else { return };
+                match me.sync(&c).await {
+                    Ok(()) => return,
+                    Err(CoreError::Gone) => return me.emit(Event::Gone),
+                    Err(e) => log::info!("link: a sync broke off: {}", e.code()),
+                }
+                tokio::time::sleep(Duration::from_millis(200 << n)).await;
+            }
+        });
     }
 
     /// Both devices end with everything either of them had.

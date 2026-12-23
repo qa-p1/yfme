@@ -250,6 +250,9 @@ class Transfer extends Json {
   );
   final String id;
   final String thing;
+
+  /// A link that is being saved, and not a file between devices.
+  bool get saves => id.startsWith('save/');
   final String title;
   final String? to;
   final String? from;

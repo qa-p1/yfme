@@ -160,6 +160,8 @@ enum Job {
     List(Want),
     Small(Want),
     Piece(String, u64, Arc<AtomicU64>),
+    /// All of it is here: it gets its name.
+    Name(String),
 }
 
 /// What freeing space did.
@@ -580,6 +582,11 @@ impl Mover {
                 m.from = Some(dev.into());
                 return Some(Job::Piece(root, i, m.came.clone()));
             }
+            // Every piece is here and it has no name yet: yfme was stopped in between, or the disk was full.
+            if m.flying.is_empty() && !m.listing {
+                m.listing = true;
+                return Some(Job::Name(root));
+            }
         }
         None
     }
@@ -648,6 +655,7 @@ impl Mover {
                 self.node.get_list(c, &w.root, &w.name).await,
             ),
             Job::Small(w) => (w.root.clone(), None, self.small(c, &w).await),
+            Job::Name(root) => (root, None, Ok(())),
             Job::Piece(root, i, came) => {
                 let out = self.node.get_piece(c, &root, i, &came).await;
                 (root, Some(i), out)
@@ -690,7 +698,11 @@ impl Mover {
                         }
                     }
                 }
-                None => m.listing = false,
+                None => {
+                    m.listing = false;
+                    // What is missing is looked up anew.
+                    m.left = None;
+                }
             }
             match out.as_ref().err().or(whole.as_ref().err()) {
                 None => {

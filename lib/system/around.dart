@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -49,18 +50,32 @@ class SystemSenses implements Senses {
   final _net = Connectivity();
   final _battery = Battery();
 
+  /// On Linux both are asked over the system's bus. In a container, and on systems without it, there is none, and the
+  /// packages would throw where nobody can catch it.
+  static final bool _there =
+      !Platform.isLinux ||
+      (Platform.environment['DBUS_SYSTEM_BUS_ADDRESS'] ?? '').isNotEmpty ||
+      const [
+        '/var/run/dbus/system_bus_socket',
+        '/run/dbus/system_bus_socket',
+      ].any((p) => FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound);
+
+  /// A bus without the service that is asked for may never answer.
+  static const _most = Duration(seconds: 3);
+
   @override
   Future<Surroundings> look() async {
+    if (!_there) return const Surroundings();
     var net = const [ConnectivityResult.other];
     try {
-      net = await _net.checkConnectivity();
+      net = await _net.checkConnectivity().timeout(_most);
     } on Object catch (e) {
       Log.info('around: the network says nothing: ${e.runtimeType}');
     }
     var (level, charging) = (100, true);
     try {
-      level = await _battery.batteryLevel;
-      charging = switch (await _battery.batteryState) {
+      level = await _battery.batteryLevel.timeout(_most);
+      charging = switch (await _battery.batteryState.timeout(_most)) {
         BatteryState.discharging => false,
         _ => true,
       };
@@ -79,6 +94,7 @@ class SystemSenses implements Senses {
 
   @override
   Stream<void> get changes => Stream.multi((c) {
+    if (!_there) return;
     final subs = [
       for (final s in <Stream<Object?>>[_net.onConnectivityChanged, _battery.onBatteryStateChanged])
         s.listen((_) => c.add(null), onError: (Object _) {}),

@@ -150,6 +150,8 @@ pub fn free_name(dir: &Path, name: &str) -> PathBuf {
 pub struct Files {
     pub log: std::sync::Arc<Log>,
     dir: std::sync::RwLock<PathBuf>,
+    /// Two last pieces can arrive at the same moment. Only one of them gives the file its name.
+    naming: std::sync::Mutex<()>,
 }
 
 impl Files {
@@ -158,6 +160,7 @@ impl Files {
         Ok(Files {
             log,
             dir: std::sync::RwLock::new(dir),
+            naming: std::sync::Mutex::default(),
         })
     }
 
@@ -551,6 +554,7 @@ impl Files {
 
     /// Gives a file its name when all of it is here.
     pub fn finish(&self, root: &str) -> Result<bool> {
+        let _one = crate::held(&self.naming);
         let k = self.known(root)?.ok_or(CoreError::Missing)?;
         if k.whole {
             return Ok(true);

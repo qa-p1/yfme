@@ -35,7 +35,8 @@ fn filter(q: &Query, me: &str) -> Where {
         "t.hidden=0".into()
     });
     w.sql.push(if q.removed {
-        "t.removed>0 AND t.kind<>''".into()
+        // 1: emptied on some device, gone here within a minute.
+        "t.removed>1 AND t.kind<>''".into()
     } else {
         "t.removed=0".into()
     });
@@ -207,7 +208,7 @@ impl Log {
         out.reminders = one(
             "SELECT COUNT(*) FROM marks m JOIN things t ON t.id=m.item WHERE m.mark='remind' AND t.removed=0",
         )?;
-        out.removed = one("SELECT COUNT(*) FROM things WHERE removed>0 AND kind<>''")?;
+        out.removed = one("SELECT COUNT(*) FROM things WHERE removed>1 AND kind<>''")?;
         out.hidden = one("SELECT COUNT(*) FROM things WHERE hidden>0")?;
         out.versions = one("SELECT COUNT(*) FROM marks WHERE mark='versions'")?;
         Ok(out)

@@ -121,10 +121,27 @@ impl Engine {
         }
     }
 
+    /// A sound that was dropped says nothing of its length. The first who reads it writes that down for all.
+    fn lasts(&self, t: &Thing, ms: u64) -> Result<()> {
+        let mut files = t.files();
+        let Some(f) = files.iter_mut().find(|f| f.role == "main") else {
+            return Ok(());
+        };
+        if !matches!(t.kind.as_str(), "sound" | "voice") || f.ms.is_some() || ms == 0 || t.yes("sealed") {
+            return Ok(());
+        }
+        f.ms = Some(ms);
+        if self.log.get(&t.id, "files")? == t.f.get("files").cloned() {
+            self.log.set(&t.id, "files", serde_json::to_value(files)?)?;
+            self.told(&t.id);
+        }
+        Ok(())
+    }
+
     pub(crate) fn set_shortcuts(&self) -> Result<Value> {
         #[cfg(all(feature = "desk", not(any(target_os = "android", target_os = "ios"))))]
         {
-            if !crate::clip::system::has_shortcuts() {
+            if !crate::clip::system::has_shortcuts() || crate::node::offline() {
                 return Ok(json!({ "works": false, "bad": {} }));
             }
             let keys = serde_json::from_value(self.settings.get(&self.log, "shortcuts")).unwrap_or_default();
@@ -512,6 +529,7 @@ impl Engine {
                     None => self.open_file(&t, 0)?,
                 };
                 let (bars, ms) = jobs::speech::wave(&p, n("bars").unwrap_or(60).clamp(8, 400) as usize)?;
+                self.lasts(&t, ms)?;
                 json!({ "bars": bars, "ms": ms })
             }
             "languages" => json!({ "languages": jobs::translate::languages() }),

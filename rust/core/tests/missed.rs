@@ -208,3 +208,89 @@ async fn thousands_of_files_into_a_watched_folder_come_once_each() {
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert_eq!(count(), MANY);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_picture_is_read_once_and_taken_over_from_who_gave_up() {
+    let (a, b) = (app("Desk PC").await, app("Attic").await);
+    pair(&a, &b).await;
+    b.run(
+        json!({ "t": "device.keep", "id": b.core.log.me, "keep": { "mode": "all", "up_to": 0, "limit": 0 } }),
+    )
+    .await
+    .unwrap();
+    let src = tempfile::tempdir().unwrap();
+    let picture = |name: &str, n: u8| {
+        let p = src.path().join(name);
+        image::RgbImage::from_fn(320, 200, |x, y| image::Rgb([(x / 2) as u8, y as u8, n]))
+            .save(&p)
+            .unwrap();
+        p
+    };
+    let done = |t: &Value| t["f"]["job/words"]["done"].is_u64();
+    let id = a
+        .drop(json!({ "files": [{ "path": picture("one.png", 1) }] }))
+        .await;
+    b.until("it is there", &id, |t| t["here"] == 1.0 && done(t)).await;
+    let first = b.thing(&id).await["f"]["job/words"].clone();
+    // Whoever has the file could read it too, and does not.
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert_eq!(b.thing(&id).await["f"]["job/words"], first);
+    assert_eq!(a.thing(&id).await["f"]["job/words"], first);
+
+    // A device said that it reads this one, and went away. Until its time is over nobody else begins.
+    let over = a.core.log.now() + 6_000;
+    let left = a
+        .drop(json!({
+            "files": [{ "path": picture("two.png", 2) }],
+            "more": { "job/words": { "dev": "a device that is off", "until": over } }
+        }))
+        .await;
+    a.until("taken in", &left, |t| t["f"]["files"].is_array()).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(!done(&a.thing(&left).await) && !done(&b.thing(&left).await));
+    // It is looked at again when something happens, or after a while.
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    a.drop(json!({ "text": "something new" })).await;
+    let t = a
+        .until("taken over", &left, |t| t["f"]["job/words"]["done"].is_u64())
+        .await;
+    assert!(t["f"]["job/words"]["done"].as_u64().unwrap() >= over);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dropped_sound_knows_how_long_it_is() {
+    let a = app("Desk PC").await;
+    let src = tempfile::tempdir().unwrap();
+    // Two and a half seconds, 8,000 numbers of 16 bits each.
+    let sound: Vec<u8> = (0..20_000u32)
+        .flat_map(|i| (((i * 40 % 8000) as i16) - 4000).to_le_bytes())
+        .collect();
+    let mut b = b"RIFF".to_vec();
+    b.extend((36 + sound.len() as u32).to_le_bytes());
+    b.extend(b"WAVEfmt ");
+    b.extend(16u32.to_le_bytes());
+    for (n, long) in [
+        (1u32, false),
+        (1, false),
+        (8000, true),
+        (16_000, true),
+        (2, false),
+        (16, false),
+    ] {
+        b.extend(&n.to_le_bytes()[..if long { 4 } else { 2 }]);
+    }
+    b.extend(b"data");
+    b.extend((sound.len() as u32).to_le_bytes());
+    b.extend(sound);
+    let p = src.path().join("Bell.wav");
+    std::fs::write(&p, b).unwrap();
+    let id = a.drop(json!({ "files": [{ "path": p }] })).await;
+    a.until("taken in", &id, |t| t["f"]["files"].is_array()).await;
+    let w = a.ask("wave", json!({ "thing": id, "bars": 10 })).await;
+    assert_eq!(
+        (w["ms"].as_u64(), w["bars"].as_array().unwrap().len()),
+        (Some(2500), 10)
+    );
+    a.until("written down", &id, |t| t["f"]["files"][0]["ms"] == 2500)
+        .await;
+}

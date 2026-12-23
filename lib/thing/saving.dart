@@ -43,7 +43,7 @@ class SaveNotice extends ConsumerWidget {
         ),
       );
     }
-    final f = AppFailure(t.saveCode);
+    final f = AppFailure.saving(t.saveCode);
     return YfCard(
       color: p.warnSoft,
       child: Column(

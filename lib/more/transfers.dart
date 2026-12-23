@@ -124,7 +124,7 @@ class _Speed extends StatelessWidget {
 }
 
 /// A link being saved, not a file between two devices.
-bool _isSave(Transfer t) => t.id.startsWith('save/');
+bool _isSave(Transfer t) => t.saves;
 
 /// The icon of the thing behind a transfer.
 IconData _icon(WidgetRef ref, Transfer t) {
@@ -252,7 +252,7 @@ class _Going extends ConsumerWidget {
       case TransferState.failed:
         return switch (t.why) {
           'needs_sign_in' => 'This one needs you to sign in. The link is safe.',
-          final why? => AppFailure(why).text,
+          final why? => (_isSave(t) ? AppFailure.saving(why) : AppFailure(why)).text,
           _ => const AppFailure('unknown').text,
         };
       case TransferState.done:

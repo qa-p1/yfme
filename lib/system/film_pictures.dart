@@ -17,10 +17,26 @@ class FilmPictures {
   StreamSubscription<CoreEvent>? _sub;
   Future<void> _last = Future.value();
 
-  void start() => _sub ??= core.events.listen((e) {
-    if (e is ThumbWanted) _next(() => _small(e.thing));
-    if (e is FramesWanted) _next(() => _several(e.thing));
-  });
+  void start() {
+    if (_sub != null) return;
+    _sub = core.events.listen((e) {
+      if (e is ThumbWanted) _next(() => _small(e.thing));
+      if (e is FramesWanted) _next(() => _several(e.thing));
+    });
+    _next(_missed);
+  }
+
+  /// The core asks once. What it asked for while nobody listened, or while yfme was stopped, is made at the next start.
+  Future<void> _missed() async {
+    final page = await core.things(const Query(kinds: {'video', 'reel', 'file'}), limit: 200);
+    for (final t in page.things) {
+      if (_sub == null) return;
+      final without = t.mains.any(
+        (f) => !t.files.any((x) => x.role == 'thumb' && x.name == f.name),
+      );
+      if (without && t.isHere) await _small(t.id);
+    }
+  }
 
   void _next(Future<void> Function() what) => _last = _last.then((_) async {
     if (_sub == null) return;

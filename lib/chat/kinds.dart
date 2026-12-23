@@ -93,7 +93,7 @@ class ChatThing extends ConsumerWidget {
         ? transfer!.why ?? 'unknown'
         : '';
     if (code.isEmpty && thing.saveState != 'failed') return null;
-    final f = AppFailure(code);
+    final f = thing.saveState == 'failed' ? AppFailure.saving(code) : AppFailure(code);
     final to = f.fixRoute;
     return CardProblem(
       f.text,
