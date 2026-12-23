@@ -41,10 +41,16 @@ enum _Only { month, phone, words, fresh }
 
 class _LibraryPageState extends ConsumerState<LibraryPage> {
   final _text = TextEditingController();
-  late Shelf _shelf = _of(widget.tab);
+  late Shelf _shelf = widget.tab == null ? _first() : _of(widget.tab);
   final _only = <_Only>{};
   String _sort = '';
   Found? _found;
+
+  /// Without an address, the first shelf with something on it.
+  Shelf _first() {
+    final counts = ref.read(coreProvider).now.counts;
+    return _shelves.where((s) => s.kinds.any((k) => counts.of(k) > 0)).firstOrNull ?? Shelf.reels;
+  }
 
   static Shelf _of(String? tab) => _shelves.where((s) => s.name == tab).firstOrNull ?? Shelf.reels;
 

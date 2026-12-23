@@ -6,6 +6,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/codes.dart';
 import '../system/maps.dart';
 import '../system/paste.dart';
 import '../system/share_out.dart';
@@ -316,6 +317,8 @@ class _Rows extends ConsumerWidget {
         )
         .all;
     final words = one ? wordsIn(t) : '';
+    // Numbers and passwords are no text to translate or to print.
+    final facts = one && (t.kind == 'contact' || t.kind == 'code' && WifiNet.of(t.words) != null);
     final edit = one ? editsOf(t) : null;
     final tags = hold.all.map((t) => t.tags).reduce((a, b) => a.intersection(b)).toList()..sort();
     final until = one ? momentOr(t.f['until']) : null;
@@ -360,13 +363,13 @@ class _Rows extends ConsumerWidget {
         YfRow(icon: Ph.scissors, title: edit, onTap: () => context.push('/edit/${t.id}').ignore()),
       if (words.isNotEmpty && t.mains.isNotEmpty)
         _Plain(icon: Ph.textAa, title: 'Copy the words in it', onTap: hold.copyWords),
-      if (words.isNotEmpty)
+      if (words.isNotEmpty && !facts)
         _Plain(
           icon: Ph.translate,
           title: 'Translate',
           onTap: () => hold.sheet(() => TranslateSheet(text: words)).ignore(),
         ),
-      if (one && prints(t) && printers.isNotEmpty)
+      if (one && !facts && prints(t) && printers.isNotEmpty)
         _Plain(
           icon: Ph.printer,
           title: 'Print it',

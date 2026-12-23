@@ -206,31 +206,49 @@ class LineField extends StatelessWidget {
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: (_, e) => _key(context, e),
-      child: TextField(
-        controller: controller,
-        focusNode: focus,
-        maxLines: null,
-        keyboardType: TextInputType.multiline,
-        textCapitalization: TextCapitalization.sentences,
-        style: style,
-        onChanged: _changed,
-        contextMenuBuilder: (context, field) => AdaptiveTextSelectionToolbar.buttonItems(
-          anchors: field.contextMenuAnchors,
-          buttonItems: [
-            ...field.contextMenuButtonItems,
-            if (!controller.at.isCollapsed) ...?menu?.call(),
-          ],
-        ),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: style.copyWith(color: context.yf.inkSoft),
-          filled: false,
-          isCollapsed: true,
-          contentPadding: EdgeInsets.zero,
-          border: InputBorder.none,
-          focusedBorder: InputBorder.none,
+      child: _hinted(
+        context,
+        TextField(
+          controller: controller,
+          focusNode: focus,
+          maxLines: null,
+          keyboardType: TextInputType.multiline,
+          textCapitalization: TextCapitalization.sentences,
+          style: style,
+          onChanged: _changed,
+          contextMenuBuilder: (context, field) => AdaptiveTextSelectionToolbar.buttonItems(
+            anchors: field.contextMenuAnchors,
+            buttonItems: [
+              ...field.contextMenuButtonItems,
+              if (!controller.at.isCollapsed) ...?menu?.call(),
+            ],
+          ),
+          decoration: InputDecoration(
+            filled: false,
+            isCollapsed: true,
+            contentPadding: EdgeInsets.zero,
+            border: InputBorder.none,
+            focusedBorder: InputBorder.none,
+          ),
         ),
       ),
     ),
   );
+
+  /// The mark at the start keeps the field from ever being empty, so its own hint would never show.
+  Widget _hinted(BuildContext context, Widget field) => hint == null
+      ? field
+      : Stack(
+          children: [
+            ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) => controller.words.isEmpty
+                  ? IgnorePointer(
+                      child: Text(hint!, style: style.copyWith(color: context.yf.inkSoft)),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            field,
+          ],
+        );
 }
