@@ -139,6 +139,29 @@ class Hold {
   Future<void> sheet(Widget Function() make) => showYfSheet<void>(context, builder: (_) => make());
 }
 
+/// What is written, pictures, PDFs, and what the programs of an office make.
+bool prints(Thing t) => t.mains.isEmpty
+    ? const {'note', 'text', 'list', 'code'}.contains(t.kind)
+    : t.mains.every(
+        (f) =>
+            !f.tree &&
+            (f.mime.startsWith('image/') ||
+                f.mime == 'application/pdf' ||
+                const {
+                  'txt',
+                  'doc',
+                  'docx',
+                  'odt',
+                  'rtf',
+                  'xls',
+                  'xlsx',
+                  'ods',
+                  'ppt',
+                  'pptx',
+                  'odp',
+                }.contains(f.ext.toLowerCase())),
+      );
+
 /// What the edit row says for a kind, or null where there is nothing to edit.
 String? editsOf(Thing t) {
   final mime = t.main?.mime ?? '';
@@ -281,6 +304,15 @@ class _Rows extends ConsumerWidget {
     final t = hold.first;
     final one = hold.single;
     final others = ref.now((s) => CardDevices([...s.devices.where((d) => d.hasScreen)])).all;
+    // Computers have the printers. A phone lets one of them print.
+    final printers = ref
+        .now(
+          (s) => CardDevices([
+            for (final d in s.all)
+              if (d.computer && d.hasScreen) d,
+          ]),
+        )
+        .all;
     final words = one ? wordsIn(t) : '';
     final edit = one ? editsOf(t) : null;
     final tags = hold.all.map((t) => t.tags).reduce((a, b) => a.intersection(b)).toList()..sort();
@@ -317,6 +349,15 @@ class _Rows extends ConsumerWidget {
           icon: Ph.translate,
           title: 'Translate',
           onTap: () => hold.sheet(() => TranslateSheet(text: words)).ignore(),
+        ),
+      if (one && prints(t) && printers.isNotEmpty)
+        _Plain(
+          icon: Ph.printer,
+          title: 'Print it',
+          detail: printers.length == 1 ? 'On ${printers.single.name}' : null,
+          onTap: () => printers.length == 1
+              ? printOn(context, ref, t, printers.single).ignore()
+              : hold.sheet(() => PrintSheet(thing: t, on: printers)).ignore(),
         ),
       YfRow(
         icon: Ph.tag,

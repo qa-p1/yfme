@@ -61,6 +61,49 @@ class OpenOnSheet extends ConsumerWidget {
   }
 }
 
+/// Prints a thing on a computer, this one or another. What is not there yet is fetched first.
+Future<void> printOn(BuildContext context, WidgetRef ref, Thing t, Device d) async {
+  final here = ref.read(coreProvider).now.me.id == d.id;
+  if (here && t.mains.isNotEmpty && !t.isHere) {
+    if (await ref.run(Get(t.id)) != null && context.mounted) {
+      showYfToast(context, 'It comes here first. Print it as soon as it is here.');
+    }
+    return;
+  }
+  final done = await ref.run(here ? PrintThing(t.id) : DoOn(d.id, {'t': 'print', 'thing': t.id}));
+  if (done != null && context.mounted) {
+    showYfToast(context, here ? 'It goes to the printer' : '${d.name} prints it');
+  }
+}
+
+class PrintSheet extends ConsumerWidget {
+  const PrintSheet({super.key, required this.thing, required this.on});
+  final Thing thing;
+  final List<Device> on;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.now((s) => s.me.id);
+    return _column([
+      const _Title('Print it on'),
+      for (final d in on)
+        YfRow(
+          icon: iconOfDevice(d.kind),
+          title: d.name,
+          detail: d.id == me
+              ? 'This computer'
+              : d.connected
+              ? 'Connected'
+              : 'Asleep',
+          onTap: () async {
+            await printOn(context, ref, thing, d);
+            if (context.mounted) Navigator.of(context).pop();
+          },
+        ),
+    ]);
+  }
+}
+
 /// The collections, with those it is in ticked. A new one can be made on the way.
 class CollectSheet extends ConsumerStatefulWidget {
   const CollectSheet({super.key, required this.things});

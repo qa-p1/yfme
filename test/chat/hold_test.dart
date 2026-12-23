@@ -14,6 +14,7 @@ import '../support/checks.dart';
 import '../support/fake_lock.dart';
 import '../support/pump.dart';
 import '../support/stand_ins.dart';
+import '../support/told.dart' show ToldCore;
 
 void main() {
   late FakeCore core;
@@ -252,6 +253,25 @@ void main() {
       await everywhere(t, MenuPage.new);
       await everywhere(t, MenuPage.new, core: FakeCore.empty);
     });
+  });
+
+  testWidgets('a picture is printed on a computer, here or there', (t) async {
+    final told = ToldCore();
+    core = told..story.plugins = [];
+    final photo = core.story.living.firstWhere((x) => x.kind == 'photo' && x.mains.length == 1).id;
+    await show(t, [photo]);
+    await tap(t, 'Print it');
+    expect(told.last<DoOn>().what, {'t': 'print', 'thing': photo});
+    final pc = ToldCore(on: 'pc');
+    core = pc..story.plugins = [];
+    await show(t, [photo]);
+    await tap(t, 'Print it');
+    expect(pc.last<PrintThing>().thing, photo);
+    await show(t, ['cabinnote']);
+    expect(find.text('Print it'), findsOneWidget);
+    // There is nothing to print in a reel.
+    await show(t, ['pasta']);
+    expect(find.text('Print it'), findsNothing);
   });
 }
 

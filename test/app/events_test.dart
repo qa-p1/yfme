@@ -92,4 +92,22 @@ void main() {
     expect((core.told.last as AnswerJoin).toJson(), const AnswerJoin(false).toJson());
     expect(core.told, hasLength(2));
   });
+
+  testWidgets('a backup and a printer that failed say so', (t) async {
+    final core = await open(t);
+    core.raise(const BackedUp());
+    core.raise(const BackedUp(problem: 'stopped'));
+    core.raise(const Printed('receipt'));
+    await settle(t);
+    expect(find.textContaining('did not work'), findsNothing);
+    core.raise(const BackedUp(problem: 'disk_full'));
+    await settle(t);
+    expect(find.textContaining('The backup did not work. The disk is full'), findsOneWidget);
+    await t.tap(find.text('Look'));
+    await settle(t);
+    expect(find.text('Your stuff'), findsOneWidget);
+    core.raise(const Printed('receipt', problem: 'not_supported'));
+    await settle(t);
+    expect(find.textContaining('It could not be printed'), findsOneWidget);
+  });
 }

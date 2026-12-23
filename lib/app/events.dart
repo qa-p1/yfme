@@ -58,6 +58,19 @@ class _CoreEventsState extends ConsumerState<CoreEvents> {
         );
       case RingRequest(:final from):
         _ring(page, from).ignore();
+      // Both were not watched by anybody when they failed: at night, or because another device asked.
+      case Printed(:final problem?):
+        final what = problem == 'not_supported'
+            ? 'This computer found no printer that takes it.'
+            : AppFailure(problem).text;
+        showYfToast(context, 'It could not be printed. $what');
+      case BackedUp(:final problem?) when problem != 'stopped':
+        showYfToast(
+          context,
+          'The backup did not work. ${AppFailure(problem).text}',
+          action: 'Look',
+          onAction: () => widget.router.push('/backup').ignore(),
+        );
       case PairAsk():
         _ask(page, e).ignore();
       default:
