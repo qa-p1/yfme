@@ -14,6 +14,7 @@ import '../ui/long_page.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
 import '../ui/waiting.dart';
+import 'collection_fits.dart';
 import 'collection_sheets.dart';
 import 'sorted.dart';
 import 'tiles.dart';
@@ -89,7 +90,10 @@ class _OwnState extends ConsumerState<_Own> {
     final count = whole(c['count']);
     final wide = context.yfWide;
     final first = wide ? 0 : min(4, list.things.length);
-    final switches = CollectionSwitches(c);
+    final switches = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [CollectionSwitches(c), if (yes(c['auto'])) CollectionFits(widget.id)],
+    );
     TileGrid grid(int from, int count) => TileGrid(
       count: count,
       height: 190,

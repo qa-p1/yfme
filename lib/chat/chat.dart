@@ -13,6 +13,7 @@ import '../ui/search_bar.dart';
 import '../ui/thing_card.dart';
 import '../ui/thing_list.dart';
 import '../ui/waiting.dart';
+import 'backup_note.dart';
 import 'beside.dart';
 import 'box.dart';
 import 'drop.dart';
@@ -120,6 +121,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 KindChips.shelves(value: _shelf, onChanged: (s) => setState(() => _shelf = s)),
               ],
               const _Trouble(edge: edge),
+              const BackupNote(edge: edge),
               // Or a line that scrolls away is cut right under the chips.
               const SizedBox(height: YfSpace.m),
               Expanded(
@@ -202,6 +204,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _Trouble(edge: EdgeInsets.zero),
+        const BackupNote(edge: EdgeInsets.zero),
         Expanded(
           child: fresh
               ? Center(

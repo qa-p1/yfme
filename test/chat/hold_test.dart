@@ -171,6 +171,17 @@ void main() {
     expect(find.text('Done'), findsOneWidget);
   });
 
+  testWidgets('a computer prints, a phone does not', (t) async {
+    await show(t, ['wifi']);
+    expect(find.text('Print it'), findsNothing);
+    core = FakeCore.full(on: 'pc')..story.plugins = [];
+    await show(t, ['studio']);
+    expect(find.text('Print it'), findsNothing, reason: 'a folder');
+    await show(t, ['wifi']);
+    await tap(t, 'Print it');
+    expect(find.text('Sent to the printer'), findsOneWidget);
+  });
+
   testWidgets('what a kind cannot do is not there', (t) async {
     await show(t, ['studio']);
     expect(find.byIcon(Ph.copy), findsNothing);

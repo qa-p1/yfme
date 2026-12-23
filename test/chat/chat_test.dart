@@ -350,6 +350,23 @@ void main() {
       expect(find.text('/storage'), findsOneWidget);
     });
 
+    testWidgets('it says that there is one copy of everything, until it was read', (t) async {
+      await show(t);
+      expect(find.textContaining('on this device only'), findsNothing);
+      await core.run(const Setting('note', 'one_copy'));
+      await settle(t);
+      await t.tap(find.textContaining('on this device only'));
+      await settle(t);
+      expect(find.text('/backup'), findsOneWidget);
+      expect(core.now.settings['note'], isNull);
+      await core.run(const Setting('note', 'old_backup'));
+      await show(t);
+      expect(find.textContaining('two weeks'), findsOneWidget);
+      await t.tap(find.bySemanticsLabel('Got it'));
+      await settle(t);
+      expect(find.textContaining('two weeks'), findsNothing);
+    });
+
     testWidgets('fits everywhere', (t) => everywhere(t, ChatPage.new, overrides: stand().cast()));
   });
 

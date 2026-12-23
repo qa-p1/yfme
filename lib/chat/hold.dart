@@ -271,6 +271,19 @@ class _Quick extends StatelessWidget {
   }
 }
 
+const _computers = {DeviceKind.windows, DeviceKind.macos, DeviceKind.linux};
+
+/// Pictures, PDFs and what is written. A computer prints them with the system's own printer.
+bool _prints(Thing t) => t.mains.isEmpty
+    ? t.words.isNotEmpty
+    : t.isHere &&
+          t.mains.every(
+            (f) =>
+                f.mime.startsWith('image/') ||
+                f.mime.startsWith('text/') ||
+                f.mime == 'application/pdf',
+          );
+
 class _Rows extends ConsumerWidget {
   const _Rows(this.hold);
   final Hold hold;
@@ -316,6 +329,15 @@ class _Rows extends ConsumerWidget {
           icon: Ph.translate,
           title: 'Translate',
           onTap: () => hold.sheet(() => TranslateSheet(text: words)).ignore(),
+        ),
+      if (one && _prints(t) && ref.now((s) => _computers.contains(s.me.kind)))
+        _Plain(
+          icon: Ph.printer,
+          title: 'Print it',
+          onTap: () async {
+            final done = await ref.run(PrintThing(t.id));
+            if (done != null && context.mounted) showYfToast(context, 'Sent to the printer');
+          },
         ),
       YfRow(
         icon: Ph.tag,

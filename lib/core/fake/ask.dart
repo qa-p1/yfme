@@ -63,6 +63,8 @@ extension _Asks on FakeCore {
       'check_words' => _checkWords(s('words')),
       'bring_look' => {'from': _source(s('path')), 'things': 3, 'left_out': 0},
       'copy' => _copyOf(_need(s('thing')), plain: yes(a['plain'])),
+      // The pictures of the story are drawn.
+      'to_read' => const {'thing': null},
       'boxes' => {'lines': story.boxes[_need(s('thing')).id] ?? const <Object?>[]},
       'wave' => _wave(_need(s('thing')), wholeOr(a['bars']) ?? 60),
       'languages' => {
@@ -78,6 +80,13 @@ extension _Asks on FakeCore {
         ],
       },
       'translate' => _translate(s('text'), s('from'), s('to')),
+      'may_paste' => {'may': true},
+      'fits' => {
+        'things': [
+          for (final t in _things(const Query(), null, 1 << 20).things)
+            if (t.f['fits'] == s('collection') && t.f['in/${s('collection')}'] != true) t.toJson(),
+        ],
+      },
       'suits' => {'collection': _suits(_need(s('thing')))},
       'edit_picture' => _edited(a),
       'picture_size' => {'w': 800, 'h': 1200},

@@ -61,11 +61,11 @@ sealed class CoreEvent extends Json {
     'save_wanted' => SaveWanted(str(j['thing']), str(j['url'])),
     'thumb_wanted' => ThumbWanted(str(j['thing'])),
     'frames_wanted' => FramesWanted(str(j['thing'])),
+    'words_wanted' => const WordsWanted(),
     'open_window' => OpenWindow(str(j['window'])),
     'open_link' => OpenLink(str(j['link'])),
     'open_files' => OpenFiles(listOf(j['paths'], str)),
     'sat_down' => const SatDown(),
-    'reminder_due' => ReminderDue(str(j['thing'])),
     'rates' => const RatesCame(),
     'backed_up' => BackedUp(problem: j['problem'] as String?),
     'toast' => Toast(str(j['text'])),
@@ -174,6 +174,13 @@ final class FramesWanted extends CoreEvent {
   Map<String, Object?> toJson() => {'t': 'frames_wanted', 'thing': thing};
 }
 
+/// Pictures wait for the system's own reader. `to_read` gives them one after the other.
+final class WordsWanted extends CoreEvent {
+  const WordsWanted();
+  @override
+  Map<String, Object?> toJson() => {'t': 'words_wanted'};
+}
+
 /// yfme was started a second time with this address.
 final class OpenLink extends CoreEvent {
   const OpenLink(this.link);
@@ -203,13 +210,6 @@ final class SatDown extends CoreEvent {
   const SatDown();
   @override
   Map<String, Object?> toJson() => {'t': 'sat_down'};
-}
-
-final class ReminderDue extends CoreEvent {
-  const ReminderDue(this.thing);
-  final String thing;
-  @override
-  Map<String, Object?> toJson() => {'t': 'reminder_due', 'thing': thing};
 }
 
 final class RatesCame extends CoreEvent {

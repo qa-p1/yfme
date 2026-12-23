@@ -26,7 +26,12 @@ extension StateOf on WidgetRef {
 }
 
 /// Reads, and reads again when something changed that [concerns] it. A change during a read is read after it.
-Stream<T> _live<T>(Ref ref, Future<T> Function(CoreApi) read, bool Function(Set<String>) concerns) {
+Stream<T> _live<T>(
+  Ref ref,
+  Future<T> Function(CoreApi) read,
+  bool Function(Set<String>) concerns, {
+  bool Function(CoreEvent)? also,
+}) {
   final core = ref.watch(coreProvider);
   final out = StreamController<T>();
   var (busy, stale) = (false, true);
@@ -50,8 +55,15 @@ Stream<T> _live<T>(Ref ref, Future<T> Function(CoreApi) read, bool Function(Set<
     stale = true;
     go().ignore();
   });
+  final heard = also == null
+      ? null
+      : core.events.where(also).listen((_) {
+          stale = true;
+          go().ignore();
+        });
   ref.onDispose(() {
     sub.cancel().ignore();
+    heard?.cancel().ignore();
     out.close().ignore();
   });
   go().ignore();
@@ -80,6 +92,8 @@ final askProvider = StreamProvider.autoDispose.family<Map<String, Object?>, Ask>
     (ids) =>
         !_fixed.contains(ask.name) &&
         (thing == null || ids.contains(thing) || ids.contains(_all) || ids.contains(listsChanged)),
+    // The first sum with two currencies waits for the rates of the day.
+    also: ask.name == 'sum' ? (e) => e is RatesCame : null,
   );
 }, retry: _never);
 

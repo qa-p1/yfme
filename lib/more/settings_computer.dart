@@ -34,9 +34,60 @@ List<Widget> reachRows(BuildContext context, WidgetRef ref) {
     opens(Ph.keyboard, 'popup', '/popup'),
     opens(Ph.clipboardText, 'picker', '/picker'),
     YfRow(icon: Ph.monitor, title: shortcutNames['shot']!, trailing: const KeyPill('shot')),
+    if (ref.now((s) => s.me.kind == DeviceKind.macos) &&
+        ref.watch(askProvider(_MayPaste.ask)).value?['may'] == false)
+      const _MayPaste(),
     const _RightClick(),
     const _StartsUp(),
   ];
+}
+
+/// A Mac lets yfme press keys in other apps only when its person says so. Without it the picker copies, and the paste is theirs.
+class _MayPaste extends ConsumerStatefulWidget {
+  const _MayPaste();
+
+  static const ask = Ask('may_paste');
+
+  @override
+  ConsumerState<_MayPaste> createState() => _MayPasteState();
+}
+
+class _MayPasteState extends ConsumerState<_MayPaste> {
+  // Back from the settings of the Mac.
+  late final _life = AppLifecycleListener(
+    onResume: () => ref.invalidate(askProvider(_MayPaste.ask)),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _life;
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
+  Future<void> _allow() async {
+    try {
+      await ref.read(coreProvider).ask(const Ask('may_paste', {'ask': true}));
+    } on Object catch (e) {
+      if (mounted) showFailure(context, e);
+    }
+    if (mounted) ref.invalidate(askProvider(_MayPaste.ask));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ButtonRow(
+      icon: Ph.clipboardText,
+      title: 'Paste into other apps',
+      detail: 'Your Mac asks for it under Accessibility',
+      button: YfQuietButton(label: 'Allow', expand: false, onTap: () => _allow().ignore()),
+    );
+  }
 }
 
 class _RightClick extends ConsumerStatefulWidget {

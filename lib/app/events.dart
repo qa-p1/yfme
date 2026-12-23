@@ -58,6 +58,14 @@ class _CoreEventsState extends ConsumerState<CoreEvents> {
         );
       case RingRequest(:final from):
         _ring(page, from).ignore();
+      case Printed(:final from, :final problem):
+        // Another device had it printed here.
+        showYfToast(
+          context,
+          problem == null
+              ? 'Printed for $from'
+              : 'It could not be printed for $from. ${AppFailure(problem).text}',
+        );
       case PairAsk():
         _ask(page, e).ignore();
       default:
