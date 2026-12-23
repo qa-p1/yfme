@@ -83,6 +83,12 @@ the spec's platform tables.
     two numbers in it were found with these same searches, so another chat may do a little worse.
   - A page on its side: read on its head it gives more letters than read sideways, so both ways are tried and the better one counts.
 
+- 2026-12-23, speed on GitHub's machines (`docs/progress/Z2.md` has all numbers), what was over its target:
+  - macOS: the app took 3.3 s to its chat with 100,000 things, the target is 1 s. Measured once on a virtual Mac, where Linux took 1.05 s and Windows 0.52 s. The core
+    was 0.32 s of it, the cause of the rest is not known. Look at it first on a real Mac: number 46 of `docs/device-tests.md`.
+  - macOS, search 144 ms and 88 MB/s between two devices: another machine of the same kind gave 63 ms and 187 MB/s with the same core.
+  - Linux, 1.23 % of a core with nothing to do, against 0.5 % and 0.9 % on other machines.
+
 ## To prove first
 
 - iroh between two real networks, and an iPhone coming back from the background (L6).

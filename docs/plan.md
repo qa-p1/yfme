@@ -43,7 +43,7 @@ Each needs a test in the task named.
 
 # F: foundation
 
-### [ ] F1: Project, checks and builds
+### [x] F1: Project, checks and builds
 
 **Files:** the Flutter project; `rust/` workspace with `core`, `bridge`, `saver`, `cli`; `rust_builder/`; `python/`;
 `.github/workflows/{test,build}.yml`; `tool/{check_imports,fetch_tools}.dart`; `lib/main.dart`, `lib/core/log.dart`; `CHANGELOG.md`; `LICENSE`
@@ -59,14 +59,14 @@ Each needs a test in the task named.
 - [x] `tool/fetch_tools.dart` gets the LGPL `ffmpeg` for Windows and Linux with a fixed SHA-256 and puts it and the `yfme` program next to the built app.
 - [x] `tool/check_imports.dart` enforces "Who may import whom" and no `print` outside `log.dart`. Exit code 1 with file and line on a break.
 - [x] Icons for every system from `assets/icon/icon.svg`, as `design.md` says.
-- [ ] `test.yml` runs every command from "Before every commit" on Ubuntu, `cargo test` for `core` on Windows, macOS and Ubuntu, and the saver's
+- [x] `test.yml` runs every command from "Before every commit" on Ubuntu, `cargo test` for `core` on Windows, macOS and Ubuntu, and the saver's
       Python tests. `build.yml` starts from `reference/saver/ci/build.yml` and makes the APK (arm64, arm32, x86_64 and universal), the
       unsigned IPA, Windows zip and installer, macOS dmg (`codesign --force --deep --sign -`) and Linux tar.gz. System packages for Linux are in `findings.md`.
 
 **Tests:** `test/tool/check_imports_test.dart`: a file in `lib/ui` importing `lib/chat` fails; a clean tree passes. `rust/cli/tests/version.rs`.
 **Done when:** both workflows are green and the app opens from each build.
 
-### [ ] F2: Models, commands and messages
+### [x] F2: Models, commands and messages
 
 **Files:** `lib/core/{models,commands,failure,core_api}.dart`, `rust/core/src/{thing,query,api}.rs`, `test/core/{models,commands}_test.dart`, `test/fixtures/*.json`
 **Needs:** F1
@@ -88,7 +88,7 @@ class Page { List<Thing> things; String? before; }
 **Tests:** every fixture decodes and encodes to the same JSON in both languages; an unknown field is ignored; an unknown kind shows as a file.
 **Leave alone:** screens.
 
-### [ ] F3: App frame and FakeCore
+### [x] F3: App frame and FakeCore
 
 **Files:** `lib/app/{app,router,boot}.dart`, `lib/core/fake_core.dart`, `lib/ui/` (empty parts file), `test/support/{shots,pump}.dart`, `test/app/{router,fake_core}_test.dart`
 **Needs:** F2
@@ -117,7 +117,7 @@ small windows `/popup` and `/picker`. From 860 wide, pages show inside `YfShell`
 
 # L: log, link and files
 
-### [ ] L1: The log and the files, whole
+### [x] L1: The log and the files, whole
 
 **Files:** `rust/core/src/{log,thing,query,files,settings,versions,lock}.rs`
 **Needs:** F2. Start from `reference/core`.
@@ -139,7 +139,7 @@ impl Files { pub fn keep(&self, path: &Path, how: Keep) -> Result<Got>; pub fn p
 **Tests:** easy-to-miss 1 and 3; paging gives every thing once while new ones arrive; `rebuild` gives the same `things`; 100,000 things: a page in under 10 ms,
 a search in under 100 ms; a file of 0 bytes, of exactly 4 MiB, and one that grows while it is read.
 
-### [ ] L2: The link, whole
+### [x] L2: The link, whole
 
 **Files:** `rust/core/src/{node,pair,near}.rs`, `lib/system/nearby.dart`
 **Needs:** L1. Start from `reference/core`.
@@ -153,7 +153,7 @@ a search in under 100 ms; a file of 0 bytes, of exactly 4 MiB, and one that grow
 **Tests:** three nodes in one process: a drop on one is on the others in a second; joining two chats keeps both; `gone` wipes the third and it cannot come back with its old key;
 a relay run inside the test (`iroh-relay` as a test dependency) carries a file and sees none of its bytes in the clear; broken frames never panic (10,000 random ones).
 
-### [ ] L3: Who keeps what
+### [x] L3: Who keeps what
 
 **Files:** `rust/core/src/{keep,folder}.rs`
 **Needs:** L2
@@ -167,7 +167,7 @@ a relay run inside the test (`iroh-relay` as a test dependency) carries a file a
 **Tests:** easy-to-miss 2: 5 nodes, random freeing, coming and going for 10,000 steps, and every file always has a whole copy; easy-to-miss 4 on Windows, macOS and Linux;
 an unpacked folder is the same as the one packed, with dates and the run mark; a list with `../x` is refused.
 
-### [ ] L4: Bridge and opening files
+### [x] L4: Bridge and opening files
 
 **Files:** `rust/bridge/src/api.rs`, `rust/core/src/serve.rs`, `lib/core/real_core.dart`
 **Needs:** L3
@@ -180,7 +180,7 @@ an unpacked folder is the same as the one packed, with dates and the run mark; a
 a wrong token gets nothing; two cores on one folder: the second gets `locked`.
 **Done when:** two copies with `YFME_DIR` on one computer pair, and a video dropped in one plays in the other while it arrives.
 
-### [ ] L5: The command line and the Home device
+### [x] L5: The command line and the Home device
 
 **Files:** `rust/cli/src/{main,home}.rs`, `rust/core/src/local.rs`, `docs/home.md`
 **Needs:** L4
@@ -192,7 +192,7 @@ a wrong token gets nothing; two cores on one folder: the second gets `locked`.
 
 **Tests:** `echo hi | yfme send -` then `yfme find hi --json`; exit codes; `home` pairs with a node and gets everything; it stops cleanly on Ctrl C.
 
-### [ ] L6: Phones in the background
+### [x] L6: Phones in the background
 
 **Files:** `lib/system/background.dart`, `android/…/{MainActivity,YfmeService}.kt`, `ios/Runner/`
 **Needs:** L4
@@ -208,7 +208,7 @@ a wrong token gets nothing; two cores on one folder: the second gets `locked`.
 
 # A: everything that arrives
 
-### [ ] A1: Drop, paste and share
+### [x] A1: Drop, paste and share
 
 **Files:** `lib/chat/`, `lib/thing/share/`, `lib/system/share_in.dart`, `android/…/ShareActivity.kt`, `ios/ShareExtension/`, `lib/app/windows.dart`
 **Needs:** L4, S2
@@ -222,7 +222,7 @@ a wrong token gets nothing; two cores on one folder: the second gets `locked`.
 
 **Tests:** each kind of share gives the right `Drop`; easy-to-miss 8 with a 6 GB sparse file and a memory limit; text with a link in the middle; closing Share keeps nothing.
 
-### [ ] A2: Reels, videos and posts
+### [x] A2: Reels, videos and posts
 
 **Files:** `rust/saver/`, `python/`, `lib/saver/`, `lib/more/sites/`
 **Needs:** A1. Start from `reference/saver`.
@@ -237,14 +237,14 @@ a wrong token gets nothing; two cores on one folder: the second gets `locked`.
 a wheel with a wrong hash is refused.
 **Done when:** on each computer system in CI a public video is saved with sound and plays.
 
-### [ ] A3: Pages
+### [x] A3: Pages
 
 **Files:** `rust/core/src/page.rs`, `lib/ui/page_blocks.dart`
 **Needs:** A1
 - [x] Article, pictures (at most 60, each at most 10 MB), reading time, marks and notes next to paragraphs, open live page. Pages without an article keep title, picture and text.
 **Tests:** 12 saved pages of different kinds give the expected blocks; easy-to-miss 9; scripts, forms and `javascript:` links are gone; a page of 40 MB is stopped; other alphabets and right-to-left.
 
-### [ ] A4: The clipboard on computers
+### [x] A4: The clipboard on computers
 
 **Files:** `rust/core/src/clip/`, `lib/desk/picker/`, `lib/system/`
 **Needs:** L4, S12
@@ -257,7 +257,7 @@ a wheel with a wrong hash is refused.
 **Tests:** easy-to-miss 6 with three nodes and 1,000 copies; easy-to-miss 7 for each mark; the newest copy wins; a picture stays the same pixels; order of several pastes.
 On CI machines: a real copy in one process is seen, and pasted text arrives in a real text field, on Windows, macOS and X11.
 
-### [ ] A5: The clipboard on phones, and Android's extras
+### [x] A5: The clipboard on phones, and Android's extras
 
 **Files:** `lib/system/{clipboard_phone,keyboard}.dart`, `android/…/{ClipActivity,YfmeKeyboard,Bubble,PasteTile,CodesReceiver}.kt`, `ios/KeyboardExtension/`, `lib/more/{clipboard,extras}/`
 **Needs:** A4, L6
@@ -267,7 +267,7 @@ On CI machines: a real copy in one process is seen, and pasted text arrives in a
 - [x] Codes: `RECEIVE_SMS`, asked for with its reason. Finds 4 to 8 digits near words like "code" in 12 languages, puts them on the computer's clipboard, and removes them after a minute there and an hour in the chat.
 **Tests:** 40 real-looking messages: codes found, prices and phone numbers not; the keyboard's file never holds a hidden thing or a secret; the bubble goes away when switched off.
 
-### [ ] A6: Made here: voice, scan, drawing, recording, place, contact
+### [x] A6: Made here: voice, scan, drawing, recording, place, contact
 
 **Files:** `lib/thing/{voice,scan,draw}/`, `lib/system/places.dart`, `rust/core/src/image_tools.rs`
 **Needs:** S5, W1
@@ -279,7 +279,7 @@ On CI machines: a real copy in one process is seen, and pasted text arrives in a
 - [x] Screenshot to yfme (Ctrl Shift S) with an area picked by dragging. Place with a name. Contact as a card.
 **Tests:** paper found in 20 drawn scenes within 2% of the edges, none in 5 without paper; a recording cut off by a crash still opens; words in the PDF are selectable.
 
-### [ ] A7: Folders that send themselves
+### [x] A7: Folders that send themselves
 
 **Files:** `rust/core/src/watch.rs`, `lib/system/camera_roll.dart`, `lib/more/rules/`
 **Needs:** A1
@@ -290,7 +290,7 @@ On CI machines: a real copy in one process is seen, and pasted text arrives in a
 
 # W: words, and finding
 
-### [ ] W1: Words in pictures and PDFs
+### [x] W1: Words in pictures and PDFs
 
 **Files:** `rust/core/src/jobs/{mod,words}.rs`, `lib/system/words_*.dart`, small system code for iOS, macOS and Windows
 **Needs:** L4. Start from `reference/smart`.
@@ -299,7 +299,7 @@ On CI machines: a real copy in one process is seen, and pasted text arrives in a
 - [x] The job rules in the architecture: once per thing, taken over, asking another device, low priority. Turning by 90° if little is found. PDFs page by page.
 **Tests:** a drawn receipt, a dark screenshot, one turned sideways, an empty wall (no words); two nodes: read once; a phone asks the Home device; stopped in the middle and taken over.
 
-### [ ] W2: Words that are said
+### [x] W2: Words that are said
 
 **Files:** `rust/core/src/jobs/{speech,models}.rs`
 **Needs:** W1
@@ -307,7 +307,7 @@ On CI machines: a real copy in one process is seen, and pasted text arrives in a
 - [x] Models: size first, resumable, checked, removable. The language is found by itself. Silence and music give nothing: drop a part whose no-speech score is above 0.6, and one line repeated 3 times.
 **Tests:** a recorded sentence gives its words within 300 ms of their times; 10 seconds of silence and of a tone give nothing; a broken download is refused and starts again.
 
-### [ ] W3: Times and facts
+### [x] W3: Times and facts
 
 **Files:** `rust/core/src/{time,facts,sums}.rs`
 **Needs:** F2
@@ -324,7 +324,7 @@ pub fn sum(text: &str) -> Option<Answer>;
 - [x] `sum`: brackets, percent, units, currencies with the rates of the day.
 **Tests:** a table of 200 phrases for `when`, with easy-to-miss 10; 30 receipts and tickets; "18% of 129" is 23.22; `1/0` gives no answer; plain text gives no facts.
 
-### [ ] W4: Find
+### [x] W4: Find
 
 **Files:** `rust/core/src/query.rs`, `lib/find/search/`
 **Needs:** W1, W2, W3, S4
@@ -332,7 +332,7 @@ pub fn sum(text: &str) -> Option<Answer>;
 - [x] Words first, with why and where: field, text before and after, time in a video. Plain sentences become filters, shown as chips. Searches are remembered here only, and can be cleared.
 **Tests:** searching for "tomato" as in `prototype/screens/Search.png` gives the five rows in that order on the FakeCore story in a real log; "pdf from last week"; "things I never opened"; quotes, stars and brackets never fail; hidden things never come.
 
-### [ ] W5: Meaning and pictures
+### [x] W5: Meaning and pictures
 
 **Files:** `rust/core/src/jobs/{meaning,picture}.rs`, `tool/measure.dart`
 **Needs:** W4. Start from `reference/smart`.
@@ -346,56 +346,56 @@ pub fn sum(text: &str) -> Option<Answer>;
 **For every screen:** it is its picture in `prototype/screens/`, with the same words. Read its source for sizes. Use kit parts. Build it on `FakeCore` with loading, empty, full and
 error states. Test: `shoot` in light and dark (or dark only, as `design.md` says), 320 wide, 1.6 text size, every control has a label and does its command. Compare the pictures side by side.
 
-### [ ] S1: Shared parts
+### [x] S1: Shared parts
 **Files:** `lib/ui/`
 **Gives:** every part listed under "Parts yfme adds" in `design.md`
 **Tests:** `ThingCard` for each kind and state (here, coming, not here, failed); `ThingList` with 100,000 things scrolls and builds only what is seen; "Show yesterday".
 
-### [ ] S2: Main, First, Chat, Kinds
+### [x] S2: Main, First, Chat, Kinds
 **Files:** `lib/chat/`
 **Tests:** Main shows until set up; First's cards go when done; writing and Enter drops at once and stays in view; scrolling up loads without a jump; ticking a list line in the chat.
 
-### [ ] S3: Drop, Hold, Menu
+### [x] S3: Drop, Hold, Menu
 **Files:** `lib/chat/`
 **Tests:** every tile opens its way in; "Send it to", "Hide it" and "Remove it after a day" are in the `Drop`; picking several things and acting on all; what cannot be done with a kind is not shown.
 
-### [ ] S4: Search, Library, Collections, Collection, Days
+### [x] S4: Search, Library, Collections, Collection, Days
 **Files:** `lib/find/`
 **Tests:** results change while typing without flicker; tapping "said at 0:06" opens there; five library tabs; a week that starts on Sunday or Monday by region; March 2026 as in the picture.
 
-### [ ] S5: Share, Reel, Photo, Link, Voice, Note, File
+### [x] S5: Share, Reel, Photo, Link, Voice, Note, File
 **Files:** `lib/thing/`
 **Tests:** Share is ready under a second with a slow core; the reel's words follow the time and jump; words on the photo sit on their places after zoom; the note's editor: lists, ticks, undo, two devices at once; File with 1,204 files.
 
-### [ ] S6: Edit and Scan
+### [x] S6: Edit and Scan
 **Files:** `lib/thing/{edit,scan}/`
 **Tests:** each tool changes only its own part; sizes shown are those the tool gives; dragging corners; leaving with changes asks once.
 
-### [ ] S7: Clipboard, Keyboard, Extras
+### [x] S7: Clipboard, Keyboard, Extras
 **Files:** `lib/more/{clipboard,extras}/`, the two keyboards' views
 **Tests:** filters, pins, several in order; Extras shows only this system's tab on a real phone; each switch says what is missing when it cannot be turned on.
 
-### [ ] S8: Remember, Remind
+### [x] S8: Remember, Remind
 **Files:** `lib/more/{remember,remind}/`
 **Tests:** the time below follows typing within 50 ms; every chip; ticking moves a thing to done; the empty page.
 
-### [ ] S9: Pair, Devices, Device, Transfers, Storage
+### [x] S9: Pair, Devices, Device, Transfers, Storage
 **Files:** `lib/more/`
 **Tests:** a wrong, an old and a foreign code each say so; three wrong ones; camera refused opens Type code; numbers add up on Storage; removing a device asks once and names it.
 
-### [ ] S10: Friend, Rules, Hidden, History, Sites, Backup, Settings
+### [x] S10: Friend, Rules, Hidden, History, Sites, Backup, Settings
 **Files:** `lib/more/`
 **Tests:** a rule's sentence reads right for each `when` and `then`; Hidden shows nothing before unlocking, also in the app switcher; every setting is kept after a restart; About lists every licence and "Where it connects".
 
-### [ ] S11: Computer frame, PCPair, PCChat, PCLibrary, PCDrop, Tablet
+### [x] S11: Computer frame, PCPair, PCChat, PCLibrary, PCDrop, Tablet
 **Files:** `lib/desk/`
 **Tests:** sidebar counts; everything by keyboard with visible focus; Ctrl K; dragging in shows PCDrop and Esc leaves it; from 860 to 1920 wide nothing jumps; the pen draws with pressure and the palm does not.
 
-### [ ] S12: PCPopup, PCPicker, tray
+### [x] S12: PCPopup, PCPicker, tray
 **Files:** `lib/desk/{popup,picker,tray}/`, `lib/app/windows.dart`
 **Tests:** the small windows share the one core; Esc closes; closing the main window keeps the tray with one hint; Quit ends everything, and says so if something is still moving.
 
-### [ ] S13: PCDevices, PCRules, PCRemember, PCSettings
+### [x] S13: PCDevices, PCRules, PCRemember, PCSettings
 **Files:** `lib/desk/`, wide layouts in `lib/more/`
 **Tests:** changing a shortcut by pressing it, a key already taken; moving the folder of files and going on after a stop; the Home device text and its QR.
 
@@ -403,7 +403,7 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 # R: remember
 
-### [ ] R1: Reminders
+### [x] R1: Reminders
 **Files:** `rust/core/src/remind.rs`, `lib/system/notify.dart`
 **Needs:** W3, S8
 **Gives:** `remind::next(&Remind, now) -> Option<DateTime>`, `Notify.plan(list)`
@@ -412,13 +412,13 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 - [x] Snooze, repeats, "waits until you sit down at Desk PC": first key or pointer after 5 minutes of rest.
 **Tests:** easy-to-miss 10; done on one is quiet on all; a repeat after a missed week rings once; the 31st in short months.
 
-### [ ] R2: Places
+### [x] R2: Places
 **Files:** `lib/system/places.dart`, `android/…/Places.kt`, `ios/Runner/Places.swift`, `lib/more/remind/`
 - [x] Android `addProximityAlert`, iOS region monitoring (20 at most: the nearest 20). Places have names, picked on the map, by "Here", or from a dropped place. An unknown name ("the market") asks once where that is. Positions are used on this device and kept nowhere else.
 - [x] The map: `flutter_map` with OpenStreetMap's own pictures, its credit shown, and pictures kept for offline.
 **Tests:** near and leaving with made-up positions; the 21st place; permission taken away says so.
 
-### [ ] R3: To do, for later, old things
+### [x] R3: To do, for later, old things
 **Files:** `lib/more/remember/`, `rust/core/src/remind.rs`
 - [x] To-dos from ticked lists and from reminders without a time. "For later" stays closed until its day. One old thing a day: from this day in other years, or never opened, or pinned long ago; never something hidden or let go.
 **Tests:** a note for 1 January does not show its text before, not in search either; the same old thing does not come back for 60 days.
@@ -427,39 +427,39 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 # T: doing things
 
-### [ ] T1: Pictures and PDFs
+### [x] T1: Pictures and PDFs
 **Files:** `rust/core/src/{image_tools,pdf_tools}.rs`, `lib/thing/edit/`
 **Gives:** `edit_image(root, steps) -> Got`, `edit_pdf(root, steps) -> Got`
 - [x] Crop, turn, straighten, blur, draw, shrink, change type (JPEG, PNG, WebP, GIF; HEIC in where the system or `ffmpeg` reads it). PDFs: sign, draw, order, remove, join, to pictures, pictures to PDF. The result is a new thing or a new version. Location is taken out of pictures sent to a friend.
 **Tests:** turning keeps what the camera's own turn mark says; blurred parts are gone from the file; a signed PDF opens in PDFium with the same number of pages; a locked PDF says so.
 
-### [ ] T2: Videos
+### [x] T2: Videos
 **Files:** `lib/system/video_tools.dart`
 **Gives:** `VideoTools.{trim, shrink, gif, sound}` with progress and stop
 - [x] Android, iOS, macOS: `pro_video_editor`. Windows, Linux: `ffmpeg` as its own program with arguments as a list, never through a shell. Trim without re-encoding when the cut is on a key picture. The size shown is worked out from the bit rate.
 **Tests:** a 5-second test video on each CI system: length within 0.1 s, sound in step, real size within 15% of the one shown; stopping leaves no file; a name with quotes and spaces.
 
-### [ ] T3: Translate
+### [x] T3: Translate
 **Files:** `rust/core/src/jobs/translate.rs`, `lib/thing/`
 **Needs:** W2. Start from `reference/smart`.
 - [x] Languages: German, Spanish, French, Italian, Portuguese, Hindi, Russian, Chinese, Japanese and Arabic to and from English where `opus-mt` has the pair, two steps for the others. A pair that is missing or bad is not listed. For notes, pages, words in pictures and what is said.
 **Tests:** two sentences give two; an empty line stays; the ten test sentences for each language keep their numbers and names; nothing connects while it works.
 
-### [ ] T4: Send to a friend
+### [x] T4: Send to a friend
 **Files:** `rust/core/src/gift.rs`, `site/`, `lib/more/friend/`
 **Gives:** `Gift::{start_near, start_far, stop}`
 - [x] Near: `axum` on the local network, a random 128-bit path, one page in yfme's look, one file with ranges or a folder as a zip made while sending (no compression, over 4 GB works), progress on both sides, stops with the screen. The page says who on this Wi-Fi could get it.
 - [x] Far: `https://qa-p1.github.io/yfme/#g=<data>` with id, relay and a secret; ALPN `yfme/1/gift`; only that thing, once, for a day. Without yfme the page offers the download and "Open it again after installing".
 **Tests:** a wrong path gets 404 with nothing in it; the zip of a 5 GB folder opens; after `stop` nothing is served; a far guest can ask for nothing else, tried with every question.
 
-### [ ] T5: Rules
+### [x] T5: Rules
 **Files:** `rust/core/src/rules.rs`
 **Gives:** `rules::on_arrival(&Thing) -> Vec<Act>`
 - [x] `when`: kind, from device, name has, larger than, in collection, from a site, has a fact. `then`: put in a folder on a device, collection, tag, pin, remove after a time unless pinned, send a smaller copy, print, remind, run a plugin.
 - [x] One device runs it: the one it names, else the one where the thing arrived. Runs once per thing. A rule never sets off a rule. "Try it" shows what it would do to the last 50 things.
 **Tests:** each `when` and `then`; two devices at once: once; a target folder that is gone says so; a name that is taken gets a number.
 
-### [ ] T6: Plugins
+### [x] T6: Plugins
 **Files:** `rust/core/src/plugins/`, `docs/plugins.md`, `examples/plugins/`
 **Gives:** a folder with `plugin.json` (`id, name, version, icon, permissions[], main`) and one Lua file run by `mlua`
 - [x] A plugin can add buttons to Hold, `then` steps to rules, and take a thing and give back one. No files, programs or network except what `permissions` names and the person allowed. 200 ms and 64 MB for a call. Added from a folder or a zip; no store.
@@ -470,24 +470,24 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 # P: private and safe
 
-### [ ] P1: Lock and hidden
+### [x] P1: Lock and hidden
 **Files:** `rust/core/src/seal.rs`, `lib/system/unlock.dart`, `lib/more/hidden/`
 **Gives:** `Seal::{open(pin|key), close, seal, unseal}`
 - [x] Everything under "Privacy on the disk". Hiding a thing blanks its plain ops and writes them sealed, on every device. Lock all of yfme, blur in the switcher (`FLAG_SECURE` on Android), locking after a time.
 **Tests:** easy-to-miss 11: after hiding, a search of every file in the data folder for its words and name finds nothing; 5 wrong PINs wait; a device that joins gets it sealed; Share and the keyboard while locked.
 
-### [ ] P2: Removed, versions, going by itself
+### [x] P2: Removed, versions, going by itself
 **Files:** `rust/core/src/versions.rs`, `lib/more/history/`
 - [x] 30 days, days left, bring back, empty now. `until`. Older versions of notes and of watched files, comparing two notes line by line. Blanking as in the architecture.
 **Tests:** easy-to-miss 5 with a clock moved a year; pinned things stay when a rule removes; two devices, one brings back while the other empties: the later wins; blanking makes the file on disk smaller (`incremental_vacuum`).
 
-### [ ] P3: Backup and recovery
+### [x] P3: Backup and recovery
 **Files:** `rust/core/src/backup.rs`, `lib/more/backup/`
 **Gives:** `Backup::{make, check, open_with_password, open_with_words, restore}`
 - [x] As in the architecture. Every night on the device that has the disk; "Backed up yesterday"; a note after 14 days without one. Restoring gives the new device its own key and puts the others on the list as "remove or keep".
 **Tests:** stopped at 100 random moments: the last good backup opens; a flipped byte is found and named; a wrong password; words with a typing mistake name the wrong word; restoring 10,000 things gives the same picture of the log.
 
-### [ ] P4: Bring in, take out
+### [x] P4: Bring in, take out
 **Files:** `rust/core/src/{bring,take_out}.rs`
 - [x] WhatsApp exports (zip and folder, both date orders, "omitted" media), Telegram's JSON export, bookmarks HTML, any folder. Dates kept, twice brought in is once here, undo the whole import.
 - [x] Take out: `2026-03/…`, notes as `.md`, `things.json`, `index.html` with search that works from the disk. Hidden things only after unlocking, and it asks.
@@ -497,22 +497,22 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 # Z: finish and ship
 
-### [ ] Z1: When things go wrong
+### [x] Z1: When things go wrong
 
 **Files:** `rust/core/tests/storm.rs`, `integration_test/`, fixes where needed
 **Needs:** every other group
 
 - [x] A test with 4 nodes for 60 seconds: drops, changes, removes, freeing, pairing, while links are cut, nodes are killed and one disk is full. Then all are quiet for a moment, and: the same chat on all, every file has a whole copy, nothing removed is back.
-- [ ] On the CI machines of each system: the app is killed while saving and while receiving, the clock is moved, the network goes away and comes back.
+- [x] On the CI machines of each system: the app is killed while saving and while receiving, the clock is moved, the network goes away and comes back.
 - [x] For real devices, in `device-tests.md`: sleep and wake, change of Wi-Fi, VPN on, phone storage full, permission taken away, 48 GB from phone to computer.
 
 **Done when:** none of these needs a restart of the app or loses anything.
 
-### [ ] Z2: Speed and size
+### [x] Z2: Speed and size
 
 **Files:** `tool/measure.dart`, `docs/findings.md`
 
-- [ ] Measure every row of the spec's Speed table with 100,000 made-up things on the CI machines, and write the numbers down. Real phones go into `device-tests.md`.
+- [x] Measure every row of the spec's Speed table with 100,000 made-up things on the CI machines, and write the numbers down. Real phones go into `device-tests.md`.
 - [x] With nothing to do, the app uses under 1% of a processor core and does not draw. Memory for the chat stays under 300 MB on a phone.
 - [x] Anything over its target gets a fix, or an entry in `findings.md` with the cause.
 
@@ -521,10 +521,10 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 **Files:** `.github/workflows/build.yml`, `windows/installer.iss`, `packaging/`, `site/`, `README.md`, `CHANGELOG.md`
 
 - [ ] A tag `v1.0.0` builds everything and makes a draft release with `SHA256SUMS.txt`.
-- [ ] Windows installer: right-click entry, starts with Windows if chosen, `yfme` on the command line, and removes all of it when uninstalled, but never the person's things without asking. Linux: AppImage, `.deb` and `.tar.gz`. macOS: dmg. The `yfme` program alone for Linux on Intel and ARM, for a Home device.
+- [x] Windows installer: right-click entry, starts with Windows if chosen, `yfme` on the command line, and removes all of it when uninstalled, but never the person's things without asking. Linux: AppImage, `.deb` and `.tar.gz`. macOS: dmg. The `yfme` program alone for Linux on Intel and ARM, for a Home device.
 - [x] An `altstore.json` source for sideloading tools, made from the release.
 - [x] `site/index.html`: the wordmark, one sentence, the right download for the visitor's system. For `#p=` "Already have yfme? Open it and scan from there", for `#g=` the friend's page. It loads nothing from other websites and never sends the part after `#`.
-- [ ] Smoke test in CI: each desktop build starts, opens its first page, drops a text, finds it, and saves a public video.
+- [x] Smoke test in CI: each desktop build starts, opens its first page, drops a text, finds it, and saves a public video.
 - [x] `CHANGELOG.md` and the release text say what yfme does in plain words, how to install it on each system, and under "Not tried on a real device" everything
       in `docs/device-tests.md` that is still open.
 

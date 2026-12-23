@@ -54,7 +54,7 @@ jobs:
     if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
-      matrix: { os: [windows-latest, macos-latest] }
+      matrix: { os: [windows-latest, macos-15] }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +72,7 @@ jobs:
         include:
           - { os: ubuntu-latest, device: linux, program: yfme }
           - { os: windows-latest, device: windows, program: yfme.exe }
-          - { os: macos-latest, device: macos, program: yfme }
+          - { os: macos-15, device: macos, program: yfme }
     runs-on: ${{ matrix.os }}
     defaults: { run: { shell: bash } }
     env:
