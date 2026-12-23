@@ -71,12 +71,15 @@ enum What {
     Paste,
     /// Keep a full copy of everything here, without a window.
     Home {
-        /// How much of the disk it may use, like `500GB`.
-        #[arg(long)]
-        limit: Option<String>,
+        /// How much of the disk it may use, like `500GB`, or `none`. It stays until another is given.
+        #[arg(long, value_parser = home::limit)]
+        limit: Option<u64>,
         /// What this device is called.
         #[arg(long)]
         name: Option<String>,
+        /// Your own relay, like `https://relay.example.org`, or `public`. It stays until another is given.
+        #[arg(long, value_parser = home::relay)]
+        relay: Option<String>,
     },
     /// Your devices.
     Devices,
@@ -150,6 +153,7 @@ pub fn words(code: &str) -> &str {
     match code {
         "not_found" => "Not found.",
         "no_link" => "That device cannot be reached now.",
+        "runs" => "yfme runs here already. In the app, a computer becomes a Home device under Devices.",
         "locked" => "This folder is in use by another yfme that does not answer.",
         "wrong_code" => "That code is wrong.",
         "old_code" => "That code is too old. Make a new one.",
@@ -174,8 +178,8 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let out = rt.block_on(async {
-        if let What::Home { limit, name } = what {
-            return home::run(&dir, limit.as_deref(), name).await;
+        if let What::Home { limit, name, relay } = what {
+            return home::run(&dir, limit, name, relay).await;
         }
         let mut core = Core::open(&dir).await?;
         let out = run(&mut core, what, cli.json).await;
@@ -381,6 +385,10 @@ async fn run(core: &mut Core, what: What, json_out: bool) -> Result<(), String> 
                 return Ok(());
             }
             let to = PathBuf::from(to);
+            if files.len() > 1 {
+                // Under one name each would take the place of the one before.
+                std::fs::create_dir_all(&to).map_err(io)?;
+            }
             let mut wrote = vec![];
             if files.is_empty() {
                 let p = if to.is_dir() {

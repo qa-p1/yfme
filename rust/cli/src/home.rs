@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use yfme_core::commands::Command;
 use yfme_core::engine::Engine;
+use yfme_core::CoreError;
 
 /// The code for the other device: a QR, and the six digits below.
 pub fn card(offer: &Value, qr: bool) -> String {
@@ -54,6 +55,25 @@ pub fn size(s: &str) -> Option<u64> {
         .map(|n| (n * by) as u64)
 }
 
+pub fn limit(s: &str) -> Result<u64, String> {
+    if s == "none" {
+        return Ok(0);
+    }
+    size(s).ok_or_else(|| "write it like 500GB, or none".into())
+}
+
+/// The setting's own text: empty for the public ones.
+pub fn relay(s: &str) -> Result<String, String> {
+    let s = s.trim();
+    if s == "public" {
+        return Ok(String::new());
+    }
+    let host = s.strip_prefix("https://").unwrap_or("");
+    let ok = host.contains('.') && !host.contains(char::is_whitespace);
+    ok.then(|| s.to_string())
+        .ok_or_else(|| "write it like https://relay.example.org, or public".into())
+}
+
 /// Waits until nothing moves any more.
 pub async fn until_quiet(core: &Engine, most: Duration) {
     let from = Instant::now();
@@ -84,14 +104,18 @@ async fn stopped() {
     let _ = tokio::signal::ctrl_c().await;
 }
 
-pub async fn run(dir: &Path, limit: Option<&str>, name: Option<String>) -> Result<(), String> {
-    let limit = match limit {
-        Some(l) => Some(size(l).ok_or("refused")?),
-        None => None,
-    };
+pub async fn run(
+    dir: &Path,
+    limit: Option<u64>,
+    name: Option<String>,
+    relay: Option<String>,
+) -> Result<(), String> {
     let core = Engine::start(config(dir, name.clone()))
         .await
-        .map_err(|e| e.code().to_string())?;
+        .map_err(|e| match e {
+            CoreError::Locked => "runs".to_string(),
+            e => e.code().to_string(),
+        })?;
     let me = core.log.me.clone();
     let run = |c: Command| {
         let core = core.clone();
@@ -109,8 +133,16 @@ pub async fn run(dir: &Path, limit: Option<&str>, name: Option<String>) -> Resul
         on: true,
     })
     .await?;
-    let keep = serde_json::from_value(json!({ "mode": "all", "limit": limit.unwrap_or(0) }))
-        .map_err(|_| "unknown")?;
+    if let Some(r) = relay {
+        run(Command::Setting {
+            name: "relay".into(),
+            value: json!(r),
+        })
+        .await?;
+    }
+    // The limit may have been given earlier, or on another device.
+    let limit = limit.unwrap_or_else(|| core.state()["me"]["keep"]["limit"].as_u64().unwrap_or(0));
+    let keep = serde_json::from_value(json!({ "mode": "all", "limit": limit })).map_err(|_| "unknown")?;
     run(Command::DeviceKeep { id: me, keep }).await?;
     // A server is awake, plugged in and on a cable.
     let around = serde_json::from_value(json!({ "wifi": true, "battery": 100, "charging": true }))

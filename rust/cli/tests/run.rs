@@ -159,3 +159,81 @@ async fn a_home_device_gets_everything_and_stops_on_ctrl_c() {
         let _ = p.wait();
     }
 }
+
+/// Runs `yfme home` until it has shown its code, and what a second one says meanwhile. Then ends it.
+#[cfg(unix)]
+fn home_once(dir: &Path, args: &[&str]) -> String {
+    let mut p = yfme(dir)
+        .arg("home")
+        .args(args)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(p.stdout.take().unwrap()).lines();
+    assert!(lines
+        .by_ref()
+        .map(|l| l.unwrap())
+        .any(|l| l.starts_with("https://")));
+    let second = run(dir, &["home"], b"");
+    assert!(!second.status.success());
+    let kill = Command::new("kill").args(["-INT", &p.id().to_string()]).status();
+    assert!(kill.unwrap().success());
+    assert!(p.wait().unwrap().success());
+    String::from_utf8_lossy(&second.stderr).trim().to_string()
+}
+
+#[cfg(unix)]
+#[test]
+fn a_home_device_keeps_its_limit_and_its_relay_when_it_starts_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let state = || -> (Value, Value) {
+        let all: Value = serde_json::from_str(&out(&run(d, &["devices", "--json"], b""))).unwrap();
+        let set: Value = serde_json::from_slice(&std::fs::read(d.join("settings.json")).unwrap()).unwrap();
+        (all[0]["keep"]["limit"].clone(), set["relay"].clone())
+    };
+    let first = ["--limit", "5GB", "--relay", "https://relay.example.org"];
+    assert!(home_once(d, &first).starts_with("yfme runs here already."));
+    assert_eq!(
+        state(),
+        (json!(5_000_000_000u64), json!("https://relay.example.org"))
+    );
+    home_once(d, &[]);
+    assert_eq!(
+        state(),
+        (json!(5_000_000_000u64), json!("https://relay.example.org"))
+    );
+    home_once(d, &["--limit", "none", "--relay", "public"]);
+    assert_eq!(state(), (json!(0), json!("")));
+    for (args, says) in [
+        (["home", "--limit", "much"], "500GB"),
+        (["home", "--relay", "relay"], "https://relay.example.org"),
+    ] {
+        let o = run(d, &args, b"");
+        assert!(!o.status.success());
+        assert!(String::from_utf8_lossy(&o.stderr).contains(says), "{args:?}");
+    }
+}
+
+#[test]
+fn several_files_never_end_up_in_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let (a, b) = (d.join("a.txt"), d.join("b.txt"));
+    std::fs::write(&a, b"first").unwrap();
+    std::fs::write(&b, b"second").unwrap();
+    let sent = run(
+        d,
+        &["send", a.to_str().unwrap(), b.to_str().unwrap(), "--json"],
+        b"",
+    );
+    let t: Value = serde_json::from_str(&out(&sent)).unwrap();
+    let to = d.join("new");
+    out(&run(
+        d,
+        &["get", t["id"].as_str().unwrap(), to.to_str().unwrap()],
+        b"",
+    ));
+    assert_eq!(std::fs::read(to.join("a.txt")).unwrap(), b"first");
+    assert_eq!(std::fs::read(to.join("b.txt")).unwrap(), b"second");
+}
