@@ -104,7 +104,7 @@ class _DropPageState extends ConsumerState<DropPage> {
   Widget build(BuildContext context) {
     final p = context.yf;
     final next = ref.watch(nextDropProvider);
-    final others = ref.now((s) => CardDevices([...s.devices.where((d) => !d.home)])).all;
+    final others = ref.now((s) => CardDevices([...s.devices.where((d) => d.hasScreen)])).all;
     final pin = ref.now((s) => s.lock.pin);
     final screen = ref.watch(screenWayProvider).value ?? ScreenWay.none;
     final camera = ref.watch(cameraProvider).canUse;

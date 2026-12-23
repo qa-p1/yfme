@@ -8,6 +8,7 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/computer.dart';
+import '../system/disk_lock.dart';
 import '../system/pick.dart';
 import '../ui/amounts.dart';
 import '../ui/button_row.dart';
@@ -226,6 +227,55 @@ class BackupRow extends ConsumerWidget {
           ? YfQuietButton(label: 'Back up', expand: false, onTap: running == null ? now : null)
           : null,
       onTap: open,
+    );
+  }
+}
+
+/// What an open disk means, and what helps.
+Future<void> showDiskLock(BuildContext context) =>
+    showYfSheet<void>(context, builder: (_) => const _DiskSheet());
+
+class _DiskSheet extends ConsumerWidget {
+  const _DiskSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.yf;
+    final lock = ref.watch(diskLockProvider);
+    final how = switch (ref.now((s) => s.me.kind)) {
+      DeviceKind.windows =>
+        'Turn on device encryption or BitLocker in the settings of Windows. It takes a while and goes on beside your '
+            'work.',
+      DeviceKind.macos => 'Turn on FileVault in the System Settings. It goes on beside your work.',
+      _ =>
+        'On Linux the disk is encrypted when the system is installed. The installer asks for it.',
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: YfSpace.m,
+      children: [
+        Text('This disk is not encrypted', style: YfType.heading.copyWith(color: p.ink)),
+        Text(
+          'Your files and your chat lie on it as they are. Whoever takes the disk out can read them. What is under '
+          'Hidden is sealed.',
+          style: YfType.body.copyWith(color: p.inkSoft),
+        ),
+        Text(how, style: YfType.body.copyWith(color: p.ink)),
+        if (lock.settings != null)
+          YfPrimaryButton(
+            label: 'Open the settings',
+            icon: Ph.gearSix,
+            onTap: () async {
+              try {
+                await lock.openSettings();
+              } on Object catch (e) {
+                if (context.mounted) showFailure(context, e);
+              }
+            },
+          ),
+        YfQuietButton(label: 'Close', onTap: () => Navigator.of(context).pop()),
+      ],
     );
   }
 }

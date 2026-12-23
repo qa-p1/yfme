@@ -39,7 +39,7 @@ class OpenOnSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final devices = ref.now((s) => s.devices).where((d) => !d.home);
+    final devices = ref.now((s) => s.devices).where((d) => d.hasScreen);
     return _column([
       const _Title('Open it on'),
       for (final d in devices)

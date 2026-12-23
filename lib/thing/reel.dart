@@ -8,6 +8,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/film.dart';
 import '../system/sound.dart';
+import '../ui/kind.dart';
 import '../ui/fit_pill.dart';
 import '../ui/thing_picture.dart';
 import '../ui/tool_tiles.dart';
@@ -436,8 +437,9 @@ class _ReelPageState extends ConsumerState<ReelPage> {
   Widget _tools(BuildContext context, Thing t, FileRef? file) {
     // On a phone it goes on at a computer, on a computer at the phone.
     final (me, others) = ref.now((s) => (s.me, [...s.devices]));
-    final there = others.where((d) => me.computer ? !d.computer : d.computer && !d.home).toList()
-      ..sort((a, b) => (b.connected ? 1 : 0) - (a.connected ? 1 : 0));
+    final there =
+        others.where((d) => me.computer ? !d.computer : d.computer && d.hasScreen).toList()
+          ..sort((a, b) => (b.connected ? 1 : 0) - (a.connected ? 1 : 0));
     final to = there.firstOrNull;
     return ToolTiles([
       if (file != null)

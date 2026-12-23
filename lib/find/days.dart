@@ -6,6 +6,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/kind.dart';
 import '../ui/long_page.dart';
+import '../ui/old_card.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
 import '../ui/waiting.dart';
@@ -408,77 +409,18 @@ class _MonthsState extends State<_Months> {
   );
 }
 
-/// One thing from long ago: of this day, never opened, or pinned once.
+/// The one old thing of today.
 class _Old extends ConsumerWidget {
   const _Old();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.yf;
     final a = ref.watch(askProvider(const Ask('old'))).value;
     if (a == null || a['thing'] == null) return const SizedBox.shrink();
-    final t = Thing.fromJson(object(a['thing']));
-    final years = whole(a['years']);
-    final day = a['why'] == 'day';
-
-    Future<void> letGo() async {
-      if (await ref.run(Remove([t.id])) == null || !context.mounted) return;
-      showYfToast(
-        context,
-        'It is gone. History has it for 30 days.',
-        action: 'Bring back',
-        onAction: () => ref.run(BringBack([t.id])).ignore(),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: YfSpace.m,
-      children: [
-        YfSection(
-          day ? 'On this day' : 'From long ago',
-          note: day ? '${sayCount(years, 'year')} ago' : sayDate(t.at),
-        ),
-        YfCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: YfSpace.m,
-            children: [
-              if (pictureOf(t) != null) ExcludeSemantics(child: ThingPicture.of(t, height: 150)),
-              Text(
-                t.name.isEmpty ? nameOfKind(t.kind) : t.name,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: YfType.strong.copyWith(color: p.ink),
-              ),
-              Text(_why(t), style: YfType.caption.copyWith(color: p.inkSoft)),
-              Row(
-                spacing: YfSpace.cards,
-                children: [
-                  Expanded(
-                    child: YfQuietButton(
-                      label: 'Open',
-                      icon: Ph.arrowSquareOut,
-                      onTap: () => openThing(context, t),
-                    ),
-                  ),
-                  Expanded(
-                    child: YfQuietButton(label: 'Let it go', icon: Ph.trash, onTap: letGo),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+    return OldCard(
+      a,
+      onOpen: (t) => openThing(context, t),
+      onLetGo: (t) => letGoOld(context, ref, t).ignore(),
     );
-  }
-
-  static String _why(Thing t) {
-    final host = t.link?.host ?? '';
-    final from = host.isEmpty ? 'You kept this' : 'You kept this from $host';
-    return t.yes('opened')
-        ? '$from${t.pinned ? ' and pinned it' : ''}.'
-        : '$from and never opened it again.';
   }
 }

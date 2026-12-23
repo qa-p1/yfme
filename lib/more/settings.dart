@@ -5,6 +5,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/disk_lock.dart';
 import '../system/site_keeper.dart';
 import '../ui/amounts.dart';
 import '../ui/button_row.dart';
@@ -344,6 +345,14 @@ Widget _skipRow(WidgetRef ref, String title, [String? detail]) => YfSwitchRow(
 );
 
 List<Widget> privateRows(BuildContext context, WidgetRef ref, {bool clipboard = true}) => [
+  // Hidden things and phones are sealed anyway. When the system does not say how it is, nothing is said.
+  if (ref.now((s) => s.me.computer) && ref.watch(diskLockedProvider).value == false)
+    YfRow(
+      icon: Ph.warning,
+      title: 'This disk is not encrypted',
+      detail: 'Who has this computer can read your files',
+      onTap: () => showDiskLock(context),
+    ),
   if (ref.now((s) => !s.me.computer))
     YfSwitchRow(
       icon: Ph.eyeSlash,

@@ -86,7 +86,7 @@ void main() {
       await pumpScreen(t, const TransfersPage(), core: core);
       for (final (state, code, text, button) in const [
         (TransferState.waiting, 'battery', 'Waiting for the charger', 'Now'),
-        (TransferState.waiting, 'relay', 'Waiting for a direct way', 'Now'),
+        (TransferState.waiting, 'relay', 'Waiting for a direct way', 'Send it anyway'),
         (TransferState.waiting, 'asleep', 'Waiting for Desk PC to wake', null),
         (TransferState.failed, 'disk_full', 'The disk is full', 'Free space'),
         (TransferState.failed, 'changed', 'moved or changed', 'Try again'),

@@ -13,6 +13,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/drag_out.dart';
 import '../system/next_drop.dart';
+import '../ui/kind.dart';
 import '../ui/amounts.dart';
 
 /// What lies in what was let go: its name, and how much it is.
@@ -265,8 +266,8 @@ class _DropViewState extends ConsumerState<DropView> {
   Widget build(BuildContext context) {
     final c = context.yf;
     final devices = ref.now((s) => s.devices);
-    // Everything goes to the Home device anyway, so it is not offered alone.
-    final each = devices.where((d) => !d.home).take(4).toList();
+    // Everything goes to a Home device without a screen anyway, so it is not offered alone.
+    final each = devices.where((d) => d.hasScreen).take(4).toList();
     _keys.removeWhere((id, _) => !each.any((d) => d.id == id));
     final to = devices.where((d) => d.id == widget.to).firstOrNull;
     final narrow = MediaQuery.sizeOf(context).width < YfSize.pageMax;

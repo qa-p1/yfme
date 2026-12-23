@@ -227,7 +227,7 @@ class _Going extends ConsumerWidget {
       ),
       TransferState.failed => say('Try again', Ph.arrowClockwise, () => ref.run(RetryMove(t.id))),
       TransferState.waiting when t.why == 'wifi' || t.why == 'relay' || t.why == 'battery' => say(
-        'Now',
+        t.why == 'relay' ? 'Send it anyway' : 'Now',
         Ph.play,
         () => ref.run(SendAnyway(t.id)),
       ),

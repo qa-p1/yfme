@@ -230,6 +230,17 @@ Future<T?> _act<T extends Object>(BuildContext context, Future<T> work) async {
   }
 }
 
+/// Lets an old thing go that was brought back. It waits under Removed like all others.
+Future<void> letGoOld(BuildContext context, WidgetRef ref, Thing t) async {
+  if (await ref.run(Remove([t.id])) == null || !context.mounted) return;
+  showYfToast(
+    context,
+    'It is gone. History has it for 30 days.',
+    action: 'Bring back',
+    onAction: () => ref.run(BringBack([t.id])).ignore(),
+  );
+}
+
 /// Says what went wrong and, where there is one, offers the way out.
 void showFailure(BuildContext context, Object error) {
   final f = failureOf(error);

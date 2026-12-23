@@ -8,6 +8,7 @@ import '../core/live.dart';
 import '../core/log.dart';
 import '../system/notify.dart';
 import '../system/places.dart';
+import '../ui/kind.dart';
 import '../ui/say.dart';
 import '../ui/when_field.dart';
 import '../ui/when_text.dart';
@@ -154,7 +155,7 @@ class _RemindPageState extends ConsumerState<RemindPage> {
   List<Device> get _computers {
     final all = _core.now.all.where((d) => d.computer).toList();
     // Nobody sits down at a server.
-    final own = all.where((d) => !d.home || d.id == _core.now.me.id).toList();
+    final own = all.where((d) => d.hasScreen || d.id == _core.now.me.id).toList();
     return own.isEmpty ? all : own;
   }
 

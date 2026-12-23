@@ -7,6 +7,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../ui/old_card.dart';
 import '../ui/pictures.dart';
 import '../ui/say.dart';
 import '../ui/wide_page.dart';
@@ -81,6 +82,7 @@ class RememberPage extends ConsumerWidget {
         ],
         YfSection('For later', trailing: _AddLater()),
         _Later(later: later),
+        const _OldOne(),
       ]);
     }
     return page(headline, [
@@ -116,6 +118,7 @@ class RememberPage extends ConsumerWidget {
       const _ThisDay(),
       YfSection('For later', trailing: _AddLater()),
       _Later(later: later),
+      const _OldOne(unlessPictures: true),
     ]);
   }
 
@@ -230,6 +233,31 @@ class _Later extends ConsumerWidget {
 
   /// The year only when it is more than a year away.
   static String _day(DateTime at) => sayDate(at, year: -daysAgo(at) > 365);
+}
+
+/// The one old thing of today, while the switch above it is on.
+class _OldOne extends ConsumerWidget {
+  const _OldOne({this.unlessPictures = false});
+
+  /// Not when [_ThisDay] shows it among the pictures of its day.
+  final bool unlessPictures;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.now((s) => s.on('bring_back_old'))) return const SizedBox.shrink();
+    final a = ref.watch(askProvider(const Ask('old'))).value;
+    if (a == null || a['thing'] == null) return const SizedBox.shrink();
+    final pictured = Thing.fromJson(object(a['thing'])).thumb() != null;
+    if (unlessPictures && a['why'] == 'day' && pictured) return const SizedBox.shrink();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: YfSize.pageMax),
+      child: OldCard(
+        a,
+        onOpen: (t) => context.push('/thing/${t.id}').ignore(),
+        onLetGo: (t) => letGoOld(context, ref, t).ignore(),
+      ),
+    );
+  }
 }
 
 /// What was dropped on this day in another year.

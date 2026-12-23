@@ -120,6 +120,15 @@ class FileBadge extends StatelessWidget {
   }
 }
 
+/// Whether somebody can look at it.
+extension Screened on Device {
+  /// A Home device may be a machine that nobody sits at. A yfme with a window says of itself that it has one.
+  bool get hasScreen => !home || !computer || wants[screen] == true;
+
+  /// The name under which it says so.
+  static const screen = 'screen';
+}
+
 /// How a page speaks of the device it is on: `this phone`, `this computer`, `this tablet`.
 String sayHere(Device me) => me.phone
     ? 'this phone'

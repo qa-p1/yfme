@@ -13,6 +13,7 @@ import '../core/log.dart';
 import '../desk/shot.dart';
 import '../system/screenshot.dart';
 import '../system/windows.dart';
+import '../ui/kind.dart';
 
 /// What yfme is on a computer besides its window: the tray, the small windows and their shortcuts, and the way out.
 class DeskShell extends ConsumerStatefulWidget {
@@ -45,7 +46,8 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     _subs
       ..add(_core.events.listen(_on))
       ..add(w.closing.listen((_) => _close().ignore()))
-      ..add(w.wanted.listen(_go));
+      ..add(w.wanted.listen(_go))
+      ..add(_core.states.listen(_screen));
     _life = AppLifecycleListener(
       onExitRequested: () async {
         // Command Q means it; elsewhere this is only the window's own cross.
@@ -79,6 +81,12 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     _soon?.cancel();
     if (_inTray) _tray?.remove();
     super.dispose();
+  }
+
+  /// A computer that is the Home device too tells the others that somebody can look at it, so that they go on offering it.
+  void _screen(CoreState s) {
+    if (!s.me.home || s.me.hasScreen) return;
+    _core.run(Wants(s.me.id, Screened.screen, true)).ignore();
   }
 
   BuildContext? get _page => widget.router.routerDelegate.navigatorKey.currentContext;

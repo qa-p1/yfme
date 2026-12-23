@@ -186,7 +186,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final devices = ref.now(
       (s) => CardDevices([
         for (final d in s.devices)
-          if (!d.home) d,
+          if (d.hasScreen) d,
       ]),
     );
 

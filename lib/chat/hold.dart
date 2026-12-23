@@ -8,6 +8,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/paste.dart';
 import '../system/share_out.dart';
+import '../ui/kind.dart';
 import '../ui/no_thing.dart';
 import '../ui/say.dart';
 import '../ui/thing_card.dart';
@@ -279,7 +280,7 @@ class _Rows extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = hold.first;
     final one = hold.single;
-    final others = ref.now((s) => CardDevices([...s.devices.where((d) => !d.home)])).all;
+    final others = ref.now((s) => CardDevices([...s.devices.where((d) => d.hasScreen)])).all;
     final words = one ? wordsIn(t) : '';
     final edit = one ? editsOf(t) : null;
     final tags = hold.all.map((t) => t.tags).reduce((a, b) => a.intersection(b)).toList()..sort();

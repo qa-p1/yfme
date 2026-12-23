@@ -10,7 +10,9 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../core/real_core.dart';
 import '../desk/drop_target.dart';
+import '../system/disk_lock.dart';
 import '../system/unlock.dart';
 import '../thing/thing_page.dart';
 import '../ui/pictures.dart';
@@ -121,7 +123,11 @@ class _StartState extends State<Start> {
         key: ObjectKey(core),
         core: core,
         first: widget.first,
-        overrides: [...widget.overrides, ...?_services?.overrides],
+        overrides: [
+          if (core is RealCore) diskLockedProvider.overrideWith(_diskLocked),
+          ...widget.overrides,
+          ...?_services?.overrides,
+        ],
       );
     }
     return MaterialApp(
@@ -132,6 +138,14 @@ class _StartState extends State<Start> {
       home: _failure == null ? const Scaffold() : NoStartPage(failure: _failure!, again: _again),
     );
   }
+}
+
+/// The chat lies in yfme's own folder, the files perhaps in another one.
+Future<bool?> _diskLocked(Ref ref) async {
+  final core = ref.watch(coreProvider);
+  if (!core.now.me.computer) return null;
+  final files = str(core.now.settings['files_dir']);
+  return ref.watch(diskLockProvider).all({(await dataDir()).path, if (files.isNotEmpty) files});
 }
 
 /// The app on a core that runs.
