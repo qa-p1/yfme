@@ -6,6 +6,7 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/sound.dart';
+import '../ui/button_row.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
 import '../ui/sound_wave.dart';
@@ -203,11 +204,11 @@ class _Found extends ConsumerWidget {
         : sayDate(m.at);
     return YfCard(
       padding: const EdgeInsets.all(YfSpace.blocks),
-      child: YfRow(
+      child: ButtonRow(
         icon: Ph.bell,
         title: 'Found: ${m.what}, $day',
         detail: 'Add a reminder?',
-        trailing: YfQuietButton(
+        button: YfQuietButton(
           label: 'Add',
           icon: Ph.plus,
           expand: false,

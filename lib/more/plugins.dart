@@ -7,6 +7,7 @@ import '../core/live.dart';
 import '../system/pick.dart';
 import '../system/plugin_keys.dart';
 import '../ui/amounts.dart';
+import '../ui/button_row.dart';
 import '../ui/plain_field.dart';
 import '../ui/say.dart';
 import 'backup.dart';
@@ -364,11 +365,11 @@ class _PluginSheetState extends ConsumerState<_PluginSheet> {
         ),
         for (final w in wants)
           w.startsWith('secret:')
-              ? YfRow(
+              ? ButtonRow(
                   icon: Ph.key,
                   title: 'Its “${w.substring(7)}”',
                   detail: _keys.contains(w.substring(7)) ? 'Kept on this device' : 'Not there yet',
-                  trailing: YfQuietButton(
+                  button: YfQuietButton(
                     label: _keys.contains(w.substring(7)) ? 'Change' : 'Write it',
                     expand: false,
                     onTap: () async {

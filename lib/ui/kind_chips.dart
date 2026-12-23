@@ -34,7 +34,7 @@ enum Shelf {
 }
 
 /// A line of choices that runs out of the page on both sides.
-class KindChips<T> extends StatelessWidget {
+class KindChips<T> extends StatefulWidget {
   const KindChips({
     super.key,
     required this.choices,
@@ -64,10 +64,48 @@ class KindChips<T> extends StatelessWidget {
   final double edge;
 
   @override
+  State<KindChips<T>> createState() => _KindChipsState<T>();
+}
+
+class _KindChipsState<T> extends State<KindChips<T>> {
+  final _chosen = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _show(Duration.zero);
+  }
+
+  @override
+  void didUpdateWidget(KindChips<T> old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) _show(YfMotion.standard);
+  }
+
+  /// A page that opens on its last shelf shows which one it is.
+  void _show(Duration how) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final at = _chosen.currentContext;
+    if (!mounted || at == null) return;
+    Scrollable.ensureVisible(
+      at,
+      alignment: .5,
+      duration: context.yfCalm ? Duration.zero : how,
+    ).ignore();
+  });
+
+  @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
-    padding: EdgeInsets.symmetric(horizontal: edge),
-    // In a line without an end the wrap never breaks.
-    child: YfChips<T>(choices: choices, value: value, onChanged: onChanged),
+    padding: EdgeInsets.symmetric(horizontal: widget.edge),
+    child: Row(
+      spacing: YfSpace.s,
+      children: [
+        for (final c in widget.choices)
+          KeyedSubtree(
+            key: c.value == widget.value ? _chosen : ValueKey(c.value),
+            child: YfChips<T>(choices: [c], value: widget.value, onChanged: widget.onChanged),
+          ),
+      ],
+    ),
   );
 }

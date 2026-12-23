@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +37,25 @@ class DeskFrame extends ConsumerWidget {
     if (!ref.now((s) => s.me.computer)) {
       return Material(type: MaterialType.transparency, child: child);
     }
+    return CallbackShortcuts(
+      bindings: {
+        for (final (ctrl, meta) in const [(true, false), (false, true)])
+          SingleActivator(LogicalKeyboardKey.keyK, control: ctrl, meta: meta): () {
+            if (at.path != '/search') context.push('/search').ignore();
+          },
+        const SingleActivator(LogicalKeyboardKey.escape): _back,
+      },
+      child: _frame(context, ref),
+    );
+  }
+
+  /// Closes what lies on top: a sheet, what is open beside the chat, or a page that was opened from another one.
+  static void _back() {
+    final at = FocusManager.instance.primaryFocus?.context;
+    if (at != null) Navigator.maybeOf(at)?.maybePop().ignore();
+  }
+
+  Widget _frame(BuildContext context, WidgetRef ref) {
     final wide = context.yfWide;
     final moving = wide && ref.now((s) => s.moving);
     // The name in the sidebar stands outside of any page's Scaffold, and text needs a Material.
@@ -144,6 +164,8 @@ class _Item extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.yf;
     final fg = selected ? p.onAccent : p.ink;
+    // With large letters the name needs the whole line. The page itself says the number too.
+    final room = MediaQuery.textScalerOf(context).scale(100) <= 115;
     return YfPress(
       onTap: onTap,
       radius: YfRadii.chip,
@@ -160,7 +182,7 @@ class _Item extends StatelessWidget {
             Expanded(
               child: Text(label, style: YfType.strong.copyWith(color: fg)),
             ),
-            if (count > 0)
+            if (count > 0 && room)
               Text(
                 MaterialLocalizations.of(context).formatDecimal(count),
                 style: YfType.caption.copyWith(color: fg.withValues(alpha: .85)),

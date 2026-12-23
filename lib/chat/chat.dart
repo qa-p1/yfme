@@ -33,6 +33,30 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final _box = FocusNode();
   Shelf _shelf = Shelf.all;
 
+  /// Lets going back, and with it Escape, close the thing at the side first.
+  LocalHistoryEntry? _side;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow(ref.read(besideProvider)));
+  }
+
+  void _follow(String? id) {
+    if (!mounted || !ref.read(coreProvider).now.me.computer) return;
+    if (id == null || !context.yfWide) {
+      _side?.remove();
+    } else if (_side == null) {
+      final side = LocalHistoryEntry(
+        onRemove: () {
+          _side = null;
+          if (mounted) ref.read(besideProvider.notifier).open(null);
+        },
+      );
+      ModalRoute.of(context)?.addLocalHistoryEntry(_side = side);
+    }
+  }
+
   @override
   void dispose() {
     _box.dispose();
@@ -44,6 +68,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   @override
   Widget build(BuildContext context) {
     final tablet = ref.now((s) => s.me.kind == DeviceKind.ipad || s.me.kind == DeviceKind.android);
+    ref.listen(besideProvider, (_, id) => _follow(id));
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyK, control: true): _search,

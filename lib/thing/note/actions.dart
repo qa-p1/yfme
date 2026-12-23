@@ -74,6 +74,9 @@ abstract class _NoteActions extends ConsumerState<NoteEditor> {
     return f;
   });
 
+  /// The keys are at the buttons below. What belongs to the line stays there until they go on.
+  bool _tools = false;
+
   bool get _writing => _fields.values.any((f) => f.focus.hasFocus);
 
   /// Brings every field to what the note says now.

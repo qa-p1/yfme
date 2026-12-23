@@ -134,10 +134,15 @@ GoRoute _route(String path, _Make make) => GoRoute(
   path: path,
   pageBuilder: (context, state) {
     final child = make(state.pathParameters, state.uri.queryParameters);
+    // The sidebar changes only the shelf of the library, which keeps what was written there. Any other page begins
+    // anew at another address, or it would go on showing the thing or the tab from before.
+    final key = path == '/library'
+        ? state.pageKey
+        : ValueKey('${state.pageKey.value} ${state.uri}');
     // On a computer, and for who wants calm, pages change without sliding.
     return context.yfWide || context.yfCalm
-        ? NoTransitionPage(key: state.pageKey, child: child)
-        : MaterialPage(key: state.pageKey, child: child);
+        ? NoTransitionPage(key: key, child: child)
+        : MaterialPage(key: key, child: child);
   },
 );
 

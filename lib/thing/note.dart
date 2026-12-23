@@ -109,20 +109,25 @@ class _NoteEditorState extends _NoteActions {
                 heightFactor: 1,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: context.yfWide ? 760 : YfSize.pageMax),
-                  child: NoteToolbar(
-                    line: _writing ? _line : null,
-                    bold: _isBold,
-                    busy: _busy,
-                    openLink: link == null
-                        ? null
-                        : () => _open(Uri.tryParse(link.span.url ?? '') ?? Uri()).ignore(),
-                    onBold: _makeBold,
-                    onMake: _make,
-                    onTable: _table,
-                    onDraw: () => _draw().ignore(),
-                    onPicture: () => _attach(pictures: true).ignore(),
-                    onFile: () => _attach(pictures: false).ignore(),
-                    onLink: () => _askLink().ignore(),
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: (on) => setState(() => _tools = on),
+                    child: NoteToolbar(
+                      line: _writing || _tools && _at != null ? _line : null,
+                      bold: _isBold,
+                      busy: _busy,
+                      openLink: link == null
+                          ? null
+                          : () => _open(Uri.tryParse(link.span.url ?? '') ?? Uri()).ignore(),
+                      onBold: _makeBold,
+                      onMake: _make,
+                      onTable: _table,
+                      onDraw: () => _draw().ignore(),
+                      onPicture: () => _attach(pictures: true).ignore(),
+                      onFile: () => _attach(pictures: false).ignore(),
+                      onLink: () => _askLink().ignore(),
+                    ),
                   ),
                 ),
               ),

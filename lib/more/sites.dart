@@ -8,6 +8,7 @@ import '../core/live.dart';
 import '../saver/saver.dart';
 import '../system/site_keeper.dart';
 import '../ui/amounts.dart';
+import '../ui/button_row.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
 import 'site_page.dart';
@@ -151,7 +152,7 @@ class _SitesPageState extends ConsumerState<SitesPage> {
         ),
         if (k != null)
           YfCard(
-            child: YfRow(
+            child: ButtonRow(
               icon: Ph.arrowsClockwise,
               title: 'Video saver',
               detail: _checking
@@ -159,7 +160,7 @@ class _SitesPageState extends ConsumerState<SitesPage> {
                   : k.checked == null
                   ? 'Not checked yet'
                   : 'Updated ${sayAgo(k.checked!)}',
-              trailing: YfQuietButton(
+              button: YfQuietButton(
                 label: 'Check',
                 expand: false,
                 onTap: _checking ? null : _check,
@@ -194,21 +195,23 @@ class _SitesPageState extends ConsumerState<SitesPage> {
       );
     }
     final on = k.signedIn(s);
+    if (on || s.needed) {
+      return ButtonRow(
+        icon: icon,
+        title: s.name,
+        detail: on ? 'Signed in' : 'Not signed in',
+        button: on
+            ? YfQuietButton(label: 'Sign out', expand: false, onTap: () => _signOut(s))
+            : YfQuietButton(label: 'Sign in', expand: false, onTap: () => _signIn(s)),
+      );
+    }
     return YfRow(
       icon: icon,
       title: s.name,
-      detail: on
-          ? 'Signed in'
-          : s.needed
-          ? 'Not signed in'
-          : 'Works without it',
-      trailing: on
-          ? YfQuietButton(label: 'Sign out', expand: false, onTap: () => _signOut(s))
-          : s.needed
-          ? YfQuietButton(label: 'Sign in', expand: false, onTap: () => _signIn(s))
-          : const SizedBox.shrink(),
+      detail: 'Works without it',
+      trailing: const SizedBox.shrink(),
       // Some posts there are for people who are signed in too.
-      onTap: !on && !s.needed ? () => _signIn(s) : null,
+      onTap: () => _signIn(s),
     );
   }
 }

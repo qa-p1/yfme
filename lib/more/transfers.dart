@@ -8,6 +8,7 @@ import '../core/live.dart';
 import '../ui/amounts.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
+import '../ui/wide_page.dart';
 
 /// What is on its way, how fast, and what stopped.
 class TransfersPage extends ConsumerWidget {
@@ -28,7 +29,7 @@ class TransfersPage extends ConsumerWidget {
       (t) => t.state == TransferState.moving || t.state == TransferState.waiting,
     );
     final low = whole(s.settings['low_battery']);
-    return YfPage(
+    return SidesPage(
       title: 'Moving now',
       actions: [
         if (s.paused || can)
@@ -38,9 +39,11 @@ class TransfersPage extends ConsumerWidget {
             onTap: () => ref.run(PauseMove(paused: !s.paused)),
           ),
       ],
-      children: [
+      first: [
         _Speed(state: s, going: going),
         for (final t in going) _Going(key: ValueKey(t.id), t: t),
+      ],
+      second: [
         if (done.isNotEmpty) ...[
           const YfSection('Done today'),
           YfCard.rows([for (final t in done) _Done(t: t)]),
@@ -135,6 +138,31 @@ IconData _icon(WidgetRef ref, Transfer t) {
   return iconOfKind(thing.kind);
 }
 
+/// A line with its button at the end, or below it where the button would push the words out.
+class _WithButton extends StatelessWidget {
+  const _WithButton({required this.button, required this.children});
+  final Widget button;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final room = box.maxWidth * 100 / MediaQuery.textScalerOf(context).scale(100);
+      if (button is! YfQuietButton || room >= 270) {
+        return Row(spacing: YfSpace.m, children: [...children, button]);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: YfSpace.s,
+        children: [
+          Row(spacing: YfSpace.m, children: children),
+          Align(alignment: AlignmentDirectional.centerEnd, child: button),
+        ],
+      );
+    },
+  );
+}
+
 class _Going extends ConsumerWidget {
   const _Going({super.key, required this.t});
   final Transfer t;
@@ -151,8 +179,8 @@ class _Going extends ConsumerWidget {
       padding: const EdgeInsets.all(YfSpace.blocks),
       progress: part,
       active: moving,
-      child: Row(
-        spacing: YfSpace.m,
+      child: _WithButton(
+        button: _button(context, ref),
         children: [
           YfBadge(_icon(ref, t), size: 44, color: part == null ? null : p.surface),
           Expanded(
@@ -176,18 +204,14 @@ class _Going extends ConsumerWidget {
               ),
             ),
           ),
-          _button(context, ref),
         ],
       ),
     );
   }
 
   Widget _button(BuildContext context, WidgetRef ref) {
-    Widget say(String label, IconData icon, VoidCallback onTap) => ConstrainedBox(
-      // Large letters may not push the words out.
-      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .36),
-      child: YfQuietButton(label: label, icon: icon, expand: false, onTap: onTap),
-    );
+    Widget say(String label, IconData icon, VoidCallback onTap) =>
+        YfQuietButton(label: label, icon: icon, expand: false, onTap: onTap);
     // A site gives all of it or nothing: there is nothing to pause.
     if (_isSave(t) && t.state != TransferState.failed) return const SizedBox.shrink();
     return switch (t.state) {

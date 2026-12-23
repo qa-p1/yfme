@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -255,10 +257,17 @@ class _ThisDay extends ConsumerWidget {
       spacing: YfSpace.blocks,
       children: [
         YfSection('On this day', note: '${sayCount(years, 'year')} ago'),
-        CardGrid(
-          least: 190,
-          gap: YfSpace.m,
-          children: [for (final t in shown.take(8)) _Old(thing: t)],
+        LayoutBuilder(
+          builder: (context, box) {
+            // One full line, or two: the last one never stands alone.
+            final fit = ((box.maxWidth + YfSpace.m) / (190 + YfSpace.m)).floor().clamp(1, 4);
+            final few = shown.length < 2 * fit ? min(shown.length, fit) : 2 * fit;
+            return CardGrid(
+              least: 190,
+              gap: YfSpace.m,
+              children: [for (final t in shown.take(few)) _Old(thing: t)],
+            );
+          },
         ),
       ],
     );

@@ -5,6 +5,7 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/albums.dart';
+import '../ui/button_row.dart';
 import '../ui/filter_chips.dart';
 import '../ui/kind.dart';
 import '../ui/rule_text.dart';
@@ -29,11 +30,11 @@ class WatchedCard extends ConsumerWidget {
     bool isMine(Map<String, Object?> w) => str(w['device']).isEmpty || w['device'] == me.id;
     return YfCard.rows([
       if (answer.hasError && !answer.hasValue)
-        YfRow(
+        ButtonRow(
           icon: Ph.warning,
           title: 'The folders could not be read',
           detail: failureOf(answer.error!).text,
-          trailing: YfQuietButton(
+          button: YfQuietButton(
             label: 'Try again',
             expand: false,
             onTap: () => ref.invalidate(askProvider(_ask)),

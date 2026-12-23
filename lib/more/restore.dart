@@ -8,6 +8,7 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/amounts.dart';
+import '../ui/button_row.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
 import 'backup.dart';
@@ -127,13 +128,13 @@ class _RestorePageState extends ConsumerState<RestorePage> {
               ),
             ),
           YfCard(
-            child: YfRow(
+            child: ButtonRow(
               icon: Ph.hardDrive,
               title: folder == null ? 'The disk with your backup' : '“${folderName(folder)}”',
               detail: folder == null
                   ? 'Connect it, then pick the folder'
                   : 'The folder with your backup',
-              trailing: YfQuietButton(
+              button: YfQuietButton(
                 label: folder == null ? 'Pick' : 'Change',
                 expand: false,
                 onTap: _pick,

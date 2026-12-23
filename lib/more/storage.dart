@@ -5,8 +5,11 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/amounts.dart';
+import '../ui/button_row.dart';
 import '../ui/say.dart';
+import '../ui/slider_row.dart';
 import '../ui/space_bar.dart';
+import '../ui/wide_page.dart';
 import 'space.dart';
 import 'twice.dart';
 
@@ -47,23 +50,30 @@ class StoragePage extends ConsumerWidget {
     final here = thisIs(me);
     final could = whole(a['could_go']);
     final twice = whole(a['twice']);
-    return YfPage(
+    return SidesPage(
       title: 'Space',
-      children: [
-        _Used(answer: a, here: here),
+      first: [_Used(answer: a, here: here)],
+      second: [
         YfSection('Keep on this $here'),
         _KeepHere(me: me, all: whole(a['all']), free: whole(a['disk_free'])),
         YfCard.rows([
-          YfRow(
-            icon: Ph.broom,
-            title: could == 0 ? 'Nothing to free' : 'Free ${sizeText(could)}',
-            detail: could == 0
-                ? 'All that is here is the only sure copy, or small'
-                : 'They stay on your other devices',
-            trailing: could == 0
-                ? null
-                : YfQuietButton(label: 'Free up', expand: false, onTap: () => _free(context, ref)),
-          ),
+          if (could == 0)
+            const YfRow(
+              icon: Ph.broom,
+              title: 'Nothing to free',
+              detail: 'All that is here is the only sure copy, or small',
+            )
+          else
+            ButtonRow(
+              icon: Ph.broom,
+              title: 'Free ${sizeText(could)}',
+              detail: 'They stay on your other devices',
+              button: YfQuietButton(
+                label: 'Free up',
+                expand: false,
+                onTap: () => _free(context, ref),
+              ),
+            ),
           if (twice > 0) TwiceRow(count: twice),
           YfRow(
             icon: Ph.gauge,
@@ -74,6 +84,8 @@ class StoragePage extends ConsumerWidget {
             onTap: () => showSpace(context, me.id),
           ),
         ], gap: YfSpace.cards),
+      ],
+      last: [
         Row(
           spacing: YfSpace.s,
           children: [
@@ -208,7 +220,7 @@ class _KeepHereState extends ConsumerState<_KeepHere> {
         ),
         if (keep.mode == KeepMode.small)
           YfCard(
-            child: YfSliderRow(
+            child: SliderRow(
               label: 'Up to',
               value: keep.upTo / _mb,
               min: 10,

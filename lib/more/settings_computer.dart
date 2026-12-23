@@ -10,6 +10,7 @@ import '../core/live.dart';
 import '../system/computer.dart';
 import '../system/pick.dart';
 import '../ui/amounts.dart';
+import '../ui/button_row.dart';
 import '../ui/say.dart';
 import '../ui/space_bar.dart';
 import 'keys_sheet.dart';
@@ -178,7 +179,7 @@ class _SpaceHereState extends ConsumerState<SpaceHere> {
               ],
             ),
           ),
-        YfRow(
+        ButtonRow(
           icon: Ph.folderOpen,
           title: 'Where files are kept',
           detail: moving != null
@@ -186,11 +187,7 @@ class _SpaceHereState extends ConsumerState<SpaceHere> {
               : dir.isEmpty
               ? 'In yfme’s own folder'
               : dir,
-          trailing: YfQuietButton(
-            label: 'Move',
-            expand: false,
-            onTap: moving == null ? _move : null,
-          ),
+          button: YfQuietButton(label: 'Move', expand: false, onTap: moving == null ? _move : null),
         ),
       ],
     );

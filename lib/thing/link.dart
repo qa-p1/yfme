@@ -8,6 +8,7 @@ import '../core/live.dart';
 import '../system/open_file.dart';
 import '../ui/page_blocks.dart';
 import '../ui/say.dart';
+import '../ui/slider_row.dart';
 import '../ui/thing_picture.dart';
 import 'saving.dart';
 import 'translate.dart';
@@ -307,7 +308,7 @@ class _LookSheetState extends ConsumerState<_LookSheet> {
     spacing: YfSpace.m,
     children: [
       Text('Reading', style: YfType.heading.copyWith(color: context.yf.ink)),
-      YfSliderRow(
+      SliderRow(
         label: 'Text size',
         min: 80,
         max: 200,

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,6 +84,14 @@ class _OwnState extends ConsumerState<_Own> {
     );
     final list = ref.watch(pageProvider(q));
     final count = whole(c['count']);
+    final wide = context.yfWide;
+    final first = wide ? 0 : min(4, list.things.length);
+    final switches = CollectionSwitches(c);
+    TileGrid grid(int from, int count) => TileGrid(
+      count: count,
+      height: 190,
+      tile: (context, i) => PictureTile(list.things[from + i], named: true),
+    );
     return LongPage(
       gap: YfSpace.blocks,
       title: str(c['name']),
@@ -93,7 +103,17 @@ class _OwnState extends ConsumerState<_Own> {
         ),
       ],
       head: [
-        _Head(c),
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: YfSpace.blocks,
+            children: [
+              Expanded(flex: 3, child: _Head(c)),
+              Expanded(flex: 2, child: switches),
+            ],
+          )
+        else
+          _Head(c),
         if (count > 0)
           FilterChips(scroll: false, [
             for (final (only, icon, label) in const [
@@ -139,13 +159,15 @@ class _OwnState extends ConsumerState<_Own> {
       ],
       onMore: () => ref.read(pageProvider(q).notifier).more().ignore(),
       slivers: [
-        TileGrid(
-          count: list.things.length,
-          height: 190,
-          tile: (context, i) => PictureTile(list.things[i], named: true),
-        ),
+        grid(0, first),
+        // Below the first few, where they are found however many things follow.
+        if (!wide && (list.ready || list.isEmpty))
+          SliverPadding(
+            padding: EdgeInsets.only(top: first > 0 ? YfSpace.blocks : 0, bottom: YfSpace.blocks),
+            sliver: SliverToBoxAdapter(child: switches),
+          ),
+        grid(first, list.things.length - first),
       ],
-      foot: [if (list.end || list.isEmpty) CollectionSwitches(c)],
     );
   }
 }
@@ -263,7 +285,7 @@ class CollectionSwitches extends ConsumerWidget {
       if (on && !ref.read(coreProvider).now.on('meaning')) {
         showYfToast(
           context,
-          'It needs “Find by meaning”, which is off here.',
+          'It needs “Find things by what they mean”, which is off here.',
           action: 'Settings',
           onAction: () => context.push('/settings').ignore(),
         );

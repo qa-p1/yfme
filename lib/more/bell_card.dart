@@ -4,6 +4,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/live.dart';
 import '../system/notify.dart';
+import '../ui/button_row.dart';
 
 /// Says so when reminders cannot ring here, or only roughly in time, with the button that changes it.
 class BellCard extends ConsumerWidget {
@@ -17,13 +18,13 @@ class BellCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final none = ref.watch(bellRightProvider).value == BellRight.none;
     return YfCard(
-      child: YfRow(
+      child: ButtonRow(
         icon: none ? Ph.bellSlash : Ph.clock,
         title: none ? 'Reminders cannot ring here' : 'Reminders may ring some minutes late',
         detail: none
             ? 'This device does not let yfme show notifications'
             : 'Android waits to save power. With exact times they ring to the minute.',
-        trailing: YfQuietButton(label: 'Allow', expand: false, onTap: () => _allow(context, ref)),
+        button: YfQuietButton(label: 'Allow', expand: false, onTap: () => _allow(context, ref)),
       ),
     );
   }

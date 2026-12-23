@@ -4,6 +4,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../ui/button_row.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
 import 'versions.dart';
@@ -99,7 +100,7 @@ class _Removed extends ConsumerWidget {
         if (all.isNotEmpty)
           YfCard.rows([
             for (final t in all)
-              YfRow(
+              ButtonRow(
                 key: ValueKey(t.id),
                 icon: iconOfKind(t.kind),
                 title: t.name.isEmpty ? 'Without a name' : t.name,
@@ -107,7 +108,7 @@ class _Removed extends ConsumerWidget {
                   0 => 'Goes today',
                   final n => '${sayCount(n, 'day')} left',
                 },
-                trailing: YfQuietButton(
+                button: YfQuietButton(
                   label: 'Bring back',
                   expand: false,
                   onTap: () => ref.run(BringBack([t.id])),
@@ -213,14 +214,14 @@ class _Changed extends ConsumerWidget {
     final t = ref.watch(thingProvider(id)).value;
     if (t == null) return const SizedBox.shrink();
     final at = last;
-    return YfRow(
+    return ButtonRow(
       icon: t.kind == 'file' && const {'doc', 'docx', 'odt', 'rtf', 'txt'}.contains(t.main?.ext)
           ? Ph.fileDoc
           : iconOfKind(t.kind),
       title: t.name,
       detail:
           '${sayCount(count, 'version')}${at != null && daysAgo(at) < 2 ? ', last one ${sayAgo(at)}' : ''}',
-      trailing: YfQuietButton(label: 'See', expand: false, onTap: () => showVersions(context, id)),
+      button: YfQuietButton(label: 'See', expand: false, onTap: () => showVersions(context, id)),
     );
   }
 }

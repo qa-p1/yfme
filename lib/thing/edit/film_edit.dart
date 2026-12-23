@@ -13,6 +13,7 @@ import '../../system/passing.dart';
 import '../../ui/amounts.dart';
 import '../../ui/pen.dart';
 import '../../ui/pen_canvas.dart';
+import '../../ui/slider_row.dart';
 import '../../ui/sound_wave.dart';
 import '../../ui/thing_picture.dart';
 import '../draw/board.dart' show overPictureProvider;
@@ -370,7 +371,7 @@ class _FilmEditState extends ConsumerState<FilmEdit> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: YfSpace.m,
           children: [
-            YfSliderRow(
+            SliderRow(
               label: 'Quality',
               value: q,
               min: 10,

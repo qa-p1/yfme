@@ -7,6 +7,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/folders.dart';
 import '../system/pick.dart';
+import '../ui/button_row.dart';
 import '../ui/say.dart';
 import 'backup.dart';
 import 'long_work.dart';
@@ -22,11 +23,11 @@ class BringIn extends ConsumerWidget {
     final p = context.yf;
     final work = ref.watch(_work);
     final phone = ref.now((s) => !s.me.computer);
-    Widget pick(IconData icon, String title, String? detail, {bool folder = false}) => YfRow(
+    Widget pick(IconData icon, String title, String? detail, {bool folder = false}) => ButtonRow(
       icon: icon,
       title: title,
       detail: detail,
-      trailing: YfQuietButton(
+      button: YfQuietButton(
         label: 'Pick',
         expand: false,
         onTap: work.busy ? null : () => _pick(context, ref, folder: folder),

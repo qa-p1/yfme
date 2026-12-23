@@ -5,6 +5,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/log.dart';
 import '../system/about_app.dart';
+import '../ui/button_row.dart';
 import '../ui/say.dart';
 
 /// Every place yfme talks to, and when. The same list as in `docs/spec.md`, "Where it connects".
@@ -80,11 +81,11 @@ class AboutPage extends ConsumerWidget {
                 Navigator.of(context)
                     .push(MaterialPageRoute<void>(builder: (_) => const LicencesPage())),
           ),
-          YfRow(
+          ButtonRow(
             icon: Ph.copy,
             title: 'What happened last',
             detail: 'To send along when something does not work. No names, links or words of yours are in it.',
-            trailing: YfQuietButton(label: 'Copy', expand: false, onTap: () => _copyLog(context)),
+            button: YfQuietButton(label: 'Copy', expand: false, onTap: () => _copyLog(context)),
           ),
         ], gap: YfSpace.cards),
         const YfSection('Where it connects'),

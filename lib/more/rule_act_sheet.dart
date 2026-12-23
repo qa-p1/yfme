@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
+import '../ui/button_row.dart';
 import '../ui/kind.dart';
 import '../ui/rule_text.dart';
 import 'backup.dart';
@@ -236,11 +237,11 @@ class _HowSheetState extends ConsumerState<_HowSheet> {
         },
       ),
       if (to == widget.names.me.id && str(_act['path']).isNotEmpty)
-        YfRow(
+        ButtonRow(
           icon: Ph.folderOpen,
           title: lastOf(str(_act['path'])),
           detail: str(_act['path']),
-          trailing: YfQuietButton(label: 'Change', expand: false, onTap: () => _folderHere(to)),
+          button: YfQuietButton(label: 'Change', expand: false, onTap: () => _folderHere(to)),
         ),
       if (other) ...[
         Text(

@@ -34,6 +34,13 @@ class WidePage extends StatelessWidget {
                   child: Row(
                     spacing: YfSpace.cards,
                     children: [
+                      // Opened from another page, and not from the sidebar.
+                      if (Navigator.of(context).canPop())
+                        YfIconButton(
+                          icon: Ph.arrowLeft,
+                          label: 'Back',
+                          onTap: () => Navigator.of(context).maybePop(),
+                        ),
                       Expanded(
                         child: Semantics(
                           header: true,
@@ -55,6 +62,61 @@ class WidePage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A page whose blocks stand below each other on a phone, and in two columns beside the sidebar.
+class SidesPage extends StatelessWidget {
+  const SidesPage({
+    super.key,
+    required this.title,
+    this.actions = const [],
+    required this.first,
+    required this.second,
+    this.last = const [],
+  });
+
+  final String title;
+  final List<Widget> actions;
+
+  /// The left column, and what comes first on a phone.
+  final List<Widget> first;
+  final List<Widget> second;
+
+  /// At the end on a phone, below [first] on a computer.
+  final List<Widget> last;
+
+  /// Two columns need this much, or each is narrower than a phone.
+  static const _least = 760.0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.yfWide) {
+      return YfPage(title: title, actions: actions, children: [...first, ...second, ...last]);
+    }
+    Widget column(List<Widget> all) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: YfSpace.blocks,
+      children: all,
+    );
+    return WidePage(
+      title: title,
+      actions: actions,
+      children: [
+        LayoutBuilder(
+          builder: (context, box) => box.maxWidth < _least
+              ? column([...first, ...second, ...last])
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: YfSpace.blocks,
+                  children: [
+                    Expanded(child: column([...first, ...last])),
+                    Expanded(child: column(second)),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
 }
 
 /// The loud button of a computer page, as wide as its words.

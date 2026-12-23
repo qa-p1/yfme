@@ -11,6 +11,7 @@ import '../system/camera_box.dart';
 import '../system/next_drop.dart';
 import '../system/paste.dart';
 import '../system/screen_recorder.dart';
+import '../system/unlock.dart';
 import '../ui/drop_box.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
@@ -160,7 +161,9 @@ class _DropPageState extends ConsumerState<DropPage> {
           YfSwitchRow(
             icon: Ph.eyeSlash,
             title: 'Hide it',
-            detail: pin ? 'Shows only after your fingerprint' : 'Shows only on the Hidden page',
+            detail: pin
+                ? 'Shows only after ${ref.watch(lockerProvider.select((s) => s.way))?.name ?? 'your PIN'}'
+                : 'Shows only on the Hidden page',
             value: next.hide,
             onChanged: _hide,
           ),
@@ -215,6 +218,8 @@ class _DropPageState extends ConsumerState<DropPage> {
               ),
             ),
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: YfSpace.s,
               children: [
                 Flexible(
                   child: YfQuietButton(
@@ -224,7 +229,6 @@ class _DropPageState extends ConsumerState<DropPage> {
                     onTap: _paste,
                   ),
                 ),
-                const Spacer(),
                 YfIconButton(
                   icon: Ph.arrowUp,
                   label: 'Drop it',

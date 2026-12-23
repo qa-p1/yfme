@@ -77,6 +77,7 @@ class _FilePageState extends ConsumerState<FilePage> {
       },
       child: LongPage(
         gap: YfSpace.blocks,
+        most: 1280,
         title: t.name.isEmpty ? nameOfKind(t.kind) : t.name,
         actions: [
           YfIconButton(
@@ -389,7 +390,7 @@ class _Actions extends ConsumerWidget {
       );
     }
 
-    return Column(
+    final all = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: YfSpace.cards,
       children: [
@@ -433,6 +434,15 @@ class _Actions extends ConsumerWidget {
             onTap: () => letGo().ignore(),
           ),
       ],
+    );
+    if (!context.yfWide) return all;
+    // A button as wide as a computer's window does not look like one.
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: YfSize.pageMax),
+        child: all,
+      ),
     );
   }
 }

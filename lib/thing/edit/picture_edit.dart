@@ -11,6 +11,7 @@ import '../../ui/amounts.dart';
 import '../../ui/pen.dart';
 import '../../ui/pen_canvas.dart';
 import '../../ui/pictures.dart';
+import '../../ui/slider_row.dart';
 import '../../ui/thing_picture.dart';
 import 'crop_box.dart';
 import 'frame.dart';
@@ -417,7 +418,7 @@ class _PictureEditState extends ConsumerState<PictureEdit> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: YfSpace.m,
         children: [
-          YfSliderRow(
+          SliderRow(
             label: 'Quality',
             value: _quality ?? 100,
             min: 10,
@@ -457,7 +458,7 @@ class _PictureEditState extends ConsumerState<PictureEdit> {
         spacing: YfSpace.m,
         children: [
           const PanelText('Drag the corners of the picture'),
-          YfSliderRow(
+          SliderRow(
             label: 'Straighten',
             value: _lean,
             min: -15,

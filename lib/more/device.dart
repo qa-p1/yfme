@@ -7,6 +7,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/amounts.dart';
 import '../ui/kind.dart';
+import '../ui/wide_page.dart';
 import 'pick_thing.dart';
 import 'space.dart';
 
@@ -40,9 +41,9 @@ class DevicePage extends ConsumerWidget {
       );
     }
     final what = mine ? 'What comes here' : 'What goes there';
-    return YfPage(
+    return SidesPage(
       title: d.name,
-      children: [
+      first: [
         _Head(device: d, mine: mine),
         YfSection(what),
         YfCard.rows([
@@ -65,6 +66,8 @@ class DevicePage extends ConsumerWidget {
               onChanged: (v) => ref.run(Wants(d.id, name, v)),
             ),
         ], gap: 6),
+      ],
+      second: [
         const YfSection('Home device'),
         YfCard(
           child: YfSwitchRow(

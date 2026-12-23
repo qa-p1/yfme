@@ -7,6 +7,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/phone_extras.dart';
 import '../ui/amounts.dart';
+import '../ui/button_row.dart';
 import '../ui/copy_name.dart';
 import '../ui/say.dart';
 import '../ui/wide_page.dart';
@@ -153,11 +154,16 @@ class _ClipboardPageState extends ConsumerState<ClipboardPage> {
           onCancel: () => setState(() => _order = null),
         )
       else if (list.length > 1 || list.isNotEmpty && top != null)
-        YfQuietButton(
-          label: 'Paste several in order',
-          icon: Ph.listNumbers,
-          onPage: true,
-          onTap: () => setState(() => _order = []),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: YfQuietButton(
+            label: 'Paste several in order',
+            icon: Ph.listNumbers,
+            onPage: true,
+            // As wide as a computer's page it would not look like a button.
+            expand: !wide,
+            onTap: () => setState(() => _order = []),
+          ),
         ),
       const _Rules(),
     ];
@@ -307,11 +313,11 @@ class _Waiting extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => YfCard(
-    child: YfRow(
+    child: ButtonRow(
       icon: Ph.listNumbers,
       title: '$left to paste in order',
       detail: 'Each paste gives the next one',
-      trailing: YfQuietButton(
+      button: YfQuietButton(
         label: 'Stop',
         expand: false,
         onTap: () {

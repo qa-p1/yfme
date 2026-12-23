@@ -7,7 +7,9 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/site_keeper.dart';
 import '../ui/amounts.dart';
+import '../ui/button_row.dart';
 import '../ui/say.dart';
+import '../ui/slider_row.dart';
 import '../ui/wide_page.dart';
 import 'about.dart';
 import 'away.dart';
@@ -166,7 +168,7 @@ class _TextSizeRowState extends ConsumerState<TextSizeRow> {
   double? _drag;
 
   @override
-  Widget build(BuildContext context) => YfSliderRow(
+  Widget build(BuildContext context) => SliderRow(
     label: 'Text size',
     min: 80,
     max: 200,
@@ -325,11 +327,11 @@ List<Widget> clipRows(BuildContext context, WidgetRef ref) => [
     onChanged: (v) => ref.run(Setting('clip_watch', v)),
   ),
   _skipRow(ref, 'Skip passwords', 'And anything a password app marks'),
-  YfRow(
+  ButtonRow(
     icon: Ph.prohibit,
     title: 'Ignore some apps',
     detail: ignoredText(ref.now((s) => listOf(s.settings['clip_ignore'], str).length)),
-    trailing: YfQuietButton(label: 'Choose', expand: false, onTap: () => showClipChoices(context)),
+    button: YfQuietButton(label: 'Choose', expand: false, onTap: () => showClipChoices(context)),
   ),
 ];
 

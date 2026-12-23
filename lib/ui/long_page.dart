@@ -13,6 +13,7 @@ class LongPage extends StatelessWidget {
     required this.slivers,
     this.foot = const [],
     this.gap = YfSpace.m,
+    this.most = double.infinity,
     this.onMore,
   });
 
@@ -30,6 +31,9 @@ class LongPage extends StatelessWidget {
 
   /// Between two blocks above the list.
   final double gap;
+
+  /// The widest it gets on a computer, where it begins beside the sidebar. A list of pictures may take all.
+  final double most;
   final VoidCallback? onMore;
 
   /// How far everything stands from the edges.
@@ -44,9 +48,12 @@ class LongPage extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           final own = edge(context);
-          final most = context.yfWide ? double.infinity : YfSize.pageMax;
-          final side = (box.maxWidth - most).clamp(0, double.infinity) / 2;
-          final pad = EdgeInsets.only(left: own.left + side, right: own.right + side);
+          final wide = context.yfWide;
+          final over = (box.maxWidth - (wide ? most : YfSize.pageMax)).clamp(0, double.infinity);
+          final pad = EdgeInsets.only(
+            left: own.left + (wide ? 0 : over / 2),
+            right: own.right + (wide ? over : over / 2),
+          );
           Widget block(Widget w) => switch (w) {
             Bleed(:final child) => child,
             _ => Padding(padding: pad, child: w),

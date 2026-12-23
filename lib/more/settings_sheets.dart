@@ -20,7 +20,9 @@ String videoText(CoreState s) => s.on('sound_only')
     ? 'Only the sound'
     : s.settings['video_size'] == 'best'
     ? 'The best there is'
-    : 'Up to ${s.settings['video_size'] ?? 1080} lines';
+    : s.settings['video_size'] == '2160'
+    ? 'Up to 4K'
+    : 'Up to ${s.settings['video_size'] ?? 1080}p';
 
 String weekText(Object? start) => switch (start) {
   'monday' => 'Monday',
@@ -115,16 +117,16 @@ class _VideoSheet extends ConsumerWidget {
         ),
         if (!sound) ...[
           Text(
-            'How sharp, at most. More lines need more space.',
+            'How sharp, at most. Sharper ones need more space.',
             style: YfType.body.copyWith(color: p.inkSoft),
           ),
           YfChips<String>(
             inCard: true,
             choices: const [
-              YfChoice('480', '480'),
-              YfChoice('720', '720'),
-              YfChoice('1080', '1080'),
-              YfChoice('1440', '1440'),
+              YfChoice('480', '480p'),
+              YfChoice('720', '720p'),
+              YfChoice('1080', '1080p'),
+              YfChoice('1440', '1440p'),
               YfChoice('2160', '4K'),
               YfChoice('best', 'The best there is'),
             ],

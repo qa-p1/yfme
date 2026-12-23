@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
@@ -102,32 +104,52 @@ class PictureTile extends StatelessWidget {
               : Container(
                   padding: const EdgeInsets.all(YfSpace.l),
                   color: p.surface,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: YfSpace.s,
-                    children: [
-                      Icon(iconOfKind(t.kind), size: 26, color: p.accentText),
-                      Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: YfType.strong.copyWith(color: p.ink),
-                      ),
-                      Expanded(
-                        child: Text(
-                          _words,
-                          maxLines: 6,
+                  child: LayoutBuilder(
+                    builder: (context, box) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: YfSpace.s,
+                      children: [
+                        Icon(iconOfKind(t.kind), size: _icon, color: p.accentText),
+                        Text(
+                          name,
+                          maxLines: _lines(
+                            context,
+                            YfType.strong,
+                            box.maxHeight - _icon - 2 * YfSpace.s,
+                          ).clamp(1, 2),
                           overflow: TextOverflow.ellipsis,
-                          style: YfType.caption.copyWith(color: p.inkSoft),
+                          style: YfType.strong.copyWith(color: p.ink),
                         ),
-                      ),
-                    ],
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, box) {
+                              // A line that is cut in half says nothing.
+                              final n = _lines(context, YfType.caption, box.maxHeight);
+                              if (n < 1) return const SizedBox.shrink();
+                              return Text(
+                                _words,
+                                maxLines: min(n, 6),
+                                overflow: TextOverflow.ellipsis,
+                                style: YfType.caption.copyWith(color: p.inkSoft),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
         ),
       ),
     );
   }
+
+  static const _icon = 26.0;
+
+  /// How many whole lines of [style] fit in [height].
+  static int _lines(BuildContext context, TextStyle style, double height) =>
+      (height / (MediaQuery.textScalerOf(context).scale(style.fontSize!) * (style.height ?? 1.3)))
+          .floor();
 
   String get _words => t.kind == 'note'
       ? noteLines(t).join('\n')

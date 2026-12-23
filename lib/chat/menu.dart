@@ -5,6 +5,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/unlock.dart';
 import '../ui/hit_row.dart';
 import '../ui/say.dart';
 
@@ -96,7 +97,9 @@ class MenuPage extends ConsumerWidget {
           YfRow(
             icon: Ph.eyeSlash,
             title: 'Hidden',
-            detail: pin ? 'Opens with your fingerprint' : 'What only you should see',
+            detail: pin
+                ? 'Opens with ${ref.watch(lockerProvider.select((s) => s.way))?.name ?? 'your PIN'}'
+                : 'What only you should see',
             onTap: () => go('/hidden'),
           ),
           YfRow(

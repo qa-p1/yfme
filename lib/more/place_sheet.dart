@@ -6,6 +6,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/open_file.dart';
 import '../system/places.dart';
+import '../ui/slider_row.dart';
 
 /// A place with a name: found on the map, or where the person is now. Gives it back, or one without a name when it is to be
 /// forgotten.
@@ -144,7 +145,7 @@ class _PlaceSheetState extends ConsumerState<PlaceSheet> {
           icon: Ph.crosshair,
           onTap: _looking ? null : _here,
         ),
-        YfSliderRow(
+        SliderRow(
           label: 'How near',
           value: _metres,
           min: 100,
