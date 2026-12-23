@@ -18,7 +18,7 @@ import workmanager_apple
       GeneratedPluginRegistrant.register(with: registry)
     }
     WorkmanagerPlugin.registerPeriodicTask(
-      withIdentifier: "io.github.qap1.yfme.catchup", earliestBeginInSeconds: 15 * 60)
+      withIdentifier: "io.github.qap1.yfme.catchup", earliestBeginInSeconds: NSNumber(value: 15 * 60))
     Places.shared.start()
     Phone.shared.start()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)

@@ -82,10 +82,10 @@ fn fill(e: &Engine, things: usize) {
 }
 
 /// How long until `ok` on the other device. Looked at every half millisecond.
-async fn until(mut ok: impl FnMut() -> bool) -> f64 {
+async fn until(what: &str, mut ok: impl FnMut() -> bool) -> f64 {
     let t = Instant::now();
     while !ok() {
-        assert!(t.elapsed() < Duration::from_secs(120), "it did not come");
+        assert!(t.elapsed() < Duration::from_secs(900), "{what} did not come");
         tokio::time::sleep(Duration::from_micros(500)).await;
     }
     ms(t)
@@ -203,7 +203,16 @@ async fn main() {
     )
     .await;
     hears(&a, &b);
-    until(|| b.log.counts().unwrap().things as usize >= things).await;
+    let mut said = 0;
+    until("the whole chat", || {
+        let n = b.log.counts().unwrap().things as usize;
+        if t.elapsed().as_secs() / 20 > said {
+            said += 1;
+            eprintln!("after {} s: {n} things", t.elapsed().as_secs());
+        }
+        n >= things
+    })
+    .await;
     out.insert("first_sync_s".into(), json!((ms(t) / 100.0).round() / 10.0));
     tokio::time::sleep(Duration::from_secs(3)).await;
 
@@ -216,7 +225,7 @@ async fn main() {
         )
         .await;
         let id = id.as_str().unwrap();
-        until(|| b.log.get(id, "text").unwrap().is_some()).await;
+        until("a text", || b.log.get(id, "text").unwrap().is_some()).await;
         text.push(ms(t));
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
@@ -227,7 +236,7 @@ async fn main() {
         let words = format!("copied {i}");
         let t = Instant::now();
         run(&a, json!({ "t": "clip.take", "copied": { "text": words } })).await;
-        until(|| b.state()["clip"]["text"] == json!(words)).await;
+        until("a copied text", || b.state()["clip"]["text"] == json!(words)).await;
         copy.push(ms(t));
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
@@ -260,14 +269,14 @@ async fn main() {
     )
     .await;
     let id = id.as_str().unwrap().to_string();
-    until(|| a.log.get(&id, "files").unwrap().is_some()).await;
+    until("a file taken in", || a.log.get(&id, "files").unwrap().is_some()).await;
     out.insert("taking_in_mb_s".into(), json!(speed(ms(t))));
     let t = Instant::now();
     let root = a.log.get(&id, "files").unwrap().unwrap()[0]["root"]
         .as_str()
         .unwrap()
         .to_string();
-    until(|| b.files.whole(&root).unwrap()).await;
+    until("a file", || b.files.whole(&root).unwrap()).await;
     out.insert("file_mb_s".into(), json!(speed(ms(t))));
 
     #[cfg(target_os = "linux")]

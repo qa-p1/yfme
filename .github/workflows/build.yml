@@ -192,7 +192,7 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DSrc="$PWD\build\windows\x64\runner\Release" /DOut="$PWD" "/DVersion=$((Select-String -Path pubspec.yaml -Pattern '^version: ([0-9.]+)').Matches[0].Groups[1].Value)" windows\installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Smoke test
-        run: python tool/smoke.py build/windows/x64/runner/Release/yfme.exe build/windows/x64/runner/Release/bin/yfme.exe --film $env:FILM --picture smoke-windows.png
+        run: python tool/smoke.py build/windows/x64/runner/Release/yfme.exe build/windows/x64/runner/Release/bin/yfme.exe --film $FILM --picture smoke-windows.png
       - name: Where it ended
         if: failure()
         shell: pwsh

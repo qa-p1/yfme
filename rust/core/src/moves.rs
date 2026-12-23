@@ -105,6 +105,8 @@ struct Move {
 #[derive(Default)]
 struct State {
     order: Vec<String>,
+    /// In `order` only because somebody reads them now. They go when the reader does.
+    lent: HashSet<String>,
     moves: HashMap<String, Move>,
     /// Pieces a player waits for, the most pressing first.
     urgent: VecDeque<(String, u64)>,
@@ -310,7 +312,10 @@ impl Mover {
             let w = keep::want(&self.node.files, root)?.ok_or(CoreError::Missing)?;
             s = held(&self.state);
             s.moves.entry(root.to_string()).or_insert_with(|| Move::new(w));
-            s.order.insert(0, root.to_string());
+            if !s.order.iter().any(|r| r == root) {
+                s.order.insert(0, root.to_string());
+                s.lent.insert(root.to_string());
+            }
         }
         s.urgent.retain(|(r, i)| r != root || !at.contains(i));
         for i in at.iter().rev() {
@@ -324,7 +329,13 @@ impl Mover {
 
     /// The reader went away: nothing more is fetched for it.
     pub fn no_need(&self, root: &str) {
-        held(&self.state).urgent.retain(|(r, _)| r != root);
+        let mut s = held(&self.state);
+        s.urgent.retain(|(r, _)| r != root);
+        // The next plan would do it too, but on a slow device it comes late, and a big film would be here by then.
+        if s.lent.remove(root) {
+            s.order.retain(|r| r != root);
+        }
+        drop(s);
         self.poke();
     }
 
@@ -393,8 +404,10 @@ impl Mover {
                 }
             }
         }
+        s.lent.clear();
         for r in urgent {
             if !s.order.contains(&r) {
+                s.lent.insert(r.clone());
                 s.order.insert(0, r);
             }
         }

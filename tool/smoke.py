@@ -54,6 +54,43 @@ def colours(path):
     return int(done.stdout) if done.returncode == 0 and done.stdout.strip().isdigit() else None
 
 
+def small_on_windows(pid):
+    """How many colours the smallest visible window of yfme has on the screen. None where there is only yfme's own."""
+    import ctypes
+    from ctypes import wintypes
+
+    user = ctypes.windll.user32
+    # Without it the places of windows are not those of the picture on a screen with large letters.
+    user.SetProcessDPIAware()
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(window, _):
+        of, r = wintypes.DWORD(), wintypes.RECT()
+        user.GetWindowThreadProcessId(window, ctypes.byref(of))
+        user.GetWindowRect(window, ctypes.byref(r))
+        w, h = r.right - r.left, r.bottom - r.top
+        if of.value == pid and user.IsWindowVisible(window) and w > 100 and h > 100:
+            found.append((w * h, r.left, r.top, w, h))
+        return True
+
+    user.EnumWindows(each, 0)
+    print("Its windows:", sorted(found))
+    if len(found) < 2:
+        return None
+    _, x, y, w, h = min(found)
+    script = (
+        "Add-Type -AssemblyName System.Drawing;"
+        f"$i=New-Object System.Drawing.Bitmap {w},{h};"
+        f"[System.Drawing.Graphics]::FromImage($i).CopyFromScreen({x},{y},0,0,$i.Size);"
+        "$c=@{};"
+        f"for($x=0;$x -lt {w};$x+=3){{for($y=0;$y -lt {h};$y+=3){{$c[$i.GetPixel($x,$y).ToArgb()]=1}}}};"
+        "$c.Count"
+    )
+    done = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=60)
+    return int(done.stdout.strip() or 0)
+
+
 def save(film, ask, alive):
     if (r := ask("send", film)).returncode != 0:
         raise Failed(f"The link did not go in: {r.stderr.strip()}")
@@ -133,6 +170,11 @@ def smoke(app, cli, seconds, shot, film):
             if shot:
                 root, end_ = os.path.splitext(shot)
                 picture(f"{root}-{window}{end_}")
+            if sys.platform == "win32":
+                n = small_on_windows(running.pid)
+                print(f"The {window} has {n} colours.")
+                if n is None or n < 20:
+                    raise Failed(f"The {window} is not there or stayed empty")
             if (r := ask("send", f"{window} {TEXT}")).returncode != 0:
                 raise Failed(f"With the {window} open nothing goes in: {r.stderr.strip()}")
             time.sleep(1)

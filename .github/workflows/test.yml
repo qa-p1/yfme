@@ -61,7 +61,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: rust }
-      - run: cargo test --manifest-path rust/Cargo.toml -p yfme_core -p yfme
+      - run: cargo test --no-fail-fast --manifest-path rust/Cargo.toml -p yfme_core -p yfme
 
   app:
     # The whole app with the real core. It is built without the saver's Python, which the test does not need.
