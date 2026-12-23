@@ -55,14 +55,14 @@ not further.
 | Warn me before the warranty ends | `WarrantyRow`: a month before, or a day before in its last month | Kept |
 | Link: clean text, pictures, minutes, marks, notes, live page, text size | `thing/link.dart` | Kept |
 | Voice: wave, speed 1 to 2, words, what was found | `thing/voice_play.dart`, `voice_record.dart` | Kept |
-| Recording goes on with the screen off | `system/recorder.dart` `HoldsMicrophone` | iPhone: kept, background mode `audio`. Android: open, native, see below |
+| Recording goes on with the screen off | `system/recorder.dart` `HoldsMicrophone` | iPhone: kept, background mode `audio`. Android: `Voice.kt` |
 | Note: all kinds of lines, saved while typing, two devices | `thing/note.dart`, core `versions.rs` | Kept |
 | The earlier one is under Older versions | `Older versions` in Hold leads to `/history?thing=` | Now. The page was there, nothing led to it from the thing |
 | File: where, inside, Get for one, opens before it is here, moved original | `thing/file.dart`, `file_inside.dart` | Kept |
 | Edit: all tools, size before and after, original kept | `thing/edit/**` | Kept |
 | Scan: edges, steady, corners, cleaned, one PDF with words, codes | `thing/scan.dart` | Kept |
 | Tablet: chat beside a thing or a drawing, pressure, palm, undo, straight shapes | `chat/beside.dart`, `ui/pen_canvas.dart` | Kept |
-| Tablet: drag things out to other apps and in from them | `system/drag_out.dart` is for computers only | Open, native: see below |
+| Tablet: drag things out to other apps and in from them | `system/drag_out.dart`, `Drags.kt`, `Drags.swift` | Now |
 
 ## Everything else
 
@@ -111,20 +111,15 @@ not further.
 | iPhones sync mostly while open | `more/extras.dart` | Kept |
 | Relays are slow, big files wait | `more/transfers.dart` | Kept, with the button named above |
 | Every permission when it is first needed, after one sentence that says why | `ui/explain.dart`; microphone `chat/box.dart`, `thing/voice_record.dart`; camera, contacts and place `chat/drop_ways.dart`, `thing/scan.dart`; files `more/backup.dart`; photos `more/watched.dart` | Now for notifications (`more/remind.dart`) and for the place of a reminder (`more/remind.dart`, `more/place_sheet.dart`): they asked without a word, and the map asked as soon as it opened |
-| One device and no backup: after a week, once | `chat/keep_safe.dart` | Now. It counts from the first thing on a device that is alone, so old chats brought in on the first day do not set it off |
+| One device and no backup: after a week, once | `chat/backup_note.dart`, `backup_note` in the core | Now |
 
-## Open
+## Closed since
 
-- **Dragging on tablets.** Neither Android nor iPadOS has the native half. `desktop_drop` hears a drop on Android but gives back the right to
-  read the file before Dart can read it, so it cannot be used as it is. Needed: on Android `startDragAndDrop` with the app's file provider and
-  an own `OnDragListener` that copies into the inbox as `ShareActivity` does; on iPadOS `UIDragInteraction` and `UIDropInteraction` on the
-  Flutter view. Dart then gets a second `DragsOut` and hands what comes in to `ShareIn.offer`.
-- **Recording on Android with the screen off.** An app that is not seen gets only silence from the microphone unless a foreground service of the
-  type `microphone` runs, and the app has none (the permission is in the manifest, no service has the type). The Dart half is there and does no
-  harm without the other: channel `io.github.qap1.yfme/microphone`, `on {title, text}` and `off`. Needed: a small service in Kotlin with
-  `android:foregroundServiceType="microphone"`, started from that channel while the activity is seen.
-- **The first day of the week in the core**, `rust/core/src/engine.rs`, `Context.sunday`: when `week_start` is not set, go by the region of
-  `locale`. The list is in `lib/find/days.dart` `_sunday`.
+- **Dragging on tablets.** `Drags.kt` and `Drags.swift` with `system/drag_out.dart`. Android: a finger holds a card for a moment and moves on; what is
+  dropped goes through `Incoming` like a share. iPad: the system lifts what is held, so yfme tells it what lies under the finger as soon as the
+  finger comes down; what is dropped goes through the Inbox. Compiled by CI, not tried on a tablet.
+- **Recording on Android with the screen off.** `Voice.kt`, a service of the type `microphone`. Not tried on a phone.
+- **The first day of the week in the core**: `Habits.sunday` in `time.rs`, by the region of the device's language, with the same list as the app.
 
 ## To look at on real devices
 

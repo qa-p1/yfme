@@ -1,0 +1,34 @@
+# The Speed table of the spec, measured on a machine of each system. By hand, or when the measuring itself changes. These machines are shared and
+# differ from day to day, so a row over its target is written down and stops nothing.
+name: Speed
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/speed.yml, tool/measure.dart, rust/core/examples/measure.rs]
+permissions:
+  contents: read
+concurrency:
+  group: speed-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.50.3', cache: true }
+      - if: runner.os == 'Linux'
+        run: .github/linux_packages.sh
+      - run: |
+          dart --version
+          dart run tool/measure.dart 100000 256 > speed.md || echo 'Something is over its target.' >> speed.md
+          cat speed.md | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q '^| Search' speed.md

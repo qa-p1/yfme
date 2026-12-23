@@ -11,6 +11,8 @@ permissions:
   contents: read
 
 env:
+  # A public video for the smoke tests: small, and always there.
+  FILM: https://www.w3schools.com/html/mov_bbb.mp4
   FLUTTER_VERSION: '3.50.3'
   SERIOUS_PYTHON_VERSION: '3.13'
   PY_REQS: -r yt-dlp -r yt-dlp-ejs -r certifi
@@ -145,7 +147,7 @@ jobs:
       - name: Smoke test
         run: |
           APP=build/macos/Build/Products/Release/yfme.app/Contents
-          python3 tool/smoke.py $APP/MacOS/yfme $APP/Resources/bin/yfme --picture smoke-macos.png
+          python3 tool/smoke.py $APP/MacOS/yfme $APP/Resources/bin/yfme --film $FILM --picture smoke-macos.png
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: smoke-macos, path: smoke-macos.png, if-no-files-found: ignore }
@@ -186,7 +188,7 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DSrc="$PWD\build\windows\x64\runner\Release" /DOut="$PWD" "/DVersion=$((Select-String -Path pubspec.yaml -Pattern '^version: ([0-9.]+)').Matches[0].Groups[1].Value)" windows\installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Smoke test
-        run: python tool/smoke.py build/windows/x64/runner/Release/yfme.exe build/windows/x64/runner/Release/bin/yfme.exe --picture smoke-windows.png
+        run: python tool/smoke.py build/windows/x64/runner/Release/yfme.exe build/windows/x64/runner/Release/bin/yfme.exe --film $env:FILM --picture smoke-windows.png
       - name: Where it ended
         if: failure()
         shell: pwsh
@@ -253,7 +255,7 @@ jobs:
       - name: Smoke test
         run: |
           mkdir unpacked && tar -C unpacked -xzf out/yfme-linux-x64.tar.gz
-          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' python3 tool/smoke.py unpacked/yfme/yfme unpacked/yfme/bin/yfme --picture smoke-linux.png
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' python3 tool/smoke.py unpacked/yfme/yfme unpacked/yfme/bin/yfme --film $FILM --picture smoke-linux.png
           sudo apt-get install -y -q ./out/yfme-linux-amd64.deb
           dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' python3 tool/smoke.py /usr/lib/yfme/yfme /usr/bin/yfme
           sudo apt-get remove -y -q yfme && [ ! -e /usr/lib/yfme ]

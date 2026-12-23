@@ -210,6 +210,9 @@ Look at: `lib/desk/`, `lib/system/windows.dart`.
 3. Right after dragging out, one click on something else in yfme works. On Linux the system may keep back that the button was let go, and the first click
    does nothing.
 4. Dragging something of yfme over its own window and letting go there does nothing.
+5. Android tablet with another app beside yfme: hold a card for a moment and move on. It hangs on the finger with its name and can be dropped there. Hold
+   without moving, or let go: what can be done with it opens, as on a phone. Hold a photo in the other app and drop it into yfme: Share opens with it.
+6. iPad the same way. The card lifts by itself. Hold without moving and let go: what can be done with it opens, once and not twice.
 
 Look at: `lib/desk/`, `lib/system/drag_out.dart`.
 
@@ -357,3 +360,14 @@ Take a video of 20 seconds with the device's own camera, held upright, with some
 6. On Windows do 2 with and without a graphics card's own driver. The log says when an encoder did not work.
 
 Look at: `lib/system/films_system.dart` on phones and macOS, `lib/system/films_ffmpeg.dart` on Windows.
+
+### 46. How fast it is (each device)
+
+With a stopwatch or a filmed screen, best on a phone that is five years old, with a chat of some thousand things.
+
+1. From touching the icon to the first page: one second at most. Scrolling the chat never stands still.
+2. A text dropped on the computer is on the phone within a second in the same Wi-Fi, with yfme open on both. A copy too.
+3. A file of 1 GB goes at least at 70% of what the Wi-Fi gives a plain copy.
+4. A search shows its first hits before the finger is back at the screen.
+
+Look at: `tool/measure.dart`, `docs/progress/Z2.md`.

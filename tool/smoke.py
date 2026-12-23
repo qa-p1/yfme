@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Starts a built yfme and uses it once: its window opens, a text goes in through the command line and is found again.
 
-    tool/smoke.py <the app> <the yfme program beside it> [--picture shot.png] [--seconds 120]
+    tool/smoke.py <the app> <the yfme program beside it> [--picture shot.png] [--seconds 120] [--film <a link>]
 
-It has a chat of its own in a folder of its own, asks nothing from the network, and ends the yfme it started.
+It has a chat of its own in a folder of its own, and ends the yfme it started. Only with `--film` does it go out: then a public video has to be
+saved, which needs the Python and the ffmpeg inside the package.
 """
 
 import argparse
@@ -53,9 +54,30 @@ def colours(path):
     return int(done.stdout) if done.returncode == 0 and done.stdout.strip().isdigit() else None
 
 
-def smoke(app, cli, seconds, shot):
+def save(film, ask, alive):
+    if (r := ask("send", film)).returncode != 0:
+        raise Failed(f"The link did not go in: {r.stderr.strip()}")
+    end = time.monotonic() + 240
+    said = ""
+    while time.monotonic() < end:
+        time.sleep(2)
+        alive()
+        if (r := ask("list", "-n", "1")).returncode != 0:
+            raise Failed(f"The chat does not answer: {r.stderr.strip()}")
+        said = r.stdout
+        things = json.loads(said)
+        thing = (things if isinstance(things, list) else things.get("things") or [{}])[0]
+        state = ((thing.get("f") or {}).get("save") or {}).get("state")
+        if state == "failed":
+            raise Failed(f"The video was not saved: {said.strip()}")
+        if '"video/' in said and state in (None, "done"):
+            return
+    raise Failed(f"The video did not come: {said.strip()}")
+
+
+def smoke(app, cli, seconds, shot, film):
     folder = tempfile.mkdtemp(prefix="yfme-smoke-")
-    env = dict(os.environ, YFME_DIR=folder, YFME_OFFLINE="1")
+    env = dict(os.environ, YFME_DIR=folder, YFME_OFFLINE="0" if film else "1")
     log = open(os.path.join(folder, "smoke.log"), "w+b")
     running = None
 
@@ -102,6 +124,10 @@ def smoke(app, cli, seconds, shot):
         json.loads(r.stdout)
         alive()
 
+        if film:
+            save(film, ask, alive)
+            print("A public video is saved.")
+
         running.terminate()
         try:
             running.wait(20)
@@ -132,5 +158,6 @@ if __name__ == "__main__":
     a.add_argument("cli")
     a.add_argument("--picture")
     a.add_argument("--seconds", type=int, default=120)
+    a.add_argument("--film")
     o = a.parse_args()
-    sys.exit(smoke(os.path.abspath(o.app), os.path.abspath(o.cli), o.seconds, o.picture))
+    sys.exit(smoke(os.path.abspath(o.app), os.path.abspath(o.cli), o.seconds, o.picture, o.film))
