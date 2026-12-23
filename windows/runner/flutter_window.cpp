@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <optional>
 
-#include "desktop_multi_window/desktop_multi_window_plugin.h"
+#include <desktop_drop/desktop_drop_plugin.h>
+#include <desktop_multi_window/desktop_multi_window_plugin.h>
+#include <url_launcher_windows/url_launcher_windows.h>
+
 #include "flutter/generated_plugin_registrant.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -29,8 +32,16 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   // The picker and the popup have engines of their own.
   DesktopMultiWindowSetWindowCreatedCallback([](void* controller) {
-    RegisterPlugins(
-        reinterpret_cast<flutter::FlutterViewController*>(controller)->engine());
+    // Only what their pages use: some of the others are made for one window
+    // in a program and end it when a second one brings them again.
+    auto* engine =
+        reinterpret_cast<flutter::FlutterViewController*>(controller)->engine();
+    DesktopDropPluginRegisterWithRegistrar(
+        engine->GetRegistrarForPlugin("DesktopDropPlugin"));
+    DesktopMultiWindowPluginRegisterWithRegistrar(
+        engine->GetRegistrarForPlugin("DesktopMultiWindowPlugin"));
+    UrlLauncherWindowsRegisterWithRegistrar(
+        engine->GetRegistrarForPlugin("UrlLauncherWindows"));
   });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 

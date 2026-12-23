@@ -28,9 +28,13 @@ void main() {
     try {
       top.deleteSync(recursive: true);
     } on FileSystemException {
-      // Windows lets go of a file a moment later than it is closed.
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (top.existsSync()) top.deleteSync(recursive: true);
+      // Windows lets go of a file a moment later than it is closed. What is left then goes with the machine.
+      await Future<void>.delayed(const Duration(seconds: 5));
+      try {
+        if (top.existsSync()) top.deleteSync(recursive: true);
+      } on FileSystemException catch (e) {
+        debugPrint('Still in use: ${e.osError?.errorCode}');
+      }
     }
   });
 
@@ -53,8 +57,11 @@ void main() {
   testWidgets('from the first start to a chat that stays', (t) async {
     final app = make(t);
     // The system's own keyboard is in use here. It takes no second text for a field that was emptied by the page.
-    void pin(String digits) =>
-        t.widget<TextField>(find.byType(TextField).last).controller!.text = digits;
+    Future<void> pin(String digits) async {
+      await app.until(() => find.byType(TextField).evaluate().isNotEmpty, 'a field for the PIN');
+      t.widget<TextField>(find.byType(TextField).last).controller!.text = digits;
+    }
+
     await app.start();
     await app.tapText('Start');
     await app.see('Drop your first thing');
@@ -89,9 +96,9 @@ void main() {
     // Hiding, with a PIN of its own.
     await app.go('/hidden');
     await app.tapText('Choose a PIN');
-    pin('2468');
+    await pin('2468');
     await app.tapText('Go on');
-    pin('2468');
+    await pin('2468');
     await app.tapText('Use this PIN');
     await app.until(() => app.core.now.lock.pin, 'the PIN is set');
     final secret = (await app.core.find('stone')).words.single.thing.id;
@@ -110,10 +117,10 @@ void main() {
     expect(app.core.now.counts.reminders, 1);
     expect(app.core.now.lock.open, isFalse);
     await app.go('/hidden');
-    pin('1111');
+    await pin('1111');
     await app.tapText('Unlock');
     expect(app.core.now.lock.open, isFalse);
-    pin('2468');
+    await pin('2468');
     await app.tapText('Unlock');
     await app.see('under the stone');
     await app.stop();

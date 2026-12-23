@@ -57,7 +57,8 @@ chmod -R u+rwX,go+rX,go-w "$deb"
 # What it needs, read from what was built. Names that changed since are given as both.
 mkdir -p "$work/debian"
 printf 'Source: yfme\n\nPackage: yfme\nArchitecture: amd64\n' > "$work/debian/control"
-mapfile -t built < <(find "$app" -type f \( -name '*.so' -o -name '*.so.*' -o -path "$app/yfme" -o -path "$app/bin/yfme" \))
+mapfile -t built < <(find "$app" -type f \( -name '*.so' -o -name '*.so.*' -o -path "$app/yfme" -o -path "$app/bin/yfme" \) \
+  ! -name libpython3.so) # only a sign that points to the real one, in a way that dpkg cannot read
 needs=$(cd "$work" && dpkg-shlibdeps --ignore-missing-info -O -l"$app/lib" "${built[@]}" 2> "$work/deps.log" | sed -n 's/^shlibs:Depends=//p') \
   || { cat "$work/deps.log" >&2; exit 1; }
 needs=$(sed -E 's/libmpv[12] ?(\([^)]*\))?/libmpv2 | libmpv1/' <<< "$needs")
