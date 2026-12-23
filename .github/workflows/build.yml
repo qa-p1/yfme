@@ -9,6 +9,8 @@ on:
   workflow_dispatch:
     inputs:
       only: { description: 'android, ios, macos, windows, linux or cli; empty for all', default: '' }
+      # The draft of a release without a tag. GitHub sets the tag when the maker publishes it.
+      release: { description: 'like v1.0.0, to make its draft from this commit', default: '' }
 
 permissions:
   contents: read
@@ -310,11 +312,13 @@ jobs:
 
   # The names of the files stand on the site and in the texts too. test/tool/release_test.dart compares them.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (inputs.release && !inputs.only)
     needs: [android, ios, macos, windows, linux, cli]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      TAG: ${{ inputs.release || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -327,9 +331,9 @@ jobs:
             yfme-linux-amd64.deb yfme-linux-x86_64.AppImage yfme-linux-x64.tar.gz yfme-cli-linux-{x64,arm64}.tar.gz; do
             [ -s "files/$f" ] || { echo "$f is missing"; exit 1; }
           done
-          python3 tool/altstore.py files/yfme-ios-unsigned.ipa "$GITHUB_REF_NAME" files/altstore.json
+          python3 tool/altstore.py files/yfme-ios-unsigned.ipa "$TAG" files/altstore.json
           (cd files && sha256sum * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
-          python3 tool/release_text.py "$GITHUB_REF_NAME" text.md
+          python3 tool/release_text.py "$TAG" text.md
       - name: A draft of the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -338,8 +342,8 @@ jobs:
             { echo '> [!WARNING]'; echo '> The APKs are signed with a key that was thrown away. A newer yfme cannot be installed over them. Set YFME_KEYSTORE_B64 and its companions and build again before this is published.'; echo; cat text.md; } > with.md && mv with.md text.md
           fi
           # Built again for the same tag: only a draft may be made anew, never what people already have.
-          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2> /dev/null); then
-            [ "$draft" = true ] || { echo "$GITHUB_REF_NAME is published already"; exit 1; }
-            gh release delete "$GITHUB_REF_NAME" --yes
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null); then
+            [ "$draft" = true ] || { echo "$TAG is published already and stays as it is"; exit 0; }
+            gh release delete "$TAG" --yes
           fi
-          gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "yfme ${GITHUB_REF_NAME#v}" --notes-file text.md
+          gh release create "$TAG" files/* --draft --target "$GITHUB_SHA" --title "yfme ${TAG#v}" --notes-file text.md
