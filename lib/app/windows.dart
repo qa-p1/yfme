@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ffi' show DynamicLibrary, DynamicLibraryExtension, Void;
 import 'dart:io';
 import 'dart:ui' show AppExitType, PlatformDispatcher;
 
@@ -22,8 +23,11 @@ Future<SystemSmall?> smallWindowHere() async {
     if (which == null) return null;
     final small = SystemSmall(which);
     await own.setWindowMethodHandler((call) async {
-      if (call.method == 'shown') small._shown.add('${call.arguments ?? ''}');
+      if (call.method == 'shown') small.came('${call.arguments ?? ''}');
     });
+    // It may be wanted already. What was said before this engine listened is lost.
+    final what = await _toMain.invokeMethod<String>('what', [which.name]);
+    if (what != null && what.isNotEmpty) small.came(what);
     return small;
   } on Object catch (e) {
     Log.error('windows: which one this is', e);
@@ -37,8 +41,21 @@ class SystemSmall implements SmallWindow {
   final Small which;
   final _shown = StreamController<String>.broadcast();
 
+  /// What it is for now. The page may stand later than this is said, and a new one may come before the old one goes.
+  String? _now;
+
+  void came(String what) {
+    _now = what;
+    _shown.add(what);
+  }
+
   @override
-  Stream<String> get shown => _shown.stream;
+  late final Stream<String> shown = Stream.multi((to) {
+    final now = _now;
+    if (now != null) to.add(now);
+    final sub = _shown.stream.listen(to.add);
+    to.onCancel = sub.cancel;
+  }, isBroadcast: true);
 
   Future<void> _say(String what, [String? more]) async {
     try {
@@ -49,11 +66,29 @@ class SystemSmall implements SmallWindow {
   }
 
   @override
-  Future<void> hide() => _say('hide');
+  Future<void> hide() {
+    _now = null;
+    return _say('hide');
+  }
+
   @override
   Future<void> peek() => _say('peek');
   @override
   Future<void> open(String address) => _say('open', address);
+}
+
+/// On X11 the window that was drawn last leaves its GLX context on the thread, on purpose. A new engine wants an EGL one
+/// there, and as long as the other is current it is refused: then the new window stays empty for good. GTK takes its own
+/// back by itself when it draws the next time.
+void _freeThread() {
+  if (!Platform.isLinux) return;
+  try {
+    DynamicLibrary.process().lookupFunction<Void Function(), void Function()>(
+      'gdk_gl_context_clear_current',
+    )();
+  } on Object catch (e) {
+    Log.error('windows: the thread is not free', e);
+  }
 }
 
 class _Made {
@@ -82,6 +117,9 @@ class SystemDeskWindows implements DeskWindows {
   final _made = <Small, Future<_Made?>>{};
   final _up = <Small>{};
 
+  /// What each was shown for last.
+  final _what = <Small, String>{};
+
   @override
   Stream<void> get closing => _closing.stream;
   @override
@@ -91,6 +129,8 @@ class SystemDeskWindows implements DeskWindows {
     final args = (call.arguments as List).cast<String>();
     final w = Small.values.byName(args.first);
     switch (call.method) {
+      case 'what':
+        return _what[w];
       case 'hide':
         await hide(w);
       case 'peek':
@@ -114,6 +154,7 @@ class SystemDeskWindows implements DeskWindows {
     ]);
     try {
       final before = {for (final x in WindowManager.instance.getAll()) x.id};
+      _freeThread();
       final engine = await WindowController.create(
         WindowConfiguration(hiddenAtLaunch: true, arguments: w.name),
       );
@@ -158,25 +199,30 @@ class SystemDeskWindows implements DeskWindows {
 
   @override
   Future<void> show(Small w, [String what = '']) async {
+    _what[w] = what;
     if (!await prepare(w)) return;
     final m = (await _made[w])!;
     // Its page begins anew while nobody sees it yet. A page that is still starting is new anyway.
     await _tell(m, what);
+    final void Function() place;
     if (w == Small.shot) {
-      final at = await _usable();
-      m.window.bounds = at.toNative();
+      final at = (await _usable()).toNative();
+      place = () => m.window.bounds = at;
     } else {
       final at = await calcWindowPosition(w.size, switch (w) {
         Small.popup => Alignment.bottomRight,
         _ => const Alignment(0, -.45),
       });
       final edge = w == Small.popup ? const Offset(-16, -16) : Offset.zero;
-      m.window.position = (at + edge).toNative();
+      place = () => m.window.position = (at + edge).toNative();
     }
+    place();
     _up.add(w);
     m.window
       ..show()
       ..focus();
+    // Some window systems forget the place of a window that was never there before.
+    if (w != Small.shot) place();
   }
 
   Future<void> _tell(_Made m, String what) async {

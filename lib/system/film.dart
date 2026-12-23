@@ -75,6 +75,11 @@ abstract class FilmPlayer {
   void close() => now.dispose();
 }
 
+/// mpv complains about many things and plays on: no loudspeaker, no help from the graphics card, one bad spot. So a film
+/// that could not be played is one that said so and still stands at its beginning a moment later.
+bool stuck(FilmNow was, FilmNow now) =>
+    now.address == was.address && now.at <= was.at && !now.waiting;
+
 /// Makes a player for a page.
 final filmProvider = Provider<FilmPlayer Function()>((_) => MediaFilm.new);
 
@@ -84,6 +89,7 @@ class MediaFilm extends FilmPlayer {
   mkv.VideoController? _view;
   final _subs = <StreamSubscription<Object?>>[];
   bool _closed = false;
+  Timer? _look;
 
   void _set(FilmNow next) {
     if (!_closed) now.value = next;
@@ -99,7 +105,9 @@ class MediaFilm extends FilmPlayer {
     _subs.addAll([
       s.playing.listen((x) => _set(now.value.copyWith(playing: x))),
       s.buffering.listen((x) => _set(now.value.copyWith(waiting: x))),
-      s.position.listen((x) => _set(now.value.copyWith(at: x))),
+      s.position.listen(
+        (x) => _set(now.value.copyWith(at: x, failed: now.value.failed && x <= now.value.at)),
+      ),
       s.duration.listen((x) {
         if (x > Duration.zero) _set(now.value.copyWith(length: x));
       }),
@@ -108,9 +116,14 @@ class MediaFilm extends FilmPlayer {
         if (w > 0 && h > 0) _set(now.value.copyWith(shape: w / h));
       }),
       s.error.listen((_) {
-        // What it says can hold the name of the file.
-        Log.warn('a video could not be played');
-        _set(now.value.copyWith(playing: false, waiting: false, failed: true));
+        final was = now.value;
+        if (_look?.isActive ?? false) return;
+        _look = Timer(const Duration(seconds: 3), () {
+          if (_closed || !stuck(was, now.value)) return;
+          // What it said can hold the name of the file.
+          Log.warn('a video could not be played');
+          _set(now.value.copyWith(playing: false, waiting: false, failed: true));
+        });
       }),
     ]);
     return player;
@@ -156,6 +169,7 @@ class MediaFilm extends FilmPlayer {
   @override
   void close() {
     _closed = true;
+    _look?.cancel();
     for (final s in _subs) {
       s.cancel().ignore();
     }

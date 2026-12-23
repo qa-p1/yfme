@@ -286,4 +286,14 @@ void main() {
     File(f.path).writeAsStringSync('{half');
     expect(await f.read(), isEmpty);
   });
+
+  test('what rang is written down one after the other', () async {
+    final dir = Directory.systemTemp.createTempSync('yfme rang');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final memory = FileMemory('${dir.path}/rang.json');
+    await Future.wait([
+      for (var i = 0; i < 20; i++) memory.write({'n': i}),
+    ]);
+    expect(await memory.read(), {'n': 19});
+  });
 }

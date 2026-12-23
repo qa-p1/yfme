@@ -106,7 +106,10 @@ class MediaSound extends SoundPlayer {
     final s = player.stream;
     _subs.addAll([
       s.playing.listen((x) => now.value = now.value.copyWith(playing: x)),
-      s.position.listen((x) => now.value = now.value.copyWith(at: x)),
+      s.position.listen(
+        // It complained and plays all the same.
+        (x) => now.value = now.value.copyWith(at: x, failed: now.value.failed && x <= now.value.at),
+      ),
       s.duration.listen((x) {
         if (x > Duration.zero) now.value = now.value.copyWith(length: x);
       }),
