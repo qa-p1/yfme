@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -37,8 +38,35 @@ final recorderProvider = Provider<Recorder>((ref) {
   return recorder;
 });
 
+/// Lets an Android phone go on recording when its screen goes off. Without a service of the type `microphone` the system
+/// gives an app that is not seen nothing but silence. iPhones need only the `audio` background mode.
+///
+/// **The channel `io.github.qap1.yfme/microphone`.** From Dart to Android, while yfme is seen:
+/// - `on {title, text}`: starts that service with a quiet notification that opens yfme.
+/// - `off`: ends it, and the notification with it.
+class HoldsMicrophone {
+  HoldsMicrophone({bool? android}) : _android = android ?? Platform.isAndroid;
+  final bool _android;
+
+  static const channel = MethodChannel('io.github.qap1.yfme/microphone');
+
+  /// Recording works without it as long as yfme is seen, so nothing here may stop it.
+  Future<void> call({required bool on}) async {
+    if (!_android) return;
+    try {
+      await channel.invokeMethod<void>(
+        on ? 'on' : 'off',
+        on ? {'title': 'yfme records your voice', 'text': 'Tap to go back to it'} : null,
+      );
+    } on Object catch (e) {
+      Log.warn('the microphone may stop with the screen: ${e.runtimeType}');
+    }
+  }
+}
+
 /// The real one. On Linux it needs `parecord`, which every desktop with PulseAudio or PipeWire has.
 class MicRecorder implements Recorder {
+  final _hold = HoldsMicrophone();
   AudioRecorder? _audio;
   final _levels = StreamController<double>.broadcast();
   StreamSubscription<Amplitude>? _loud;
@@ -82,6 +110,7 @@ class MicRecorder implements Recorder {
       final name =
           'Voice ${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}.${two(t.minute)}.${two(t.second)}';
       final file = path.join(folder.path, '$name.${aac ? 'm4a' : 'wav'}');
+      await _hold(on: true);
       await audio.start(aac ? _voice : _plain, path: file);
       await _loud?.cancel();
       _loud = audio
@@ -90,6 +119,7 @@ class MicRecorder implements Recorder {
           .listen((a) => _levels.add(((a.current + 50) / 50).clamp(0.04, 1).toDouble()));
       return plain ? file : null;
     } on Object catch (e) {
+      await _hold(on: false);
       Log.error('the microphone did not start', e);
       throw const AppFailure('not_supported', why: 'microphone');
     }
@@ -103,13 +133,21 @@ class MicRecorder implements Recorder {
   @override
   Future<String?> stop() async {
     await _quiet();
-    return _audio?.stop();
+    try {
+      return await _audio?.stop();
+    } finally {
+      await _hold(on: false);
+    }
   }
 
   @override
   Future<void> cancel() async {
     await _quiet();
-    await _audio?.cancel();
+    try {
+      await _audio?.cancel();
+    } finally {
+      await _hold(on: false);
+    }
   }
 
   Future<void> _quiet() async {
