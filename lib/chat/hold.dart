@@ -6,7 +6,6 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
-import '../system/codes.dart';
 import '../system/maps.dart';
 import '../system/paste.dart';
 import '../system/share_out.dart';
@@ -318,7 +317,7 @@ class _Rows extends ConsumerWidget {
         .all;
     final words = one ? wordsIn(t) : '';
     // Numbers and passwords are no text to translate or to print.
-    final facts = one && (t.kind == 'contact' || t.kind == 'code' && WifiNet.of(t.words) != null);
+    final facts = one && (t.kind == 'contact' || isWifi(t));
     final edit = one ? editsOf(t) : null;
     final tags = hold.all.map((t) => t.tags).reduce((a, b) => a.intersection(b)).toList()..sort();
     final until = one ? momentOr(t.f['until']) : null;

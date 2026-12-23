@@ -1,6 +1,7 @@
 //! What was copied, on every device. The computers' own clipboards are watched and written in `system.rs`; here is
 //! what becomes of a copy, and which one is put on which clipboard.
 mod say;
+pub(crate) use say::wifi_of;
 #[cfg(all(feature = "desk", not(any(target_os = "android", target_os = "ios"))))]
 pub mod system;
 

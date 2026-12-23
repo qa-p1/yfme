@@ -7,6 +7,7 @@ import 'say.dart';
 import 'sound_wave.dart';
 import 'thing_card.dart';
 import 'thing_picture.dart';
+import 'thing_words.dart';
 
 /// What is inside a [ThingCard]: one look for each kind, and below it how the thing is doing.
 class ThingBody extends StatelessWidget {
@@ -311,12 +312,12 @@ class ThingBody extends StatelessWidget {
   List<Widget> _code(BuildContext context) {
     final p = context.yf;
     // A Wi-Fi that was kept. Its password stays off the chat.
-    if (t.words.startsWith('WIFI:')) {
+    if (isWifi(t)) {
       return [
         _Tile(
           leading: _badge(context, Ph.wifiHigh),
           title: t.title.trim().isEmpty ? 'A Wi-Fi' : t.title,
-          detail: 'Wi-Fi, with a code to join',
+          detail: wifiLine,
         ),
       ];
     }

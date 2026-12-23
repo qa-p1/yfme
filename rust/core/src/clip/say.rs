@@ -31,8 +31,8 @@ fn place(t: &Thing) -> String {
         .join("\n")
 }
 
-/// `WIFI:T:WPA;S:name;P:password;;`, where a backslash keeps the next letter as it is.
-fn wifi(text: &str) -> Option<String> {
+/// Name and password of `WIFI:T:WPA;S:name;P:password;;`, where a backslash keeps the next letter as it is.
+pub(crate) fn wifi_of(text: &str) -> Option<(String, String)> {
     let rest = text.trim().strip_prefix("WIFI:")?;
     let (mut name, mut password) = (String::new(), String::new());
     let (mut key, mut now) = (String::new(), String::new());
@@ -52,9 +52,11 @@ fn wifi(text: &str) -> Option<String> {
             _ => now.push(c),
         }
     }
-    if name.is_empty() {
-        return None;
-    }
+    (!name.is_empty()).then_some((name, password))
+}
+
+fn wifi(text: &str) -> Option<String> {
+    let (name, password) = wifi_of(text)?;
     Some(if password.is_empty() {
         format!("Wi-Fi: {name}")
     } else {

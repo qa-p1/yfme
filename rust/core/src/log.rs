@@ -845,6 +845,11 @@ fn index(db: &Connection, item: &str, field: &str, now: u64) -> Result<()> {
         Ok(())
     };
     match (&v, field) {
+        // The password of a Wi-Fi is no word to find, nor to stand among what was found.
+        (Value::String(s), "text") => match crate::clip::wifi_of(s) {
+            Some((name, _)) => put(field, &format!("Wi-Fi {name}"), None)?,
+            None => put(field, s, None)?,
+        },
         (Value::String(s), _) => put(field, s, None)?,
         (Value::Array(parts), "said") => {
             for p in parts {

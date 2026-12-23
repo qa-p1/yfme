@@ -5,13 +5,16 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/maps.dart';
 import '../system/open_file.dart';
+import '../system/way_there.dart';
 import '../ui/collection_look.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
 import '../ui/thing_body.dart';
 import '../ui/thing_pages.dart';
 import '../ui/thing_picture.dart';
+import '../ui/thing_words.dart';
 import 'picked.dart';
 
 /// The open thing beside a tablet's chat: its whole page.
@@ -138,6 +141,8 @@ class _Look extends ConsumerWidget {
           )
         else if (t.kind == 'note')
           SelectableText(noteLines(t).join('\n'), style: body)
+        else if (isWifi(t))
+          Text(wifiLine, style: body)
         else if (t.words.isNotEmpty)
           SelectableText(t.words, style: t.kind == 'code' ? codeStyle(context) : body),
         ?_found(context),
@@ -259,6 +264,8 @@ class _Buttons extends ConsumerWidget {
         (Ph.folderOpen, 'Show file', show)
       else if (t.mains.isNotEmpty && !t.isHere && !moving)
         (Ph.arrowDown, 'Get it here', () => ref.run(Get(t.id)).ignore())
+      else if (t.kind == 'place' && !MapSpot.of(t).isEmpty)
+        (Ph.navigationArrow, 'Show me the way', () => ref.goTo(context, MapSpot.of(t)).ignore())
       else
         (Ph.arrowSquareOut, 'Whole page', () => context.push('/thing/${t.id}').ignore()),
       if (film)

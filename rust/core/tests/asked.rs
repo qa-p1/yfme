@@ -433,6 +433,22 @@ async fn files_of_a_thing_and_beside_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_wifi_is_found_by_its_name_and_not_by_its_password() {
+    let a = app("Desk PC").await;
+    let wifi = json!({ "kind": "code", "title": "Guests", "text": "WIFI:T:WPA;S:Attic;P:marzipan;;" });
+    a.call(json!({ "q": "drop", "drop": wifi })).await.unwrap();
+    let found = |text: &'static str| a.call(json!({ "q": "find", "text": text }));
+    assert_eq!(
+        found("attic").await.unwrap()["words"].as_array().unwrap().len(),
+        1
+    );
+    assert!(found("marzipan").await.unwrap()["words"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_lock_says_at_once_and_knows_its_key() {
     let a = app("Desk PC").await;
     a.run(json!({ "t": "lock.pin", "pin": "2580" })).await.unwrap();

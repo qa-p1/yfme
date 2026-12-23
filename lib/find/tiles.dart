@@ -10,6 +10,7 @@ import '../ui/kind.dart';
 import '../ui/say.dart';
 import '../ui/thing_body.dart';
 import '../ui/thing_picture.dart';
+import '../ui/thing_words.dart';
 
 /// Opens a thing at a time in it, and what can be done with it.
 void openThing(BuildContext context, Thing t, {int? ms}) =>
@@ -154,6 +155,8 @@ class PictureTile extends StatelessWidget {
 
   String get _words => t.kind == 'note'
       ? noteLines(t).join('\n')
+      : isWifi(t)
+      ? wifiLine
       : t.title.isNotEmpty && t.words.isNotEmpty
       ? t.words
       : t.size > 0
