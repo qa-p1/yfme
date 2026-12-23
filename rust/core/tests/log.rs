@@ -173,12 +173,72 @@ fn a_hundred_thousand_things_stay_fast() {
     let kind = time(&|| assert_eq!(l.things(&photos, None, 60).unwrap().things.len(), 60));
     let find = time(&|| assert!(!l.find_words("tomato", &Query::default(), 60).unwrap().is_empty()));
     let two = time(&|| assert!(!l.find_words("ren cab", &Query::default(), 60).unwrap().is_empty()));
+    // They run after every change, and nothing else gets at the chat meanwhile.
+    let count = time(&|| assert_eq!(l.counts().unwrap().things, 100_000));
+    println!("counts {count} ms");
+    assert!(count < 40 * slow, "{count}");
     println!("page {first} ms, next {next} ms, kind {kind} ms, find {find} ms, two words {two} ms");
     assert!(
         first < 10 * slow && next < 10 * slow && kind < 10 * slow,
         "{first} {next} {kind}"
     );
     assert!(find < 100 * slow && two < 100 * slow, "{find} {two}");
+}
+
+#[test]
+fn words_in_different_places_are_found_beside_very_many_with_one_of_them() {
+    let (l, _d) = log("a");
+    let mut batch = vec![];
+    let mut thing = |i: u64, title: &str, text: &str| {
+        let id = new_id();
+        for (f, v) in [
+            ("kind", json!("note")),
+            ("at", json!(1_700_000_000_000 + i * 60_000)),
+            ("title", json!(title)),
+            ("text", json!(text)),
+        ] {
+            batch.push((id.clone(), f.to_string(), v));
+        }
+        id
+    };
+    // The oldest, and its words are in a long text, so for each word alone thousands stand before it.
+    let long = format!("{} lodge {}", "so and so ".repeat(80), "and on ".repeat(80));
+    let old = thing(0, "Zermatt", &long);
+    for i in 1..25_000 {
+        thing(i, "", &format!("lodge {i}"));
+    }
+    l.set_all(&batch).unwrap();
+    for words in ["zermatt lodge", "lodge zermatt", "lod zer"] {
+        let hits = l.find_words(words, &Query::default(), 60).unwrap();
+        assert_eq!(hits.len(), 1, "{words}");
+        assert_eq!(
+            (hits[0].thing.id.as_str(), hits[0].matched.as_str()),
+            (old.as_str(), "Zermatt")
+        );
+    }
+    assert!(l
+        .find_words("zermatt lodge cellar", &Query::default(), 60)
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn what_was_sent_to_one_other_device_is_not_counted_here() {
+    let (l, _d) = log("a");
+    for to in [None, Some("a"), Some("b")] {
+        let id = new_id();
+        l.set(&id, "kind", json!("text")).unwrap();
+        if let Some(to) = to {
+            l.set(&id, "to", json!(to)).unwrap();
+        }
+    }
+    assert_eq!(l.counts().unwrap().things, 3); // this device sent them
+    let (b, c) = (log("b"), log("c"));
+    for x in [&b.0, &c.0] {
+        x.apply(&all_ops(&l)).unwrap();
+    }
+    assert_eq!(b.0.counts().unwrap().things, 2);
+    assert_eq!(c.0.counts().unwrap().things, 1);
 }
 
 fn files() -> (Files, TempDir) {

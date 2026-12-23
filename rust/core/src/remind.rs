@@ -270,7 +270,7 @@ impl Engine {
         let later: Vec<Value> = {
             let db = self.log.lock();
             let mut q = db.prepare_cached(
-                "SELECT id, opens FROM things WHERE opens>?1 AND removed=0 AND hidden=0 ORDER BY opens",
+                "SELECT id, opens FROM things WHERE opens>0 AND opens>?1 AND removed=0 AND hidden=0 ORDER BY opens",
             )?;
             // Only that it is there, and when it opens. Not a word of it.
             let rows = q.query_map([now], |r| {

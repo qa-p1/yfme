@@ -36,7 +36,7 @@ fn filter(q: &Query, me: &str) -> Where {
     });
     w.sql.push(if q.removed {
         // 1: emptied on some device, gone here within a minute.
-        "t.removed>1 AND t.kind<>''".into()
+        "t.removed>0 AND t.removed>1 AND t.kind<>''".into()
     } else {
         "t.removed=0".into()
     });
@@ -191,24 +191,36 @@ impl Log {
     pub fn counts(&self) -> Result<Counts> {
         let db = self.lock();
         let mut out = Counts::default();
-        let mut q = db.prepare_cached(
-            "SELECT kind, COUNT(*) FROM things WHERE hidden=0 AND removed=0 AND (to_ IS NULL OR to_=?1 OR by=?1) GROUP BY kind",
-        )?;
-        let mut rows = q.query([&self.me])?;
+        // All, which the index alone answers, less the few that were sent to one other device.
+        let mut all = db
+            .prepare_cached("SELECT kind, COUNT(*) FROM things WHERE hidden=0 AND removed=0 GROUP BY kind")?;
+        let mut rows = all.query([])?;
         while let Some(r) = rows.next()? {
-            let (k, n): (String, u64) = (r.get(0)?, r.get(1)?);
-            if k != "clip" {
-                out.things += n;
-            }
-            out.kinds.insert(k, n);
+            out.kinds.insert(r.get(0)?, r.get(1)?);
         }
+        let mut others = db.prepare_cached(
+            "SELECT kind, COUNT(*) FROM things INDEXED BY t_to WHERE to_ IS NOT NULL AND to_<>?1 AND by IS NOT ?1 AND hidden=0 AND removed=0 GROUP BY kind",
+        )?;
+        let mut rows = others.query([&self.me])?;
+        while let Some(r) = rows.next()? {
+            if let Some(n) = out.kinds.get_mut(&r.get::<_, String>(0)?) {
+                *n = n.saturating_sub(r.get(1)?);
+            }
+        }
+        out.kinds.retain(|_, n| *n > 0);
+        out.things = out
+            .kinds
+            .iter()
+            .filter(|(k, _)| *k != "clip")
+            .map(|(_, n)| n)
+            .sum();
         let one = |sql: &str| -> Result<u64> { Ok(db.prepare_cached(sql)?.query_row([], |r| r.get(0))?) };
         out.collections = one("SELECT COUNT(*) FROM fields n WHERE n.item>='coll:' AND n.item<'coll;' AND n.field='name' AND n.value<>'null'
             AND NOT EXISTS(SELECT 1 FROM fields x WHERE x.item=n.item AND x.field='removed' AND x.value NOT IN ('null','false'))")?;
         out.reminders = one(
             "SELECT COUNT(*) FROM marks m JOIN things t ON t.id=m.item WHERE m.mark='remind' AND t.removed=0",
         )?;
-        out.removed = one("SELECT COUNT(*) FROM things WHERE removed>1 AND kind<>''")?;
+        out.removed = one("SELECT COUNT(*) FROM things WHERE removed>0 AND removed>1 AND kind<>''")?;
         out.hidden = one("SELECT COUNT(*) FROM things WHERE hidden>0")?;
         out.versions = one("SELECT COUNT(*) FROM marks WHERE mark='versions'")?;
         Ok(out)
@@ -298,13 +310,15 @@ impl Log {
             args.push(fts.to_string().into());
             let m = args.len();
             args.push((most as i64).into());
-            // The best 3,000 rows are looked at. A name counts more than a word in a long page.
+            // Of the newest 20,000 rows the best 3,000 are looked at: to weigh every row that has a common word takes
+            // longer than typing the next letter. A name counts more than a word in a long page.
             let sql = format!(
-                "SELECT r.item, r.field, r.ms, snippet(words,0,char(1),char(2),char(3),12), s.rank *
+                "SELECT r.item, r.field, r.ms, r.id, s.rank *
                    CASE WHEN r.field='title' THEN 8 WHEN r.field='said' THEN 6 WHEN r.field IN ('text','note') THEN 4 ELSE 1 END AS score
-                 FROM (SELECT rowid, rank FROM words WHERE words MATCH ?{m} ORDER BY rank LIMIT 3000) s
-                 JOIN word_rows r ON r.id=s.rowid JOIN things t ON t.id=r.item JOIN words ON words.rowid=s.rowid
-                 WHERE words MATCH ?{m} AND {} ORDER BY score, t.at DESC LIMIT ?{}",
+                 FROM (SELECT id, rank FROM (SELECT rowid AS id, rank FROM words WHERE words MATCH ?{m} ORDER BY rowid DESC LIMIT 20000)
+                       ORDER BY rank LIMIT 3000) s
+                 JOIN word_rows r ON r.id=s.id JOIN things t ON t.id=r.item
+                 WHERE {} ORDER BY score, t.at DESC LIMIT ?{}",
                 w.sql.join(" AND "),
                 args.len()
             );
@@ -314,45 +328,64 @@ impl Log {
                     item: r.get(0)?,
                     field: r.get(1)?,
                     ms: r.get(2)?,
-                    snippet: r.get(3)?,
+                    row: r.get(3)?,
                 })
             })?;
             Ok(rows.collect::<rusqlite::Result<_>>()?)
         };
-        let all = words.iter().map(|w| format!("\"{w}\"*")).collect::<Vec<_>>();
-        let mut hits: Vec<Raw> = vec![];
+        let each = words.iter().map(|w| format!("\"{w}\"*")).collect::<Vec<_>>();
+        let all = each.join(" ");
+        let mut hits: Vec<(Raw, &str)> = vec![];
         let mut seen: HashSet<String> = HashSet::new();
-        for r in ask(&all.join(" "), limit * 6)? {
+        for r in ask(&all, limit * 6)? {
             if seen.insert(r.item.clone()) {
-                hits.push(r);
+                hits.push((r, &all));
             }
         }
-        if words.len() > 1 && hits.len() < limit {
-            // Each word somewhere in the thing.
-            let mut count: HashMap<String, usize> = HashMap::new();
-            let mut first: Vec<Raw> = vec![];
-            for (n, w) in all.iter().enumerate() {
-                let mut here: HashSet<String> = HashSet::new();
-                for r in ask(w, 3000)? {
-                    if here.insert(r.item.clone()) {
-                        *count.entry(r.item.clone()).or_default() += 1;
-                        if n == 0 {
-                            first.push(r);
-                        }
-                    }
-                }
+        let mut each: Vec<(u64, &String)> = if words.len() > 1 && hits.len() < limit {
+            let mut n = db.prepare_cached("SELECT COUNT(*) FROM words WHERE words MATCH ?1")?;
+            each.iter()
+                .map(|w| Ok((n.query_row([w], |r| r.get(0))?, w)))
+                .collect::<Result<_>>()?
+        } else {
+            vec![]
+        };
+        // Each word somewhere in the thing, beginning with the one that is in the fewest.
+        each.sort();
+        if let Some(((_, rare), others)) = each.split_first() {
+            let mut first = ask(rare, 3000)?;
+            first.retain(|r| seen.insert(r.item.clone()));
+            let mut q = db.prepare_cached(
+                "SELECT r.item FROM words w JOIN word_rows r ON r.id=w.rowid WHERE words MATCH ?1
+                   AND +w.rowid IN (SELECT x.id FROM json_each(?2) j JOIN word_rows x ON x.item=j.value)",
+            )?;
+            for (_, w) in others {
+                let left = json!(first.iter().map(|r| &r.item).collect::<Vec<_>>()).to_string();
+                let has: HashSet<String> = q
+                    .query_map([*w, &left], |r| r.get(0))?
+                    .collect::<rusqlite::Result<_>>()?;
+                first.retain(|r| has.contains(&r.item));
             }
-            for r in first {
-                if count.get(&r.item) == Some(&all.len()) && seen.insert(r.item.clone()) {
-                    hits.push(r);
-                }
-            }
+            hits.extend(first.into_iter().map(|r| (r, rare.as_str())));
         }
         hits.truncate(limit);
+        // The text around the words. One pass for all of them: to begin anew for each row takes twenty times as long.
+        let mut around: HashMap<i64, String> = HashMap::new();
+        let mut q = db.prepare_cached(
+            "SELECT rowid, snippet(words,0,char(1),char(2),char(3),12) FROM words WHERE words MATCH ?1
+               AND +rowid IN (SELECT value FROM json_each(?2))",
+        )?;
+        for by in hits.iter().map(|h| h.1).collect::<HashSet<_>>() {
+            let of: Vec<i64> = hits.iter().filter(|h| h.1 == by).map(|h| h.0.row).collect();
+            let mut rows = q.query([by, &json!(of).to_string()])?;
+            while let Some(r) = rows.next()? {
+                around.insert(r.get(0)?, r.get(1)?);
+            }
+        }
         let mut out = vec![];
-        for h in hits {
+        for (h, _) in hits {
             if let Some(thing) = thing_row(&db, &h.item)? {
-                let (before, matched, after) = split(&h.snippet);
+                let (before, matched, after) = split(around.get(&h.row).map_or("", |s| s));
                 let field = if h.field.starts_with("p/") {
                     "text".into()
                 } else {
@@ -415,7 +448,7 @@ struct Raw {
     item: String,
     field: String,
     ms: Option<u64>,
-    snippet: String,
+    row: i64,
 }
 
 /// The words to look for. Quotes, stars and brackets are not a language here.

@@ -102,6 +102,10 @@ impl Log {
              CREATE INDEX IF NOT EXISTS t_kind ON things(kind, at, id) WHERE hidden=0 AND removed=0;
              CREATE INDEX IF NOT EXISTS t_away ON things(removed) WHERE removed>0;
              CREATE INDEX IF NOT EXISTS t_until ON things(until_) WHERE until_>0;
+             CREATE INDEX IF NOT EXISTS t_to ON things(to_, by, kind) WHERE to_ IS NOT NULL;
+             CREATE INDEX IF NOT EXISTS t_files ON things(kind, at, id) WHERE files>0 AND hidden=0 AND removed=0;
+             CREATE INDEX IF NOT EXISTS t_opens ON things(opens) WHERE opens>0;
+             CREATE INDEX IF NOT EXISTS f_same ON fields(value) WHERE field='same';
              CREATE INDEX IF NOT EXISTS t_hidden ON things(hidden) WHERE hidden>0;
              CREATE TABLE IF NOT EXISTS arrived(item TEXT PRIMARY KEY, ms INTEGER) WITHOUT ROWID;
              CREATE TABLE IF NOT EXISTS marks(mark TEXT, item TEXT, PRIMARY KEY(mark, item)) WITHOUT ROWID;

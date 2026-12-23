@@ -28,6 +28,17 @@ Linux (Xvfb, software drawing, no window manager, no system bus, no key service,
 | A dropped sound said 0:00 | whoever reads it first writes its length down |
 | After a device was removed from its chat, shortcuts were dead until the next start of the app | the thread that holds the keys had ended |
 | The welcome cut its drawing at the top and the bottom on a computer | |
+| The small windows (popup, picker, screenshot) were empty on X11 | GTK leaves its drawing context on the thread, and the new engine is refused its own. The app takes it off the thread right before it makes a window (`_freeThread` in `lib/app/windows.dart`) |
+| The first screenshot after a start showed no picture to cut | the window was told which picture before its page stood. Whoever listens gets the last word now |
+| A film said "It cannot be played" and played | the player reports a missing sound device as a failure of the film. Only a film that does not move for 3 seconds has failed |
+| Now and then "a file is not there" from the reminders at the start | two plans were written at once. One after the other now |
+
+## Found by measuring, and put right
+
+- With 100,000 things, the counts and the reminders were read out of the whole table after every change, for a quarter of a second, and nothing
+  else got at the chat meanwhile. The same for "was this copied before". Four more indexes; now a few milliseconds.
+- Search weighed every row with a common word and cut a line of text for each. It looks at the newest 20,000 rows of a word now, and cuts 60.
+- "zermatt lodge", one word in the title and one in the text, was not found when more than 3,000 other things had "lodge" in them.
 
 ## Found by the storm, and put right
 
@@ -44,6 +55,10 @@ Linux (Xvfb, software drawing, no window manager, no system bus, no key service,
   seconds after its start. The way out is in `linux/runner/CMakeLists.txt`, before the libraries:
   `target_link_options(${BINARY_NAME} PRIVATE "-Wl,--push-state,--no-as-needed" "-lgcc_s" "-Wl,--pop-state")`. Tried: `readelf -d` shows `libgcc_s.so.1` first, and the
   same exceptions are caught.
+- **Linux, several windows on X11:** the GDK GLX context of the window that was drawn last stays current on the thread, and `eglMakeCurrent` of the next
+  Flutter engine is refused: "Failed to setup compositor shaders", and that window stays empty for good. `gdk_gl_context_clear_current()` right before
+  `WindowController.create` is enough.
+- `media_kit` sends mpv's complaints as `error`, also ones that stop nothing (no sound device).
 - `connectivity_plus` on Linux throws where nobody can catch it when there is no system bus.
 - `Future<Map>.timeout(onTimeout: () {})` behind a `FutureOr<void>` throws a `TypeError` at run time only.
 

@@ -39,6 +39,10 @@ fn shape(v: &Value, under: &str) -> Value {
         Value::Object(m) if OPEN.contains(&under) => {
             json!({ "*": m.values().map(|x| shape(x, "")).fold(json!("?"), both) })
         }
+        // Days are names too, and tomorrow they are others.
+        Value::Object(m) if !m.is_empty() && m.keys().all(|k| k.len() == 10 && k.split('-').count() == 3) => {
+            json!({ "*": m.values().map(|x| shape(x, "")).fold(json!("?"), both) })
+        }
         // Which jobs were done and what is where depends on the moment.
         Value::Object(m) => m
             .iter()
