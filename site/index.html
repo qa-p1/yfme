@@ -96,7 +96,7 @@ details ol li+li{border:0}
 </details>
 <details id="windows"><summary>Windows</summary>
 <ul>
-<li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-windows-setup.exe">Installer</a><span>Windows 10 or later</span></li>
+<li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-windows-setup.exe">Installer</a><span>Windows 11, or 10 with 22H2</span></li>
 <li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-windows-x64.zip">Without installing</a><span>zip</span></li>
 </ul>
 <ol><li>Windows does not know yfme and warns you. Press More info, then Run anyway.</li><li>It installs only for you and needs no administrator.</li></ol>
@@ -107,13 +107,13 @@ details ol li+li{border:0}
 </details>
 <details id="linux"><summary>Linux</summary>
 <ul>
-<li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-linux-amd64.deb">Debian, Ubuntu, Mint</a><span>deb</span></li>
+<li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-linux-amd64.deb">Debian 12, Ubuntu 22.04, Mint 21, or later</a><span>deb</span></li>
 <li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-linux-x86_64.AppImage">Any other</a><span>AppImage</span></li>
 <li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-linux-x64.tar.gz">To unpack yourself</a><span>tar.gz</span></li>
 <li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-cli-linux-x64.tar.gz">Only the yfme program</a><span>for a Home device</span></li>
-<li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-cli-linux-arm64.tar.gz">The same for ARM</a><span>Raspberry Pi, NAS</span></li>
+<li><a href="https://github.com/qa-p1/yfme/releases/latest/download/yfme-cli-linux-arm64.tar.gz">The same for ARM</a><span>Raspberry Pi, 64 bits</span></li>
 </ul>
-<ol><li>An AppImage must be allowed to run: its properties, Permissions, or chmod +x.</li><li>On a machine without a screen, yfme home shows a code to scan.</li></ol>
+<ol><li>The app is for Intel and AMD processors. For ARM there is the program without a window.</li><li>An AppImage must be allowed to run: its properties, Permissions, or chmod +x. It uses your system's mpv and WebKitGTK, and says so when they are missing.</li><li>On a machine without a screen, yfme home shows a code to scan.</li></ol>
 </details>
 
 <p class="small"><a href="https://github.com/qa-p1/yfme/releases/latest/download/SHA256SUMS.txt">Checksums</a>, <a href="https://github.com/qa-p1/yfme">the code</a>, MIT licence. This page loads nothing from anywhere and counts nobody.</p>
@@ -127,10 +127,12 @@ details ol li+li{border:0}
   var what = /Android/.test(ua) ? 'android' : ios ? 'ios' : /Win/.test(on) ? 'windows' : /Mac/.test(on) ? 'macos' : /Linux|X11|CrOS/.test(on + ua) ? 'linux' : '';
   var best = {
     android: ['yfme-android-arm64.apk', 'Get yfme for Android', 'It does not start? Take "Any phone" below.'],
-    windows: ['yfme-windows-setup.exe', 'Get yfme for Windows', 'Windows 10 or later.'],
+    windows: ['yfme-windows-setup.exe', 'Get yfme for Windows', 'Windows 11, or Windows 10 with its last update (22H2).'],
     macos: ['yfme-macos.dmg', 'Get yfme for Mac', 'macOS 13 or later.'],
     linux: ['yfme-linux-x86_64.AppImage', 'Get yfme for Linux', 'An AppImage. For Debian and Ubuntu there is a package below.']
   }[what];
+  // The app for Linux needs an Intel or AMD processor.
+  if (what === 'linux' && /aarch64|arm/i.test(on)) best = null;
   if (best) {
     by('get').href = 'https://github.com/qa-p1/yfme/releases/latest/download/' + best[0];
     by('get').textContent = best[1];

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/live.dart';
+import '../system/computer.dart';
 import '../ui/thing_body.dart';
 
 /// What can be written, as `yfme --help` says it too.
@@ -38,6 +39,7 @@ class _Commands extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.yf;
     final here = ref.now((s) => s.me.computer);
+    final at = here ? ref.watch(computerProvider).commandLine : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -50,7 +52,10 @@ class _Commands extends ConsumerWidget {
               : 'On your computers, in a terminal. It comes with yfme.',
           style: YfType.body.copyWith(color: p.inkSoft),
         ),
-        for (final (command, what) in _commands)
+        for (final (command, what) in [
+          ..._commands,
+          if (at != null) (at, 'In place of yfme, when your terminal does not know that word'),
+        ])
           Row(
             spacing: YfSpace.s,
             children: [

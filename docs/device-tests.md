@@ -4,7 +4,7 @@ Everything that was built but could not be tried without the device. Each entry 
 does not. Take an entry away when it was tried and works: whatever is left is named in the text of the release as not tried
 (`tool/release_text.py` reads the titles).
 
-"The log" is About, Copy the log. No link, name, code or cookie may be in it, in any of these.
+"The log" is Settings, About, What happened last, Copy. No link, name, code or cookie may be in it, in any of these.
 
 ## Android
 
@@ -60,7 +60,7 @@ Look at: `CodesReceiver.kt`, `Codes.kt`.
 
 1. One in 2 minutes: with the phone locked, with yfme swiped away, and after a restart. Press each button. The computer goes quiet too.
 2. Refuse notifications, refuse exact times: Remember shows a card, and Allow leads to the right page.
-3. Leave the phone alone for a night with "stay connected" on and off. One set for the morning rings on time.
+3. Leave the phone alone for a night with "Keep up in the background" on and off. One set for the morning rings on time.
 
 Look at: `lib/system/notify.dart`, `Notices.kt`.
 
@@ -88,7 +88,7 @@ Look at: `LastWidget.kt`, `lib/system/widgets.dart`.
 
 ### 10. Staying connected
 
-1. Switch it on. yfme's quiet notice is there. Leave the phone for an hour with the screen off, then drop on the computer: it is on the phone within a
+1. Switch on "Keep up in the background" in Phone extras. yfme's quiet notice is there. Leave the phone for an hour with the screen off, then drop on the computer: it is on the phone within a
    minute.
 2. Some makers end apps anyway (Xiaomi, Samsung, Huawei, OnePlus). Note which ones do and after how long.
 
@@ -97,7 +97,7 @@ Look at: `Phone.kt` (`Staying`), `lib/system/background.dart`.
 ### 11. Backup to a stick
 
 1. Back up to a USB stick, pull it out halfway, put it back: it goes on. Restore from it with the password, and with the words.
-2. "Folder on this phone": choose a folder of 1,000 files. All come in, and memory stays normal.
+2. Bring in, "Any folder": choose a folder of 1,000 files. All come in, and memory stays normal.
 
 Look at: `lib/more/backup*`, `Copies.kt`.
 
@@ -286,9 +286,10 @@ Look at: `macos/Runner/AppDelegate.swift`, `macos/Runner/Info.plist`.
 
 1. The .deb on Ubuntu 24.04 and Debian 13, the AppImage on Fedora and Arch, the .tar.gz on one of them. yfme starts and a video plays with sound.
 2. The AppImage on a system without mpv: a window says what to install.
-3. The program alone on a Raspberry Pi: `yfme home` shows a code, and a phone can scan it.
+3. The program alone on a Raspberry Pi with a 64-bit system: `yfme home` shows a code, and a phone can scan it. Restart the machine with the unit of
+   `docs/home.md`: it is there again, with the limit it had.
 
-Look at: `packaging/linux/`.
+Look at: `packaging/linux/`, `rust/cli/src/home.rs`.
 
 ### 35. Desktops
 
@@ -363,7 +364,7 @@ Take a video of 20 seconds with the device's own camera, held upright, with some
 
 1. Trim from second 5 to second 10. The new one is 5 seconds long, stands upright, and claps are heard when they are seen.
 2. Shrink to 720. The size is within 15% of the one shown before. Colours look like the original, not grey.
-3. As GIF, 3 seconds: it moves, repeats, stands upright. Only the sound: it plays.
+3. As a GIF, 3 seconds: it moves, repeats, stands upright. Only the sound: it plays.
 4. Start to shrink a video of 5 minutes and stop at once, and again at half. Nothing new is in the chat, and Storage has not grown.
 5. The original still plays after each of them. A video from another app gets a small picture on its card.
 6. On Windows do 2 with and without a graphics card's own driver. The log says when an encoder did not work.

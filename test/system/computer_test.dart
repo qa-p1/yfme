@@ -57,6 +57,24 @@ void main() {
     await expectLater(c.setRightClick(on: true), throwsA(isA<AppFailure>()));
   });
 
+  test('where the command line is, for a terminal that does not know it', () {
+    String? at(String system, String app, [Map<String, String> env = const {}]) =>
+        SystemComputer(system: system, env: env, app: app).commandLine;
+    expect(
+      at('macos', '/Applications/yfme.app/Contents/MacOS/yfme'),
+      '/Applications/yfme.app/Contents/Resources/bin/yfme',
+    );
+    expect(at('windows', r'C:\Users\Mia L\yfme\yfme.exe'), r'"C:\Users\Mia L\yfme\bin\yfme.exe"');
+    expect(at('linux', '/home/mia/yfme/yfme'), '/home/mia/yfme/bin/yfme');
+    // The AppImage takes the words itself, and a package has put yfme where every terminal looks.
+    expect(
+      at('linux', '/tmp/.mount/yfme', {'APPIMAGE': '/home/mia/y.AppImage'}),
+      '/home/mia/y.AppImage',
+    );
+    expect(at('linux', '/usr/lib/yfme/yfme'), isNull);
+    expect(at('android', '/system/bin/app_process'), isNull);
+  });
+
   test('macOS: a Quick Action, and nothing is left of it', () async {
     final c = SystemComputer(
       system: 'macos',
