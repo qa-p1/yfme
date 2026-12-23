@@ -165,13 +165,19 @@ pub fn read(i: &DynamicImage) -> Result<Vec<Words>> {
     if n >= 24 || upright.is_empty() && dull(i) {
         return Ok(upright);
     }
-    let mut best = (n, upright);
+    // One of the two ways stands on its head then, and gives nonsense: the better one counts.
+    let mut best: Option<(usize, u32, Vec<Words>)> = None;
     for q in [1u32, 3] {
         let turned = if q == 1 { i.rotate90() } else { i.rotate270() };
-        let mut w = once(&turned)?;
+        let w = once(&turned)?;
         let n = worth(&w);
+        if best.as_ref().is_none_or(|b| n > b.0) {
+            best = Some((n, q, w));
+        }
+    }
+    match best {
         // Clearly better, not by chance.
-        if n > best.0 * 2 + 6 {
+        Some((m, q, mut w)) if m > n * 2 + 6 => {
             for x in w.iter_mut() {
                 let [a, b, c, d] = x.at;
                 x.at = if q == 1 {
@@ -180,10 +186,10 @@ pub fn read(i: &DynamicImage) -> Result<Vec<Words>> {
                     [1.0 - b - d, a, d, c]
                 };
             }
-            best = (n, w);
+            Ok(w)
         }
+        _ => Ok(upright),
     }
-    Ok(best.1)
 }
 
 /// Nearly one colour: nothing to turn it for.

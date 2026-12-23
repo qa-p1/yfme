@@ -90,10 +90,71 @@ impl Translator {
             } else {
                 " "
             };
-            out.push(now.join(gap));
+            out.push(with_numbers(l, now.join(gap)));
         }
         Ok(out.join("\n"))
     }
+}
+
+/// The model may change a number, and nobody would see it. One that is not in the translation stands behind it as it was.
+fn with_numbers(from: &str, to: String) -> String {
+    let there = numbers(&to);
+    let mut lost: Vec<String> = vec![];
+    for (n, as_it_was) in numbers(from) {
+        if !there.iter().any(|(x, _)| *x == n) && !lost.contains(&as_it_was) {
+            lost.push(as_it_was);
+        }
+    }
+    if lost.is_empty() {
+        to
+    } else {
+        format!("{to} ({})", lost.join(", "))
+    }
+}
+
+/// The numbers in a text: their digits alone, and as they were written.
+fn numbers(s: &str) -> Vec<(String, String)> {
+    let c: Vec<(usize, char)> = s.char_indices().collect();
+    let digit = |i: usize| c.get(i).and_then(|(_, c)| ours(*c));
+    let mut out = vec![];
+    let mut i = 0;
+    while i < c.len() {
+        if digit(i).is_none() {
+            i += 1;
+            continue;
+        }
+        let from = i;
+        let mut plain = String::new();
+        while let Some(d) = digit(i) {
+            plain.push(d);
+            i += 1;
+            // Between thousands, before cents, and between hours and minutes. A gap only where three digits follow.
+            let between = c.get(i).is_some_and(|(_, x)| match x {
+                '.' | ',' | ':' | '\'' | '’' => digit(i + 1).is_some(),
+                ' ' | '\u{a0}' | '\u{202f}' => {
+                    (1..=3).all(|n| digit(i + n).is_some()) && digit(i + 4).is_none()
+                }
+                _ => false,
+            });
+            i += between as usize;
+        }
+        let end = c.get(i).map_or(s.len(), |(at, _)| *at);
+        out.push((plain, s[c[from].0..end].to_string()));
+    }
+    out
+}
+
+/// A digit of any script that yfme translates.
+fn ours(c: char) -> Option<char> {
+    let zero = match c {
+        '0'..='9' => return Some(c),
+        '٠'..='٩' => '٠',
+        '۰'..='۹' => '۰',
+        '०'..='९' => '०',
+        '０'..='９' => '０',
+        _ => return None,
+    };
+    char::from_digit(c as u32 - zero as u32, 10)
 }
 
 impl Step {
@@ -334,6 +395,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_number_that_got_lost_stands_behind() {
+        for (from, to, is) in [
+            (
+                "Leaves at 14:35 from platform 12.",
+                "Fährt um 14.35 Uhr von Gleis 12.",
+                "",
+            ),
+            (
+                "The invoice of 1250 dollars",
+                "Die Rechnung über 1.250 Dollar",
+                "",
+            ),
+            ("The invoice of 1250 dollars", "La facture de 1 250 dollars", ""),
+            ("Bring 45 chairs in 2029", "٤٥ في २०२९", ""),
+            ("Maria lives at number 68.", "Maria lives there.", " (68)"),
+            (
+                "From 14:35 to 15:10, 3 times, 3 times",
+                "From 2 to 35",
+                " (14:35, 15:10, 3)",
+            ),
+            ("No number at all.", "Gar keine 7.", ""),
+        ] {
+            assert_eq!(with_numbers(from, to.into()), format!("{to}{is}"));
+        }
+    }
+
+    #[test]
     fn one_sentence_at_a_time() {
         assert_eq!(
             sentences("Bring the big pot. Sam has the keys, meet at eight."),
@@ -357,7 +445,11 @@ mod tests {
         assert!(way("en", "ja").is_none(), "a bad pair is not listed");
         assert!(way("ja", "de").is_some() && way("xx", "en").is_none() && way("en", "en").is_none());
         let l = languages();
-        assert_eq!(l.len(), 11);
+        assert_eq!(l.len(), 10);
+        assert!(
+            way("en", "hi").is_none() && way("hi", "en").is_none(),
+            "its models say other things"
+        );
         assert!(l.iter().all(|(a, to)| !to.contains(a) && !to.contains(&"ja")));
         for (t, l) in [
             ("Bring the big pot, Sam has the keys", "en"),

@@ -26,6 +26,15 @@ fn odd<E: std::fmt::Display>(e: E) -> CoreError {
     CoreError::NotSupported("sound")
 }
 
+/// Whisper asks this now and then: whether it should stop.
+///
+/// # Safety
+/// `stop` is a pointer to an `AtomicBool` that lives.
+unsafe extern "C" fn halted(stop: *mut std::ffi::c_void) -> bool {
+    // SAFETY: as promised above.
+    unsafe { &*(stop as *const AtomicBool) }.load(Ordering::Relaxed)
+}
+
 /// The sound of a file as one channel of 16,000 samples a second. `part` gets the samples of about half a
 /// minute at a time, so that a long recording needs little memory.
 pub fn decode(path: &Path, mut part: impl FnMut(&[f32]) -> Result<bool>) -> Result<()> {
@@ -210,8 +219,13 @@ impl Ear {
             p.set_suppress_blank(true);
             p.set_suppress_nst(true);
             p.set_language(Some(lang.as_deref().unwrap_or("auto")));
-            let halt = stop.clone();
-            p.set_abort_callback_safe(move || halt.load(Ordering::Relaxed));
+            // Not `set_abort_callback_safe`: in 0.16 it reads its closure as another type than it wrote, and stops at random.
+            // SAFETY: `stop` is borrowed until the end of this function, so it outlives `full`, which alone calls `halted`, and
+            // an atomic may be read from any thread.
+            unsafe {
+                p.set_abort_callback(Some(halted));
+                p.set_abort_callback_user_data(Arc::as_ptr(stop) as *mut std::ffi::c_void);
+            }
             // Less than a second is filled up with silence, which it needs.
             let mut pcm = s.to_vec();
             pcm.resize(pcm.len().max(RATE + RATE / 10), 0.0);

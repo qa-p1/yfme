@@ -21,7 +21,24 @@ fn place() -> PathBuf {
         .unwrap_or_else(|| std::env::temp_dir().join("yfme-models"))
 }
 
+/// Warnings of the core go to the log of the machine.
+struct Say;
+impl log::Log for Say {
+    fn enabled(&self, m: &log::Metadata) -> bool {
+        m.level() <= log::Level::Warn && m.target().starts_with("yfme")
+    }
+    fn log(&self, r: &log::Record) {
+        if self.enabled(r.metadata()) {
+            println!("{} {}", r.level(), r.args());
+        }
+    }
+    fn flush(&self) {}
+}
+
 async fn models(names: &[&str]) -> Models {
+    if log::set_logger(&Say).is_ok() {
+        log::set_max_level(log::LevelFilter::Warn);
+    }
     let m = Models::new(place());
     for n in names {
         let mut out = m.get(n, &AtomicBool::new(false)).await;
@@ -216,6 +233,35 @@ async fn sixty_things_and_forty_searches() {
     assert_eq!(wrong, []);
 }
 
+/// The numbers themselves, to look at another rule without the model: 8 bits each, one line a text. Only with `YFME_DUMP`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the model for meaning, 135 MB"]
+async fn numbers_of_the_searches() {
+    if std::env::var_os("YFME_DUMP").is_none() {
+        return;
+    }
+    let m = models(&["meaning"]).await;
+    let list: Value = serde_json::from_str(include_str!("searches.json")).unwrap();
+    let meaning = yfme_core::jobs::meaning::Meaning::open(&m).unwrap();
+    let say = |what: &str, v: Vec<f32>| {
+        let b: String = v
+            .iter()
+            .map(|x| format!("{:02x}", (x * 400.0).round().clamp(-127.0, 127.0) as i8))
+            .collect();
+        println!("DUMP {what} {b}");
+    };
+    for t in list["things"].as_array().unwrap() {
+        say("thing", meaning.kept(t.as_str().unwrap()).unwrap());
+        say("thing_as_query", meaning.asked(t.as_str().unwrap()).unwrap());
+    }
+    for q in list["searches"].as_array().unwrap() {
+        say("search", meaning.asked(q[0].as_str().unwrap()).unwrap());
+    }
+    for q in list["nothing"].as_array().unwrap() {
+        say("nothing", meaning.asked(q.as_str().unwrap()).unwrap());
+    }
+}
+
 // ---- translating ----
 
 /// What has to be there afterwards: numbers, and a name.
@@ -274,9 +320,31 @@ fn digits_of_every_script() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the models for translating, about 100 MB for each direction"]
 async fn ten_sentences_keep_their_numbers_and_names() {
-    let all = std::env::var("YFME_LANGUAGES").unwrap_or_else(|_| "de es fr it pt hi ru zh ar".into());
+    let all = std::env::var("YFME_LANGUAGES").unwrap_or_else(|_| "de es fr it pt ru zh ar ja".into());
     let mut bad: Vec<String> = vec![];
     for lang in all.split_whitespace() {
+        // Only into English: the other way is bad and not listed.
+        if lang == "ja" {
+            let m = models(&["translate:ja-en"]).await;
+            let ret = Translator::open(&m, "ja", "en").unwrap();
+            for (s, number, word) in [
+                ("ドアの暗証番号は7319です。", "7319", "code"),
+                ("保証は2029年に終わります。", "2029", "guarantee"),
+                ("ベルリン行きの列車は12番線から出発します。", "12", "berlin"),
+                ("椅子を45脚持ってきてください。", "45", "chair"),
+            ] {
+                let y = ret.text(s, |_| true).unwrap();
+                println!("ja: {s}\n    {y}");
+                let low = y
+                    .to_lowercase()
+                    .replace("warranty", "guarantee")
+                    .replace("password", "code");
+                if !digits(&y).contains(number) || !low.contains(word) {
+                    bad.push(format!("ja: {s} -> {y}"));
+                }
+            }
+            continue;
+        }
         let (there, back) = (format!("translate:en-{lang}"), format!("translate:{lang}-en"));
         let m = models(&[&there, &back]).await;
         let go = Translator::open(&m, "en", lang).unwrap();
@@ -290,10 +358,16 @@ async fn ten_sentences_keep_their_numbers_and_names() {
             if numbers.iter().any(|n| !digits(&x).contains(n)) {
                 bad.push(format!("{lang}, a number: {s} -> {x}"));
             }
-            if numbers.iter().any(|n| !digits(&y).contains(n)) {
+            // 2:35 in the afternoon is the same time.
+            let y_ = y
+                .to_lowercase()
+                .replace("2:35 pm", "14:35")
+                .replace("2:35 p.m.", "14:35");
+            if numbers.iter().any(|n| !digits(&y_).contains(n)) {
                 bad.push(format!("{lang} and back, a number: {x} -> {y}"));
             }
-            let stem: String = name.chars().take(4).collect();
+            // María, París, Parigi, Berlim.
+            let stem: String = name.chars().take(3).collect();
             if latin && !x.contains(&stem) {
                 bad.push(format!("{lang}, a name: {s} -> {x}"));
             }
@@ -351,8 +425,12 @@ fn words_in_a_picture() {
     let p = std::env::var("YFME_PAGE").expect("YFME_PAGE names a picture");
     let want = std::env::var("YFME_PAGE_WORDS").expect("YFME_PAGE_WORDS says what stands on it");
     let i = image::open(p).unwrap();
-    for turn in [0, 90] {
-        let i = if turn == 0 { i.clone() } else { i.rotate90() };
+    for turn in [0, 90, 270] {
+        let i = match turn {
+            0 => i.clone(),
+            90 => i.rotate90(),
+            _ => i.rotate270(),
+        };
         let got = words::text_of(&words::read(&i).unwrap()).to_lowercase();
         println!("{turn} degrees: {got}");
         let all: Vec<&str> = want.split_whitespace().collect();

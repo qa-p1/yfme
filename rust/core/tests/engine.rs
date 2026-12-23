@@ -215,11 +215,17 @@ async fn it_plays_before_it_is_all_here() {
     let mut r = c.get(&url).send().await.unwrap();
     r.chunk().await.unwrap();
     drop(r);
-    tokio::time::sleep(Duration::from_millis(600)).await;
-    let n = b.core.files.progress(&root).unwrap().0;
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(b.core.files.progress(&root).unwrap().0, n);
-    assert!(n < of, "{n} of {of}");
+    // What was on its way still comes, on a slow machine for a while.
+    let mut n = 0;
+    loop {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let now = b.core.files.progress(&root).unwrap().0;
+        assert!(now < of, "it did not stop: {now} of {of}");
+        if now == n {
+            break;
+        }
+        n = now;
+    }
     // All of it, and nothing without the token.
     assert!(c.get(&url).send().await.unwrap().bytes().await.unwrap() == bytes);
     assert_eq!(

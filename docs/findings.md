@@ -65,6 +65,14 @@ the spec's platform tables.
 - 2026-12-23, "Where it connects" in the spec leaves out one thing the plan asks for: a plugin with the permission `net:<host>`, like the example for
   Notion. It connects only to hosts that it names and the person allowed, over `https`. About shows it as a line of its own.
 
+- 2026-12-23, the real models on GitHub's machines (`models.yml`):
+  - `whisper-rs` 0.16: `set_abort_callback_safe` reads its closure as another type than it wrote, so hearing stopped at random with an error. The plain
+    `set_abort_callback` with a pointer to the flag is used instead.
+  - The `opus-mt` models for Hindi say other things than the text ("euros" became dollars, "the warranty ends" became "the reason ends"), both ways. The plan
+    does not list a bad pair, so Hindi is not among the languages of Translate. It still is for times and for finding.
+  - Any of the models may change a number. One that is not in the translation stands behind it in brackets, as it was written.
+  - A page on its side: read on its head it gives more letters than read sideways, so both ways are tried and the better one counts.
+
 ## To prove first
 
 - iroh between two real networks, and an iPhone coming back from the background (L6).

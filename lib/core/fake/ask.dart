@@ -684,7 +684,7 @@ extension _Asks on FakeCore {
 /// The password of the backup in the story.
 const backupPassword = 'blue disk';
 
-const _languages = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'it', 'ja', 'pt', 'ru', 'zh'];
+const _languages = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'zh'];
 
 const _german = {
   'Save this for a lazy Sunday. One pot, no draining, 15 minutes. Full recipe below.':

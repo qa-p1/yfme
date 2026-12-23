@@ -57,13 +57,14 @@ jobs:
           i.rotate(2, expand=True, fillcolor='#5a4a3a').save('build/page.png')
           PY
       # Without YFME_OFFLINE, because the models have to come.
-      - run: cargo test --release --manifest-path rust/Cargo.toml -p yfme_core --test models -- --ignored --nocapture --test-threads 1 --skip ten_sentences
+      - env: { YFME_DUMP: '1' }
+        run: cargo test --release --manifest-path rust/Cargo.toml -p yfme_core --test models -- --ignored --nocapture --test-threads 1 --skip ten_sentences
 
   translate:
     # Two models of 100 MB for each language, so each language has a machine of its own.
     strategy:
       fail-fast: false
-      matrix: { language: [de, es, fr, it, pt, hi, ru, zh, ar] }
+      matrix: { language: [de, es, fr, it, pt, ru, zh, ar, ja] }
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
