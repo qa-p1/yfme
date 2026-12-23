@@ -4,6 +4,10 @@ use crate::{link, CoreError, Result};
 use std::sync::OnceLock;
 use std::time::Duration;
 
+pub fn at_home(_: std::net::IpAddr) -> bool {
+    false
+}
+
 /// One client for all. It says nothing about the person: a plain browser line, no cookies.
 pub fn client() -> Result<&'static reqwest::Client> {
     static C: OnceLock<Option<reqwest::Client>> = OnceLock::new();

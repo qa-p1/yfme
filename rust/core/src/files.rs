@@ -704,6 +704,16 @@ impl Files {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    pub fn move_in(&self, path: &Path, _: &str) -> Result<PathBuf> {
+        Ok(path.to_path_buf())
+    }
+    pub fn forget_orphan(&self, root: &str) -> Result<u64> {
+        self.forget(root)
+    }
+    pub fn find_again(&self) -> Result<Vec<String>> {
+        Ok(vec![])
+    }
+
     /// Bytes of whole and half files in yfme's own folder.
     pub fn used(&self) -> Result<u64> {
         Ok(self.log.lock().prepare_cached(

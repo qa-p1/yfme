@@ -73,11 +73,14 @@ object Incoming {
     /** Another app must not make yfme send its own files, so those are nothing that can be shared with it. */
     fun foreign(context: Context, uri: Uri): Boolean = when (uri.scheme) {
         "content" -> uri.authority?.substringAfter('@')?.startsWith(context.packageName) == false
-        "file" -> {
-            val at = File(uri.path ?: "").canonicalPath
-            listOfNotNull(context.dataDirectory(), context.externalCacheDir?.parentFile).none { at.startsWith(it.canonicalPath) }
-        }
+        "file" -> outside(context, File(uri.path ?: ""))
         else -> false
+    }
+
+    private fun outside(context: Context, f: File): Boolean {
+        val at = f.canonicalPath
+        return !at.startsWith("/proc/") &&
+            listOfNotNull(context.dataDirectory(), context.externalCacheDir?.parentFile).none { at.startsWith(it.canonicalPath) }
     }
 
     private fun Context.dataDirectory(): File = filesDir.parentFile ?: filesDir
@@ -102,12 +105,18 @@ object Incoming {
 
     private fun descriptor(context: Context, uri: Uri): AssetFileDescriptor {
         val r = context.contentResolver
-        return try {
+        val out = try {
             r.openAssetFileDescriptor(uri, "r")
         } catch (e: IOException) {
             // A document that is made only when somebody reads it, as in Google's Docs.
             r.openTypedAssetFileDescriptor(uri, "*/*", null)
         } ?: throw Gone("no stream")
+        // A path is a name that may lead somewhere else by now, as into yfme's own folder. What was opened tells the truth.
+        if (uri.scheme == "file" && !outside(context, File("/proc/self/fd/${out.parcelFileDescriptor.fd}"))) {
+            out.close()
+            throw Gone("not from another app")
+        }
+        return out
     }
 
     /** Its name, and its size when the other app knows it. */

@@ -270,6 +270,10 @@ fn tuck(files: &Files, seals: &Seal, id: &str) -> Result<()> {
     change(files, seals, id, &set)
 }
 
+pub fn tuck_all(_: &Files, _: &Seal) -> Result<Vec<String>> {
+    Ok(vec![])
+}
+
 /// Changes fields of a hidden thing while it is open.
 pub fn change(files: &Files, seals: &Seal, id: &str, set: &[(String, Value)]) -> Result<()> {
     let log = &files.log;

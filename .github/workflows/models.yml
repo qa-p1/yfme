@@ -1,14 +1,78 @@
-# Lists the revisions and hashes of the models on Hugging Face, when the list changes or by hand.
+# What needs the real models: words that are said, meaning, pictures, translating. The models come from Hugging Face, at the
+# revisions and hashes in `rust/core/src/jobs/models.rs`. `list` prints that table anew, when its list changes or by hand.
 name: Models
 on:
   workflow_dispatch:
   push:
-    paths: [tool/list_models.py]
+    paths:
+      - tool/list_models.py
+      - .github/workflows/models.yml
+      - rust/core/src/jobs/**
+      - rust/core/tests/models.rs
+      - rust/core/tests/searches.json
 permissions:
   contents: read
+concurrency:
+  group: models-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   list:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: python3 tool/list_models.py
+
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      YFME_MODELS: ${{ github.workspace }}/build/models
+      YFME_SAMPLE: ${{ github.workspace }}/build/sample.wav
+      YFME_PAGE: ${{ github.workspace }}/build/page.png
+      YFME_PAGE_WORDS: 'Garden centre Hill Road 12 Watering can 14.90 Basil 2.40 Total 17.30 Thank you'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust }
+      - run: .github/linux_packages.sh
+      - uses: actions/cache@v4
+        with:
+          path: build/models
+          key: models-${{ hashFiles('rust/core/src/jobs/models.rs') }}
+      # A speech of 1961 that belongs to nobody any more: "ask not what your country can do for you".
+      - run: |
+          mkdir -p build/models
+          curl -fsSL --retry 5 -o build/sample.wav https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.7.6/samples/jfk.wav
+      - run: |
+          pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          lines = ['Garden centre', 'Hill Road 12', '', 'Watering can   14.90', 'Basil   2.40', 'Total   17.30', '', 'Thank you']
+          i = Image.new('RGB', (900, 1000), '#f4f1ea')
+          d = ImageDraw.Draw(i)
+          f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 44)
+          for n, t in enumerate(lines):
+              d.text((90, 90 + n * 100), t, font=f, fill='#222')
+          i.rotate(2, expand=True, fillcolor='#5a4a3a').save('build/page.png')
+          PY
+      # Without YFME_OFFLINE, because the models have to come.
+      - run: cargo test --release --manifest-path rust/Cargo.toml -p yfme_core --test models -- --ignored --nocapture --test-threads 1 --skip ten_sentences
+
+  translate:
+    # Two models of 100 MB for each language, so each language has a machine of its own.
+    strategy:
+      fail-fast: false
+      matrix: { language: [de, es, fr, it, pt, hi, ru, zh, ar] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      YFME_MODELS: ${{ github.workspace }}/build/models
+      YFME_LANGUAGES: ${{ matrix.language }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, shared-key: models }
+      - run: .github/linux_packages.sh
+      - run: cargo test --release --manifest-path rust/Cargo.toml -p yfme_core --test models -- --ignored --nocapture --test-threads 1 ten_sentences

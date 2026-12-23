@@ -234,6 +234,10 @@ impl Seal {
         Ok(())
     }
 
+    pub fn ready(&self, _: &[u8; 32]) -> Result<()> {
+        Ok(())
+    }
+
     /// Takes the key of the chat this device joined.
     pub fn take(&self, key: [u8; 32], keep_on_disk: bool) -> Result<()> {
         if keep_on_disk {

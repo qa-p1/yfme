@@ -146,6 +146,11 @@ impl Log {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    #[doc(hidden)]
+    pub fn lock_for_tests(&self) -> MutexGuard<'_, Connection> {
+        self.lock()
+    }
+
     /// Now, in milliseconds since 1970.
     pub fn now(&self) -> u64 {
         now_ms().saturating_add_signed(self.skew.load(Ordering::Relaxed))
