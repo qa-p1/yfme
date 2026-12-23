@@ -19,6 +19,10 @@ import io.flutter.plugin.common.MethodChannel
 object Voice : MethodChannel.MethodCallHandler {
     private lateinit var context: Context
 
+    /** It records now. The service looks at it when it starts, which is a moment after it was asked for. */
+    var on = false
+        private set
+
     fun attach(context: Context, channel: MethodChannel) {
         this.context = context
         channel.setMethodCallHandler(this)
@@ -27,9 +31,17 @@ object Voice : MethodChannel.MethodCallHandler {
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         val service = Intent(context, VoiceService::class.java)
         when (call.method) {
-            "on" -> result.success(Notices.start(context, service))
+            "on" -> {
+                on = true
+                result.success(Notices.start(context, service))
+            }
             "off" -> {
-                context.stopService(service)
+                on = false
+                // Android ends the whole app when a service goes before it has shown its notification. One that is not there yet ends itself.
+                if (VoiceService.up) {
+                    VoiceService.up = false
+                    context.stopService(service)
+                }
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -48,15 +60,23 @@ class VoiceService : Service() {
             .build()
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
         // The note is recorded without it too, as long as yfme is seen.
-        if (!Notices.stay(this, ID, n, type)) stopSelf()
+        up = Notices.stay(this, ID, n, type) && Voice.on
+        if (!up) stopSelf(startId)
         return START_NOT_STICKY
     }
 
-    /** yfme was swiped away, and the recording with it. */
-    override fun onTaskRemoved(rootIntent: Intent?) = stopSelf()
+    // Swiping yfme away does not end it: the engine goes on without a page, and with it the note. The notification leads back to it.
 
-    private companion object {
-        const val ID = 75
-        const val CHANNEL = "voice"
+    override fun onDestroy() {
+        up = false
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val ID = 75
+        private const val CHANNEL = "voice"
+
+        /** Its notification is there, so it may be stopped. */
+        var up = false
     }
 }

@@ -42,8 +42,9 @@ class Bubble : Service() {
             .addAction(Notices.button(this, R.string.bubble_hide, Notices.stop(this, Stops.BUBBLE)))
             .build()
         val stays = Notices.stay(this, ID, n, Notices.special)
-        if (!there || !stays) {
-            stopSelf()
+        // It may have been switched off again before it was there.
+        if (!there || !stays || !Yfme.kept(this).getBoolean("bubble", false)) {
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         return START_STICKY
@@ -262,8 +263,9 @@ class Bubble : Service() {
             if (Settings.canDrawOverlays(context)) Notices.start(context, Intent(context, Bubble::class.java))
         }
 
+        /** After "bubble" is written down as off. One that is not there yet ends itself: Android ends the app when it is stopped earlier. */
         fun hide(context: Context) {
-            context.stopService(Intent(context, Bubble::class.java))
+            if (here != null) context.stopService(Intent(context, Bubble::class.java))
         }
 
         /** Something from another device is on the clipboard now. */

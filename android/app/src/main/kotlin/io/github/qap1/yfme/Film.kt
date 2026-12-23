@@ -49,7 +49,7 @@ object Film : MethodChannel.MethodCallHandler {
                 a.startActivityForResult(a.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent(), ASK)
             }
             "stop" -> {
-                if (!FilmService.runs) return result.success(null)
+                if (!FilmService.runs || stopped != null) return result.success(null)
                 stopped = result
                 stop(context)
             }

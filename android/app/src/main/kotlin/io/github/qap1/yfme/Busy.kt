@@ -20,7 +20,8 @@ class Busy : Service() {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         // Android wants to see the notification in any case, also when all is copied already.
         Notices.stay(this, ID, n, type)
-        if (running.get() == 0) stopSelf()
+        up = running.get() > 0
+        if (!up) stopSelf(startId)
         return START_NOT_STICKY
     }
 
@@ -44,17 +45,14 @@ class Busy : Service() {
             }
         }
 
-        /** Asked for, but not yet there, it ends itself in `onStartCommand`. */
+        /** Asked for, but not yet there, it ends itself in `onStartCommand`. Stopping it before that would end the whole app. */
         private fun stop(context: Context) {
-            if (up) context.stopService(Intent(context, Busy::class.java))
+            if (!up) return
+            up = false
+            context.stopService(Intent(context, Busy::class.java))
         }
 
         private var up = false
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-        up = true
     }
 
     override fun onDestroy() {

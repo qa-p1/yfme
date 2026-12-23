@@ -22,7 +22,10 @@ object Drags : MethodChannel.MethodCallHandler, View.OnDragListener {
         channel.setMethodCallHandler(this)
     }
 
-    /** Whatever is dropped anywhere on this window. */
+    /**
+     * Whatever is dropped anywhere on this window. The package `desktop_drop` puts a listener of its own on the same view when the engine
+     * comes to the activity, and there can be only one. `Yfme.shows` is called after that, so this one stays.
+     */
     fun on(a: Activity) {
         a.findViewById<View>(android.R.id.content)?.setOnDragListener(this)
     }

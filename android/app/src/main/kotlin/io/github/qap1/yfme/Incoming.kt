@@ -53,11 +53,10 @@ object Incoming {
         for (i in 0 until clip.itemCount) {
             val item = clip.getItemAt(i)
             val uri = item.uri
+            // Some apps write the name of a file beside it, and the file is what counts.
+            val file = uri?.takeIf { it.scheme == "content" || it.scheme == "file" }?.let { look(context, it, null) }
             val words = item.text ?: uri?.takeIf { it.scheme == "http" || it.scheme == "https" }?.toString()
-            when {
-                !words.isNullOrBlank() -> items.add(mapOf("text" to words.toString()))
-                uri != null -> look(context, uri, null)?.let(items::add)
-            }
+            if (file != null) items.add(file) else if (!words.isNullOrBlank()) items.add(mapOf("text" to words.toString()))
         }
         return if (items.isEmpty()) null else mapOf("items" to items)
     }
