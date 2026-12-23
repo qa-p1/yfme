@@ -79,6 +79,8 @@ pub struct Inner {
     pub plugins: plugins::Plugins,
     pub backup: backup::Running,
     pub clips: clip::Clips,
+    /// Nothing goes for good before this moment: the clock had jumped.
+    hold: Mutex<Option<std::time::Instant>>,
     /// Things to look after: rules, words, the clipboard. Gathered for a moment, then done together.
     pub(crate) fresh: Mutex<HashSet<String>>,
     pub(crate) after: Notify,
@@ -115,15 +117,50 @@ fn device_key(dir: &Path, given: Option<&str>) -> Result<SecretKey> {
             .map(|k| SecretKey::from_bytes(&k))
     };
     if let Some(k) = given {
-        return read(k).ok_or(CoreError::Damaged);
+        let safe = read(k).ok_or(CoreError::Damaged)?;
+        // A phone's safe outlives its chat: after a removal, and on iPhones after yfme was deleted. A device that comes back must
+        // not be the old one, whose changes are numbered already and which may be out for good. So each new folder adds its own.
+        let file = dir.join("device.turn");
+        let turn = match std::fs::read_to_string(&file) {
+            Ok(t) => t.trim().to_string(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if dir.join("log.db").exists() {
+                    return Ok(safe);
+                }
+                let t = hex(&rand::random::<[u8; 32]>());
+                write_private(&file, t.as_bytes())?;
+                t
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let k = blake3::derive_key("yfme device", &[&safe.to_bytes()[..], turn.as_bytes()].concat());
+        return Ok(SecretKey::from_bytes(&k));
     }
     let file = dir.join("device.key");
-    if let Ok(s) = std::fs::read_to_string(&file) {
-        return read(&s).ok_or(CoreError::Damaged);
+    match std::fs::read_to_string(&file) {
+        Ok(s) => return read(&s).ok_or(CoreError::Damaged),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        // It is there and cannot be read now. Another key would make this device a stranger to the others.
+        Err(e) => return Err(e.into()),
     }
     let k: [u8; 32] = rand::random();
     write_private(&file, hex(&k).as_bytes())?;
     Ok(SecretKey::from_bytes(&k))
+}
+
+/// A name that no other file of this drop has. The same each time, so that a drop that was stopped goes on.
+fn free_in(taken: &mut HashSet<(String, String)>, role: &str, name: String) -> String {
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+        _ => (name.clone(), String::new()),
+    };
+    let mut out = name;
+    let mut n = 2;
+    while !taken.insert((role.to_string(), out.clone())) {
+        out = format!("{stem} ({n}){ext}");
+        n += 1;
+    }
+    out
 }
 
 impl Engine {
@@ -172,6 +209,7 @@ impl Engine {
             gifts: Default::default(),
             backup: Default::default(),
             clips: Default::default(),
+            hold: Mutex::default(),
             fresh: Mutex::default(),
             after: Notify::new(),
             asking_rates: AtomicBool::new(false),
@@ -616,7 +654,9 @@ impl Engine {
         let _ = std::fs::remove_dir_all(self.dir.join("files"));
         for f in [
             "chat.key",
+            "chat.next",
             "device.key",
+            "device.turn",
             "settings.json",
             "log.db-wal",
             "log.db-shm",
@@ -627,6 +667,7 @@ impl Engine {
         ] {
             let _ = std::fs::remove_file(self.dir.join(f));
         }
+        let _ = std::fs::remove_file(self.files.dir().join(".yfme"));
         for d in ["saver", "keyboard", "words", "paste", "plugins"] {
             let _ = std::fs::remove_dir_all(self.dir.join(d));
         }
@@ -638,6 +679,7 @@ impl Engine {
     pub async fn stop(&self) {
         self.stopping.store(true, Ordering::SeqCst);
         self.let_all_go().await;
+        self.files.shut(Duration::ZERO);
         let _ = self.log.settle();
         *held(&self.lock) = None;
     }
@@ -686,7 +728,13 @@ impl Engine {
         let before = self.log.local("minute")?.and_then(|v| v.as_u64()).unwrap_or(0);
         let opened = self.log.open_later(before, now)?;
         self.log.set_local("minute", &json!(now))?;
-        let gone = self.log.blank(now)?;
+        // After days without yfme the clock may be wrong, as on a computer whose battery for it is empty. The time from the
+        // network comes within minutes, and until then nothing goes for good.
+        if before > 0 && now.saturating_sub(before) > 2 * DAY {
+            *held(&self.hold) = Some(std::time::Instant::now() + Duration::from_secs(3600));
+        }
+        let waits = held(&self.hold).is_some_and(|t| std::time::Instant::now() < t);
+        let gone = if waits { vec![] } else { self.log.blank(now)? };
         if n.is_multiple_of(60) || !gone.is_empty() {
             keep::sweep(&self.files)?;
         }
@@ -696,10 +744,26 @@ impl Engine {
         if n % 10 == 7 {
             self.check_files(Duration::from_secs(60))?;
         }
+        for root in self.files.find_again()? {
+            for t in self.log.things_of(&root)? {
+                keep::count(&self.files, &t)?;
+                self.told(&t);
+            }
+        }
+        self.files.shut(Duration::from_secs(1800));
+        let away = self.files.away();
+        if away || held(&self.problem).as_deref() == Some("no_disk") {
+            self.set_problem(away.then_some("no_disk"));
+        }
         if n % 10 == 1 {
             self.tell_watched()?;
         }
         self.rules_waiting()?;
+        let tucked = hidden::tuck_all(&self.files, &self.seal)?;
+        if !tucked.is_empty() {
+            keep::sweep(&self.files)?;
+            self.node.nudge();
+        }
         let mut ids = opened;
         ids.extend(gone);
         if !ids.is_empty() {
@@ -711,6 +775,9 @@ impl Engine {
     /// Reads files again that nobody looked at for a week, a minute at a time. When all are right, it is written down.
     pub fn check_files(&self, most: Duration) -> Result<bool> {
         let a = self.mover.around();
+        if self.files.away() {
+            return Ok(false);
+        }
         if (phone(self.node.kind()) && !a.charging) || self.jobs.playing.load(Ordering::Relaxed) {
             return Ok(false);
         }
@@ -1134,6 +1201,7 @@ impl Engine {
     fn take_all(&self, id: &str, d: &Drop) -> Result<()> {
         let mut list: Vec<FileRef> = files_of(self.log.get(id, "files")?.as_ref());
         let of = d.files.len() as u64;
+        let mut names: HashSet<(String, String)> = HashSet::new();
         for (n, x) in d.files.iter().enumerate() {
             let role = x.role.clone().unwrap_or_else(|| "main".into());
             let path = PathBuf::from(x.path.as_deref().ok_or(CoreError::Refused("no path"))?);
@@ -1142,14 +1210,38 @@ impl Engine {
                 .clone()
                 .or_else(|| path.file_name().map(|n| n.to_string_lossy().into()))
                 .unwrap_or_else(|| "file".into());
+            // Two files of one name out of two folders: both are in it, the second as `name (2)`.
+            let name = free_in(&mut names, &role, name);
             if list.iter().any(|f| f.role == role && f.name == name) && !path.exists() {
                 continue; // taken in before yfme was stopped
             }
+            // A folder that was copied for yfme, as from another app, is moved: where it lies now it goes after a week.
+            let path = match (x.take && x.folder).then(|| self.files.move_in(&path, &name)) {
+                Some(Ok(to)) => to,
+                // On another disk it is copied.
+                Some(Err(CoreError::Io(e))) if e.kind() == std::io::ErrorKind::CrossesDevices => path,
+                Some(Err(e)) => return Err(e),
+                None => path,
+            };
             let meta = std::fs::metadata(&path)?;
             let r = if meta.is_dir() {
-                let (tree, got) = folder::pack(&self.files, &path, &name, None, |a, b| {
+                let how = if path.starts_with(self.files.dir()) {
+                    Some(How::Here)
+                } else {
+                    (x.take || phone(self.node.kind())).then_some(How::Copy)
+                };
+                let (tree, got) = folder::pack_as(&self.files, &path, &name, None, how, |a, b| {
                     held(&self.taking).insert(id.into(), (a, b));
                 })?;
+                if how == Some(How::Here) {
+                    // What is here twice is kept once. Only now, when the list of all names is written.
+                    for e in &tree.files {
+                        let p = path.join(&e.p);
+                        if self.files.known(&e.root)?.is_some_and(|k| k.whole && k.path != p) {
+                            let _ = std::fs::remove_file(p);
+                        }
+                    }
+                }
                 FileRef {
                     role,
                     name,
@@ -1190,6 +1282,9 @@ impl Engine {
         self.log
             .lock()
             .execute("DELETE FROM local WHERE k=?1", [format!("taking/{id}")])?;
+        for x in d.files.iter().filter(|x| x.take && x.folder) {
+            self.files.moved_in(Path::new(x.path.as_deref().unwrap_or("")))?;
+        }
         held(&self.taking).remove(id);
         keep::count(&self.files, id)?;
         self.told(id);
@@ -1347,7 +1442,11 @@ impl Engine {
             }
             Command::Hide { ids } => {
                 hidden::hide(&self.files, &self.seal, &ids)?;
+                // Copies with their own names, made for pasting and opening.
+                let _ = std::fs::remove_dir_all(self.dir.join("paste"));
                 keep::sweep(&self.files)?;
+                // The sweep let go of the names inside a folder. They go from the disk too.
+                log.settle()?;
                 self.many(ids);
             }
             Command::Show { ids } => {
@@ -1461,6 +1560,7 @@ impl Engine {
             }
             Command::LockClose => {
                 self.seal.close(log)?;
+                self.files.shut(Duration::ZERO);
                 self.emit(json!({ "e": "lists" }));
             }
             Command::Saved { thing, result } => self.saved(&thing, result)?,
@@ -1511,7 +1611,7 @@ impl Engine {
             Command::BringUndo { batch } => return self.bring_undo(&batch).map(Value::from),
             Command::TakeOut { to, hidden } => return self.take_out(Path::new(&to), hidden),
             Command::LongStop => self.backup.stop.store(true, Ordering::SeqCst),
-            Command::GiftStop => self.gifts.stop(),
+            Command::GiftStop => self.gift_over(),
             Command::Playing { on } => {
                 self.jobs.playing.store(on, Ordering::Relaxed);
                 if !on {

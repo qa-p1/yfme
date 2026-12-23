@@ -28,6 +28,8 @@ pub enum How {
     Take,
     /// Left where it is and read from there.
     Stay,
+    /// It lies in yfme's own folder already, as part of a folder that was moved there.
+    Here,
 }
 
 /// What is known about one file.
@@ -152,16 +154,78 @@ pub struct Files {
     dir: std::sync::RwLock<PathBuf>,
     /// Two last pieces can arrive at the same moment. Only one of them gives the file its name.
     naming: std::sync::Mutex<()>,
+    /// Pieces are written while the folder stays where it is.
+    moving: std::sync::RwLock<()>,
+    /// What was taken in since yfme started. The clock may jump meanwhile, this does not.
+    taken_in: std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
+    /// Hidden files that were opened for something that can only read files, and when.
+    opened: std::sync::Mutex<Vec<(PathBuf, std::time::Instant)>>,
+}
+
+/// Lies in the folder of the files. Without it, a folder that should be full is an empty place where a disk was.
+const MARK: &str = ".yfme";
+
+/// Writes without waiting for the disk when `light`. Only for what a power cut may take back: a copy whose original is where it
+/// was, and which no change speaks of yet. The change that does waits for the disk, and with it for all that came before.
+fn lightly<T>(
+    db: &mut rusqlite::Connection,
+    light: bool,
+    f: impl FnOnce(&mut rusqlite::Connection) -> Result<T>,
+) -> Result<T> {
+    if !light {
+        return f(db);
+    }
+    db.execute_batch("PRAGMA synchronous=NORMAL")?;
+    let out = f(db);
+    db.execute_batch("PRAGMA synchronous=FULL")?;
+    out
 }
 
 impl Files {
     pub fn new(log: std::sync::Arc<Log>, dir: PathBuf) -> Result<Files> {
-        std::fs::create_dir_all(dir.join("coming"))?;
-        Ok(Files {
+        let me = Files {
             log,
             dir: std::sync::RwLock::new(dir),
             naming: std::sync::Mutex::default(),
-        })
+            moving: std::sync::RwLock::default(),
+            taken_in: std::sync::Mutex::default(),
+            opened: std::sync::Mutex::default(),
+        };
+        me.ready()?;
+        Ok(me)
+    }
+
+    /// Makes the folder for the files, but never in place of one that lies on a disk which is not there now.
+    fn ready(&self) -> Result<()> {
+        let dir = self.dir();
+        if !dir.join(MARK).exists() && self.has_files_in(&dir)? {
+            log::warn!("files: the folder of the files is not there");
+            return Ok(());
+        }
+        std::fs::create_dir_all(dir.join("coming"))?;
+        std::fs::write(dir.join(MARK), b"")?;
+        Ok(())
+    }
+
+    fn has_files_in(&self, dir: &Path) -> Result<bool> {
+        let db = self.log.lock();
+        let mut q = db.prepare("SELECT path FROM files WHERE whole=1 AND stays=0")?;
+        let mut rows = q.query([])?;
+        while let Some(r) = rows.next()? {
+            if Path::new(&r.get::<_, String>(0)?).starts_with(dir) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// The disk with the files is not there. Then nothing on it is lost, and nothing can be said about it.
+    pub fn away(&self) -> bool {
+        !self.dir().join(MARK).exists()
+    }
+
+    fn away_error() -> CoreError {
+        std::io::Error::from(std::io::ErrorKind::NotConnected).into()
     }
 
     pub fn dir(&self) -> PathBuf {
@@ -176,6 +240,12 @@ impl Files {
     /// takes its place: two files of one name that come at the same moment must not become one.
     fn home(&self, name: &str) -> Result<PathBuf> {
         let (y, m, _) = crate::time::civil((self.log.now() / crate::log::DAY) as i64);
+        if self.away() {
+            self.ready()?; // it may have come back
+            if self.away() {
+                return Err(Self::away_error());
+            }
+        }
         let mut d = self.dir().join(format!("{y:04}-{m:02}"));
         let (path, name) = name.rsplit_once('/').unwrap_or(("", name));
         for part in path.split('/').filter(|p| !p.is_empty()) {
@@ -190,6 +260,23 @@ impl Files {
                 Err(e) => return Err(e.into()),
             }
         }
+    }
+
+    /// A place for a hidden file that has to lie open for a moment.
+    pub fn scratch_open(&self) -> PathBuf {
+        let p = self.scratch();
+        crate::held(&self.opened).push((p.clone(), std::time::Instant::now()));
+        p
+    }
+
+    /// Removes the hidden files that were opened longer ago than this. All of them when the lock closes.
+    pub fn shut(&self, older: std::time::Duration) {
+        crate::held(&self.opened).retain(|(p, at)| {
+            if at.elapsed() < older {
+                return true;
+            }
+            matches!(std::fs::remove_file(p), Err(e) if e.kind() != std::io::ErrorKind::NotFound)
+        });
     }
 
     /// A place for a file that is being made. What is left there goes when yfme starts.
@@ -212,11 +299,28 @@ impl Files {
                 let before = stamp(path)?;
                 let (list, size) = hash(&mut File::open(path)?.take(before.0), None)?;
                 if stamp(path)? == before && size == before.0 {
+                    let root = root_of(&list);
+                    self.fresh(&root, None)?;
+                    // Other devices may count on the copy in yfme's own folder. It stays the one that counts.
+                    if self.is_right(&root)? {
+                        return Ok(Got { root, size });
+                    }
                     let at = std::path::absolute(path)?;
                     return self.note(&list, size, &at, name, true, before.1, None);
                 }
             }
             return Err(CoreError::Changed); // it is still being written
+        }
+        if how == How::Here {
+            let f = File::open(path)?;
+            let _ = f.sync_all();
+            let (list, size) = hash(&mut &f, None)?;
+            let root = root_of(&list);
+            self.fresh(&root, None)?;
+            if self.is_right(&root)? {
+                return Ok(Got { root, size });
+            }
+            return self.note(&list, size, path, name, false, stamp(path)?.1, None);
         }
         let took = (how == How::Take).then_some(path);
         if took.is_some() {
@@ -242,6 +346,36 @@ impl Files {
             let _ = std::fs::remove_file(path);
         }
         done
+    }
+
+    /// Moves a whole folder that was made for yfme into its own, in one step. Where it went is written down first, so that a stop
+    /// in between loses nothing: asked again, it says where the folder is now.
+    pub fn move_in(&self, path: &Path, name: &str) -> Result<PathBuf> {
+        let k = format!("moved/{}", path.to_string_lossy());
+        if let Some(to) = self.log.local(&k)?.and_then(|v| v.as_str().map(PathBuf::from)) {
+            if to.is_dir() {
+                return Ok(to);
+            }
+        }
+        if !path.is_dir() {
+            return Err(CoreError::Missing);
+        }
+        // The empty file that holds the name makes room for the folder.
+        let to = self.home(name)?;
+        std::fs::remove_file(&to)?;
+        self.log.set_local(&k, &serde_json::json!(to.to_string_lossy()))?;
+        std::fs::rename(path, &to)?;
+        sync_dir(&to);
+        Ok(to)
+    }
+
+    /// The thing of a folder that was moved in speaks of it now.
+    pub fn moved_in(&self, path: &Path) -> Result<()> {
+        self.log.lock().execute(
+            "DELETE FROM local WHERE k=?1",
+            [format!("moved/{}", path.to_string_lossy())],
+        )?;
+        Ok(())
     }
 
     /// What became of a file that was moved in and that no thing speaks of yet.
@@ -283,18 +417,15 @@ impl Files {
     fn place(&self, tmp: &Path, list: &[u8], size: u64, name: &str, took: Option<&Path>) -> Result<Got> {
         let root = root_of(list);
         self.fresh(&root, took)?;
-        if let Some(k) = self.known(&root)? {
-            if k.whole && !k.stays && k.path.exists() {
-                std::fs::remove_file(tmp)?; // the same file is here already
-                return Ok(Got { root, size });
-            }
+        if self.is_right(&root)? {
+            std::fs::remove_file(tmp)?; // the same file is here already
+            return Ok(Got { root, size });
         }
         OpenOptions::new().write(true).open(tmp)?.sync_all()?;
         let to = self.home(name)?;
         // Where it goes is written down first. A stop right after the rename is put right by `mend`.
         let coming = self.coming(&root);
-        {
-            let db = self.log.lock();
+        lightly(&mut self.log.lock(), took.is_none(), |db| {
             db.execute(
                 "INSERT INTO files VALUES(?1,?2,?3,?4,?5,0,0,0,0,?6) ON CONFLICT(root) DO UPDATE SET problem=?6",
                 params![
@@ -306,7 +437,8 @@ impl Files {
                     format!("to:{}", to.to_string_lossy())
                 ],
             )?;
-        }
+            Ok(())
+        })?;
         if let Err(e) = std::fs::rename(tmp, &to) {
             let _ = std::fs::remove_file(&to);
             self.log.lock().execute(
@@ -316,20 +448,51 @@ impl Files {
             return Err(e.into());
         }
         sync_dir(&to);
-        let at = stamp(&to)?.1;
-        let got = self.note(list, size, &to, name, false, at, took)?;
+        let got = match stamp(&to).and_then(|s| self.note(list, size, &to, name, false, s.1, took)) {
+            Ok(got) => got,
+            Err(e) => {
+                // It could not be written down, as with a full disk. What was moved goes back to where it was.
+                if took.is_some() && std::fs::rename(&to, tmp).is_ok() {
+                    let _ = self.log.lock().execute(
+                        "UPDATE files SET problem=NULL WHERE root=?1 AND problem LIKE 'to:%'",
+                        [&root],
+                    );
+                }
+                return Err(e);
+            }
+        };
         // Half of it may have come from another device in the meantime.
         let _ = std::fs::remove_file(coming);
         Ok(got)
     }
 
+    /// Whether a whole copy lies in yfme's own folder, and is what it should be. Somebody may have changed it there: one that
+    /// was touched since is read again before another copy is given up for it.
+    fn is_right(&self, root: &str) -> Result<bool> {
+        let Some(k) = self.known(root)?.filter(|k| k.whole && !k.stays) else {
+            return Ok(false);
+        };
+        let was: i64 = self
+            .log
+            .lock()
+            .prepare_cached("SELECT mtime FROM files WHERE root=?1")?
+            .query_row([root], |r| r.get(0))?;
+        if stamp(&k.path).is_ok_and(|s| s == (k.size, was)) {
+            return Ok(true);
+        }
+        self.verify(root)
+    }
+
     /// Until a thing speaks of it, nothing else says that this file is needed.
-    fn fresh(&self, root: &str, took: Option<&Path>) -> Result<()> {
-        self.log.lock().execute(
-            "INSERT INTO fresh VALUES(?1,?2,?3) ON CONFLICT(root) DO UPDATE SET at=?2, path=COALESCE(?3, path)",
-            params![root, self.log.now(), took.map(|p| p.to_string_lossy())],
-        )?;
-        Ok(())
+    pub(crate) fn fresh(&self, root: &str, took: Option<&Path>) -> Result<()> {
+        crate::held(&self.taken_in).insert(root.to_string(), std::time::Instant::now());
+        lightly(&mut self.log.lock(), took.is_none(), |db| {
+            db.execute(
+                "INSERT INTO fresh VALUES(?1,?2,?3) ON CONFLICT(root) DO UPDATE SET at=?2, path=COALESCE(?3, path)",
+                params![root, self.log.now(), took.map(|p| p.to_string_lossy())],
+            )?;
+            Ok(())
+        })
     }
 
     /// Writes down a whole file.
@@ -346,26 +509,28 @@ impl Files {
     ) -> Result<Got> {
         let root = root_of(list);
         self.fresh(&root, took)?;
-        let mut db = self.log.lock();
-        let tx = db.transaction()?;
-        tx.execute(
-            "INSERT INTO files VALUES(?1,?2,?3,?4,?5,?6,1,?7,?8,NULL) ON CONFLICT(root) DO UPDATE
-               SET path=?4, name=?5, stays=?6, whole=1, checked=?7, mtime=?8, problem=NULL",
-            params![
-                root,
-                size,
-                list,
-                path.to_string_lossy(),
-                name,
-                stays,
-                self.log.now(),
-                mtime
-            ],
-        )?;
-        for i in 0..pieces(size) {
-            tx.execute("INSERT OR IGNORE INTO pieces VALUES(?1,?2)", params![root, i])?;
-        }
-        tx.commit()?;
+        lightly(&mut self.log.lock(), took.is_none(), |db| {
+            let tx = db.transaction()?;
+            tx.execute(
+                "INSERT INTO files VALUES(?1,?2,?3,?4,?5,?6,1,?7,?8,NULL) ON CONFLICT(root) DO UPDATE
+                   SET path=?4, name=?5, stays=?6, whole=1, checked=?7, mtime=?8, problem=NULL",
+                params![
+                    root,
+                    size,
+                    list,
+                    path.to_string_lossy(),
+                    name,
+                    stays,
+                    self.log.now(),
+                    mtime
+                ],
+            )?;
+            for i in 0..pieces(size) {
+                tx.execute("INSERT OR IGNORE INTO pieces VALUES(?1,?2)", params![root, i])?;
+            }
+            tx.commit()?;
+            Ok(())
+        })?;
         Ok(Got { root, size })
     }
 
@@ -451,6 +616,10 @@ impl Files {
 
     /// A piece for another device or a player. The file may have changed since, so it is checked again.
     pub fn piece(&self, root: &str, i: u64) -> Result<Vec<u8>> {
+        self.piece_in(root, i, 200)
+    }
+
+    fn piece_in(&self, root: &str, i: u64, tries: u32) -> Result<Vec<u8>> {
         let k = self.known(root)?.ok_or(CoreError::Missing)?;
         if !self.has_piece(root, i)? {
             return Err(CoreError::Missing);
@@ -474,10 +643,12 @@ impl Files {
                 Err(CoreError::Io(e)) // the disk is busy or asleep: the file is not to blame
             }
             // It got its name, or moved to another folder, while it was read: once more from there.
-            Err(_) if self.known(root)?.is_some_and(|n| n.path != k.path) => self.piece(root, i),
-            Err(_) if self.problem(root)?.is_some_and(|p| p.starts_with("to:")) => {
+            Err(_) if tries > 0 && self.known(root)?.is_some_and(|n| n.path != k.path) => {
+                self.piece_in(root, i, tries - 1)
+            }
+            Err(_) if tries > 0 && self.problem(root)?.is_some_and(|p| p.starts_with("to:")) => {
                 std::thread::sleep(std::time::Duration::from_millis(5)); // it is getting its name right now
-                self.piece(root, i)
+                self.piece_in(root, i, tries - 1)
             }
             Err(_) => {
                 self.lost(root)?;
@@ -488,6 +659,18 @@ impl Files {
 
     /// The file is not what it was: it no longer counts as here, and another device may have it.
     pub fn lost(&self, root: &str) -> Result<()> {
+        if let Some(k) = self.known(root)?.filter(|k| k.whole) {
+            if !k.stays && self.away() {
+                return Err(Self::away_error());
+            }
+            if k.stays {
+                // It may be on a stick that comes back.
+                self.log.set_local(
+                    &format!("was/{root}"),
+                    &serde_json::json!(k.path.to_string_lossy()),
+                )?;
+            }
+        }
         let db = self.log.lock();
         db.execute("DELETE FROM pieces WHERE root=?1", [root])?;
         db.execute(
@@ -509,6 +692,10 @@ impl Files {
 
     /// Checks a piece, writes it at its place, and only then counts it as here.
     pub fn put_piece(&self, root: &str, i: u64, bytes: &[u8]) -> Result<()> {
+        let _stays = self.moving.read().unwrap_or_else(|e| e.into_inner());
+        if self.away() {
+            return Err(Self::away_error());
+        }
         let k = self.known(root)?.ok_or(CoreError::Missing)?;
         check(&k.list, i, bytes)?;
         if k.whole {
@@ -540,6 +727,9 @@ impl Files {
 
     /// Removes half files that nothing speaks of.
     pub fn stray(&self) -> Result<()> {
+        if self.away() {
+            return Ok(());
+        }
         for e in std::fs::read_dir(self.dir().join("coming"))?.flatten() {
             let p = e.path();
             if p.extension().is_some_and(|x| x == "part") {
@@ -573,6 +763,9 @@ impl Files {
         )?;
         if let Err(e) = std::fs::rename(&k.path, &to) {
             let _ = std::fs::remove_file(&to);
+            self.log
+                .lock()
+                .execute("UPDATE files SET problem=NULL WHERE root=?1", [root])?;
             return Err(e.into());
         }
         sync_dir(&to);
@@ -597,6 +790,9 @@ impl Files {
 
     /// Puts right what a sudden stop left behind: half renames, forgotten pieces, stray files.
     pub fn mend(&self) -> Result<()> {
+        if self.away() {
+            return Ok(());
+        }
         let half: Vec<(String, String, u64)> = {
             let db = self.log.lock();
             let mut q =
@@ -607,8 +803,11 @@ impl Files {
         for (root, to, size) in half {
             let to = PathBuf::from(to);
             let there = to.metadata().ok().map(|m| m.len());
-            if there == Some(size) && !self.coming(&root).exists() {
+            // An empty file looks like a name that was only taken. All others got theirs, also when half of the same file was
+            // on its way from another device.
+            if there == Some(size) && (size > 0 || !self.coming(&root).exists()) {
                 self.named(&root, &to, size)?;
+                let _ = std::fs::remove_file(self.coming(&root));
             } else {
                 if there == Some(0) {
                     let _ = std::fs::remove_file(&to); // only its name was taken
@@ -656,10 +855,13 @@ impl Files {
             .map_err(CoreError::from)
             .and_then(|mut f| hash(&mut f, None));
         match right {
+            Err(CoreError::Io(e)) if e.kind() != std::io::ErrorKind::NotFound => {
+                Err(CoreError::Io(e)) // the disk is busy, asleep or taken out: the file is not to blame
+            }
             Ok((list, size)) if size == k.size && list == k.list => {
                 self.log.lock().execute(
-                    "UPDATE files SET checked=?2 WHERE root=?1",
-                    params![root, self.log.now()],
+                    "UPDATE files SET checked=?2, mtime=?3 WHERE root=?1",
+                    params![root, self.log.now(), stamp(&k.path)?.1],
                 )?;
                 Ok(true)
             }
@@ -672,9 +874,33 @@ impl Files {
 
     /// Removes the bytes from this disk. What the person left in its own place is not touched.
     pub fn forget(&self, root: &str) -> Result<u64> {
+        self.forget_if(root, false)
+    }
+
+    /// As [Files::forget], but only while no thing speaks of it and nobody is taking it in: that may have begun since the
+    /// list of those files was made.
+    pub fn forget_orphan(&self, root: &str) -> Result<u64> {
+        self.forget_if(root, true)
+    }
+
+    fn forget_if(&self, root: &str, orphan: bool) -> Result<u64> {
         let Some(k) = self.known(root)? else { return Ok(0) };
+        if !k.stays && self.away() {
+            return Ok(0);
+        }
         {
             let db = self.log.lock();
+            let needed: bool = orphan
+                && db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM roots WHERE root=?1) OR EXISTS(SELECT 1 FROM fresh WHERE root=?1)
+                       OR EXISTS(SELECT 1 FROM trees t JOIN roots r ON r.root=t.tree WHERE t.root=?1)",
+                    [root],
+                    |r| r.get(0),
+                )?;
+            if needed {
+                return Ok(0);
+            }
+            db.execute("DELETE FROM local WHERE k=?1", [format!("was/{root}")])?;
             db.execute("DELETE FROM pieces WHERE root=?1", [root])?;
             db.execute("DELETE FROM files WHERE root=?1", [root])?;
             db.execute("DELETE FROM counted_on WHERE root=?1", [root])?;
@@ -693,8 +919,18 @@ impl Files {
     /// Roots on this disk that no thing speaks of any more. What is only being taken in is none of them.
     pub fn orphans(&self) -> Result<Vec<String>> {
         let old = self.log.now().saturating_sub(crate::log::DAY);
+        let day = std::time::Duration::from_millis(crate::log::DAY);
+        let now: Vec<String> = {
+            let mut t = crate::held(&self.taken_in);
+            t.retain(|_, at| at.elapsed() < day);
+            t.keys().cloned().collect()
+        };
         let db = self.log.lock();
-        db.execute("DELETE FROM fresh WHERE at<?1", [old])?;
+        // What this run of yfme took in is as old as it knows, whatever the clock says meanwhile.
+        db.execute(
+            "DELETE FROM fresh WHERE at<?1 AND root NOT IN (SELECT value FROM json_each(?2))",
+            params![old, serde_json::to_string(&now)?],
+        )?;
         let mut q = db.prepare_cached(
             "SELECT root FROM files f WHERE NOT EXISTS(SELECT 1 FROM roots r WHERE r.root=f.root)
                AND NOT EXISTS(SELECT 1 FROM fresh n WHERE n.root=f.root)
@@ -702,6 +938,47 @@ impl Files {
         )?;
         let rows = q.query_map([], |r| r.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Whether a thing still speaks of it, wherever it lies.
+    pub fn speaks_of(&self, root: &str) -> Result<bool> {
+        Ok(self.log.lock().prepare_cached(
+            "SELECT EXISTS(SELECT 1 FROM roots r JOIN things t ON t.id=r.item WHERE r.root=?1 AND t.removed=0)
+               OR EXISTS(SELECT 1 FROM trees e JOIN roots r ON r.root=e.tree JOIN things t ON t.id=r.item WHERE e.root=?1 AND t.removed=0)",
+        )?.query_row([root], |r| r.get(0))?)
+    }
+
+    /// Originals that were gone from their place and lie there again, as they were. They count as here once more.
+    pub fn find_again(&self) -> Result<Vec<String>> {
+        let all: Vec<(String, String)> = {
+            let db = self.log.lock();
+            let mut q = db.prepare("SELECT substr(k,5), v FROM local WHERE k>='was/' AND k<'was0'")?;
+            let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let mut out = vec![];
+        for (root, path) in all {
+            let path = PathBuf::from(serde_json::from_str::<String>(&path).unwrap_or_default());
+            let done = || {
+                self.log
+                    .lock()
+                    .execute("DELETE FROM local WHERE k=?1", [format!("was/{root}")])
+            };
+            let Some(k) = self.known(&root)?.filter(|k| !k.whole) else {
+                done()?;
+                continue;
+            };
+            if !stamp(&path).is_ok_and(|s| s.0 == k.size) {
+                continue;
+            }
+            done()?;
+            // Another file of that size in its place is no reason to look again.
+            if matches!(self.keep(&path, &k.name, How::Stay), Ok(g) if g.root == root) {
+                let _ = std::fs::remove_file(self.coming(&root));
+                out.push(root);
+            }
+        }
+        Ok(out)
     }
 
     /// Bytes of whole and half files in yfme's own folder.
@@ -718,7 +995,11 @@ impl Files {
         if to.starts_with(&old) || old.starts_with(to) {
             return Err(CoreError::Refused("inside itself"));
         }
+        if self.away() {
+            return Err(Self::away_error());
+        }
         std::fs::create_dir_all(to.join("coming"))?;
+        std::fs::write(to.join(MARK), b"")?;
         let all: Vec<(String, String)> = {
             let db = self.log.lock();
             let mut q = db.prepare("SELECT root, path FROM files WHERE stays=0")?;
@@ -729,17 +1010,27 @@ impl Files {
         for (i, (root, path)) in all.into_iter().enumerate() {
             let from = PathBuf::from(&path);
             if let Ok(rest) = from.strip_prefix(&old) {
-                let dest = to.join(rest);
+                let mut dest = to.join(rest);
+                let _still = self.moving.write().unwrap_or_else(|e| e.into_inner());
                 if from.exists() {
                     if let Some(d) = dest.parent() {
                         std::fs::create_dir_all(d)?;
                     }
-                    if std::fs::rename(&from, &dest).is_err() {
-                        let tmp = dest.with_extension("moving");
+                    // Another file may have that name there, of an older yfme or of somebody else.
+                    if std::fs::symlink_metadata(&dest).is_ok() {
+                        dest = match (dest.parent(), dest.file_name()) {
+                            (Some(d), Some(n)) => free_name(d, &n.to_string_lossy()),
+                            _ => dest,
+                        };
+                    }
+                    // Both names are there until it is written down, so a stop in between loses neither.
+                    if std::fs::hard_link(&from, &dest).is_err() {
+                        let tmp = to.join("coming").join(format!("{root}.moving"));
                         std::fs::copy(&from, &tmp)?;
                         OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
                         std::fs::rename(&tmp, &dest)?;
                     }
+                    sync_dir(&dest);
                 }
                 self.log.lock().execute(
                     "UPDATE files SET path=?2 WHERE root=?1",

@@ -111,6 +111,98 @@ fn unseal_one(files: &Files, key: &[u8; 32], root: &str, name: &str) -> Result<(
     done.map(|g| (g.root, g.size))
 }
 
+/// Seals one file or folder of a thing, and adds what the other devices need to fetch it.
+fn close_file(
+    files: &Files,
+    own: &[u8; 32],
+    x: &mut FileRef,
+    role: &str,
+    roots: &mut Vec<FileRef>,
+) -> Result<()> {
+    if !x.tree {
+        let (root, size) = seal_one(files, own, &x.root)?;
+        roots.push(FileRef {
+            role: role.into(),
+            name: "x".into(),
+            root: root.clone(),
+            size,
+            sealed: true,
+            ..Default::default()
+        });
+        (x.root, x.size, x.sealed) = (root, size, true);
+        return Ok(());
+    }
+    let tree = folder::read(files, &x.root)?;
+    let mut names = Tree {
+        v: 1,
+        ..Default::default()
+    };
+    let mut plain = Tree {
+        v: 1,
+        ..Default::default()
+    };
+    for (n, e) in tree.files.iter().enumerate() {
+        let (root, size) = seal_one(files, own, &e.root)?;
+        plain.files.push(Entry {
+            p: n.to_string(),
+            root: root.clone(),
+            size,
+            ..Default::default()
+        });
+        names.files.push(Entry {
+            root,
+            size: e.size,
+            ..e.clone()
+        });
+    }
+    let all: u64 = plain.files.iter().map(|e| e.size).sum();
+    // Without a name in it.
+    let open = files.keep_bytes(&serde_json::to_vec(&plain)?, "sealed/list")?;
+    folder::learn(files, &open.root)?;
+    let whole = files.keep_bytes(&serde_json::to_vec(&names)?, "sealed/names")?;
+    let (root, size) = seal_one(files, own, &whole.root)?;
+    files.forget(&whole.root)?;
+    roots.push(FileRef {
+        role: role.into(),
+        name: "list".into(),
+        root: open.root,
+        size: open.size,
+        tree: true,
+        all: Some(all),
+        ..Default::default()
+    });
+    roots.push(FileRef {
+        role: "thumb".into(),
+        name: "names".into(),
+        root: root.clone(),
+        size,
+        sealed: true,
+        ..Default::default()
+    });
+    (x.root, x.size, x.sealed) = (root, size, true);
+    Ok(())
+}
+
+/// Whether the file of an older version is on no device at all, so that nothing is lost with it. When another device may have
+/// it, it is fetched, and the person is told that it is not here yet.
+fn elsewhere(files: &Files, x: &FileRef) -> Result<bool> {
+    let missing = |r: &str| -> Result<bool> { Ok(!files.whole(r)?) };
+    let mut gone = missing(&x.root)?;
+    if !gone && x.tree && !x.sealed {
+        for e in folder::read(files, &x.root)?.files {
+            gone |= missing(&e.root)?;
+        }
+    }
+    if !gone {
+        return Ok(false);
+    }
+    if files.log.others()?.is_empty() {
+        return Ok(true);
+    }
+    crate::keep::tap_root(files, &x.root)?;
+    Err(CoreError::Missing)
+}
+
 /// Hides things. Their files must be here: a device cannot seal what it does not have.
 pub fn hide(files: &Files, seals: &Seal, ids: &[String]) -> Result<()> {
     let log = &files.log;
@@ -135,67 +227,8 @@ pub fn hide(files: &Files, seals: &Seal, ids: &[String]) -> Result<()> {
         let mut list = files_of(m.get("files"));
         let mut roots: Vec<FileRef> = vec![];
         for x in list.iter_mut() {
-            if x.tree {
-                let tree = folder::read(files, &x.root)?;
-                let mut names = Tree {
-                    v: 1,
-                    ..Default::default()
-                };
-                let mut plain = Tree {
-                    v: 1,
-                    ..Default::default()
-                };
-                for (n, e) in tree.files.iter().enumerate() {
-                    let (root, size) = seal_one(files, &own, &e.root)?;
-                    plain.files.push(Entry {
-                        p: n.to_string(),
-                        root: root.clone(),
-                        size,
-                        ..Default::default()
-                    });
-                    names.files.push(Entry {
-                        root,
-                        size: e.size,
-                        ..e.clone()
-                    });
-                }
-                let all: u64 = plain.files.iter().map(|e| e.size).sum();
-                // What the other devices need to fetch it all, without a name in it.
-                let open = files.keep_bytes(&serde_json::to_vec(&plain)?, "sealed/list")?;
-                folder::learn(files, &open.root)?;
-                let whole = files.keep_bytes(&serde_json::to_vec(&names)?, "sealed/names")?;
-                let (root, size) = seal_one(files, &own, &whole.root)?;
-                files.forget(&whole.root)?;
-                roots.push(FileRef {
-                    role: "main".into(),
-                    name: "list".into(),
-                    root: open.root,
-                    size: open.size,
-                    tree: true,
-                    all: Some(all),
-                    ..Default::default()
-                });
-                roots.push(FileRef {
-                    role: "thumb".into(),
-                    name: "names".into(),
-                    root: root.clone(),
-                    size,
-                    sealed: true,
-                    ..Default::default()
-                });
-                (x.root, x.size, x.sealed) = (root, size, true);
-            } else {
-                let (root, size) = seal_one(files, &own, &x.root)?;
-                roots.push(FileRef {
-                    role: x.role.clone(),
-                    name: "x".into(),
-                    root: root.clone(),
-                    size,
-                    sealed: true,
-                    ..Default::default()
-                });
-                (x.root, x.size, x.sealed) = (root, size, true);
-            }
+            let role = x.role.clone();
+            close_file(files, &own, x, &role, &mut roots)?;
         }
         for (k, x) in ["boxes", "lines"]
             .iter()
@@ -221,16 +254,8 @@ pub fn hide(files: &Files, seals: &Seal, ids: &[String]) -> Result<()> {
             if let Some(list) = v.get("files").map(|f| files_of(Some(f))) {
                 let mut out = vec![];
                 for mut x in list {
-                    if let Ok((root, size)) = seal_one(files, &own, &x.root) {
-                        roots.push(FileRef {
-                            role: "part".into(),
-                            name: "x".into(),
-                            root: root.clone(),
-                            size,
-                            sealed: true,
-                            ..Default::default()
-                        });
-                        (x.root, x.size, x.sealed) = (root, size, true);
+                    if !elsewhere(files, &x)? {
+                        close_file(files, &own, &mut x, "part", &mut roots)?;
                         out.push(x);
                     }
                 }
@@ -267,7 +292,63 @@ fn tuck(files: &Files, seals: &Seal, id: &str) -> Result<()> {
         .filter(|(k, _)| *k != "files")
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
+    let list = files_of(f.get("files"));
+    if list.is_empty() {
+        return change(files, seals, id, &set);
+    }
+    // Another file was put in there: it becomes the one of the thing, and the one before an older version.
+    let v = f.get("sealed").ok_or(CoreError::Missing)?;
+    let m = open(files, id, v, &seals.key()?)?;
+    let own = key_of(&m)?;
+    let mut roots = files_of(f.get("hroots"));
+    for r in roots.iter_mut().filter(|r| r.role != "thumb") {
+        r.role = "part".into();
+    }
+    let mut out = vec![];
+    for mut x in list {
+        let role = x.role.clone();
+        close_file(files, &own, &mut x, &role, &mut roots)?;
+        out.push(x);
+    }
+    let mut set = set;
+    if let Some(old) = m.get("files") {
+        set.push((
+            format!("ver/{}", log.now() << 16),
+            json!({ "files": old, "by": log.me }),
+        ));
+    }
+    set.push(("files".into(), serde_json::to_value(out)?));
+    log.set(id, "hroots", serde_json::to_value(roots)?)?;
     change(files, seals, id, &set)
+}
+
+/// Changes that other devices made in the open, because they did not know yet, to things that are hidden. While it is unlocked
+/// they go in as well: nothing of a hidden thing may stay readable on a disk.
+pub fn tuck_all(files: &Files, seals: &Seal) -> Result<Vec<String>> {
+    if !seals.is_open() {
+        return Ok(vec![]);
+    }
+    let ids: Vec<String> = {
+        let db = files.log.lock();
+        let mut q = db.prepare_cached(
+            "SELECT DISTINCT f.item FROM things t JOIN fields f ON f.item=t.id WHERE t.hidden>0 AND f.value<>'null'
+               AND f.field NOT IN ('removed','until','hidden','sealed','hroots','at','pinned') AND f.field NOT LIKE 'on/%' LIMIT 100",
+        )?;
+        let rows = q.query_map([], |r| r.get(0))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    let mut out = vec![];
+    for id in ids {
+        match tuck(files, seals, &id) {
+            Ok(()) => out.push(id),
+            // Its file is still on the way.
+            Err(e) => log::info!("hidden: a change waits: {}", e.code()),
+        }
+    }
+    if !out.is_empty() {
+        files.log.settle()?;
+    }
+    Ok(out)
 }
 
 /// Changes fields of a hidden thing while it is open.
@@ -419,7 +500,8 @@ pub fn show(files: &Files, seals: &Seal, ids: &[String]) -> Result<()> {
             if let Some(list) = v.get("files").map(|f| files_of(Some(f))) {
                 let mut out = vec![];
                 for mut x in list {
-                    if back(&mut x).is_ok() {
+                    if !elsewhere(files, &x)? {
+                        back(&mut x)?;
                         out.push(x);
                     }
                 }
@@ -442,7 +524,7 @@ pub fn show(files: &Files, seals: &Seal, ids: &[String]) -> Result<()> {
 pub fn open_for_now(files: &Files, seals: &Seal, root: &str) -> Result<PathBuf> {
     let key = key_for(files, seals, root)?;
     let k = files.known(root)?.filter(|k| k.whole).ok_or(CoreError::Missing)?;
-    let to = files.scratch();
+    let to = files.scratch_open();
     unseal_file(&key, &k.path, &to)?;
     Ok(to)
 }

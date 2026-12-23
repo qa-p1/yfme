@@ -110,6 +110,21 @@ pub fn decode(path: &Path, mut part: impl FnMut(&[f32]) -> Result<bool>) -> Resu
     Ok(())
 }
 
+/// Where the voice begins between two times, in milliseconds. The model likes to say that the first words begin with the
+/// sound, however long nothing is said there: tapping them would play silence.
+fn begins(s: &[f32], from: u64, to: u64) -> u64 {
+    const STEP: usize = RATE / 50;
+    let at = |ms: u64| (ms as usize * RATE / 1000).min(s.len());
+    let part = &s[at(from)..at(to.max(from))];
+    let loud: Vec<f32> = part.chunks(STEP).map(|c| c.iter().map(|x| x * x).sum()).collect();
+    let most = loud.iter().copied().fold(0f32, f32::max);
+    match loud.iter().position(|x| *x > most / 100.0) {
+        // A short breath before the first word belongs to it.
+        Some(n) if n >= 15 => from + n as u64 * 20,
+        _ => from,
+    }
+}
+
 /// True when the last fifth of a second is quiet: a good place to cut.
 fn quiet(s: &[f32]) -> bool {
     let t = &s[s.len().saturating_sub(RATE / 5)..];
@@ -215,7 +230,8 @@ impl Ear {
                 if g.no_speech_probability() > 0.6 || !word(&text) {
                     continue;
                 }
-                let ms = from + g.start_timestamp().max(0) as u64 * 10;
+                let at = |t: i64| t.max(0) as u64 * 10;
+                let ms = from + begins(s, at(g.start_timestamp()), at(g.end_timestamp()));
                 if ms < from + s.len() as u64 * 1000 / RATE as u64 {
                     out.push(Said { ms, text });
                 }
@@ -344,6 +360,24 @@ mod tests {
             b.extend(v.to_le_bytes());
         }
         std::fs::write(path, b).unwrap();
+    }
+
+    #[test]
+    fn words_begin_where_somebody_speaks() {
+        let mut s = vec![0.0005f32; 2 * RATE];
+        s.extend((0..RATE).map(|i| (i as f32 * 0.1).sin() * 0.3));
+        s.extend(vec![0.0; RATE]);
+        assert_eq!(begins(&s, 0, 4000), 2000);
+        assert_eq!(begins(&s, 1900, 4000), 1900, "that near is right already");
+        assert_eq!(
+            (
+                begins(&s, 2500, 3000),
+                begins(&s, 3500, 3400),
+                begins(&s, 9000, 9900)
+            ),
+            (2500, 3500, 9000)
+        );
+        assert_eq!(begins(&vec![0.0; RATE], 0, 1000), 0);
     }
 
     #[test]

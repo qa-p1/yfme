@@ -23,6 +23,7 @@ import importlib
 import importlib.machinery
 import importlib.util
 import io
+import ipaddress
 import itertools
 import json
 import os
@@ -306,6 +307,64 @@ def _offline(url: str) -> bool:
             and urllib.parse.urlsplit(url).hostname not in ('127.0.0.1', 'localhost'))
 
 
+def _at_home(address: str) -> bool:
+    """Of this device or of the home network, or another address that no site on the internet has."""
+    try:
+        ip = ipaddress.ip_address(address.split('%')[0])
+    except ValueError:
+        return False
+    ip = getattr(ip, 'ipv4_mapped', None) or ip
+    return not ip.is_global or ip.is_multicast
+
+
+_ask_name = socket.getaddrinfo
+
+
+def _guarded(host, *a, **k):
+    """While a link is looked at, a page may not lead yfme to the router or to this device. The link itself may: the person
+    dropped it."""
+    found = _ask_name(host, *a, **k)
+    link = getattr(_local, 'link', None)
+    name = host.decode('ascii', 'replace') if isinstance(host, bytes) else host
+    if link is None or name == link or not name or _is_proxy(name):
+        return found
+    good = [f for f in found if not _at_home(f[4][0])]
+    if not good:
+        raise socket.gaierror(socket.EAI_NONAME, 'not on the internet')
+    return good
+
+
+def _is_proxy(name: str) -> bool:
+    import urllib.request
+    return any(urllib.parse.urlsplit(p if '://' in p else '//' + p).hostname == name
+               for p in urllib.request.getproxies().values())
+
+
+@contextlib.contextmanager
+def _only_there(url: str):
+    """The names that are asked for on this thread belong to a link."""
+    socket.getaddrinfo = _guarded
+    _local.link = urllib.parse.urlsplit(url).hostname or ''
+    try:
+        yield
+    finally:
+        _local.link = None
+
+
+def _reach(url: str | None) -> bool:
+    """Whether what a site named may be asked for at all."""
+    parts = urllib.parse.urlsplit(url or '')
+    if parts.scheme not in ('http', 'https') or not parts.hostname:
+        return False
+    if parts.hostname == getattr(_local, 'link', None):
+        return True
+    try:
+        return not all(_at_home(f[4][0]) for f in _ask_name(parts.hostname, None))
+    except (OSError, UnicodeError):
+        # A name that nobody knows leads nowhere. Behind a proxy only that one knows names.
+        return True
+
+
 class Service:
     def __init__(self, data_dir: str, newer: str | None = None):
         self.data_dir = data_dir
@@ -495,10 +554,11 @@ class Service:
         if _offline(url):
             raise Refused('network', 'offline')
         notes = _Notes()
-        with YoutubeDL(self._ydl_params(notes, cookies, browser)) as ydl:
-            info = ydl.extract_info(url, download=False)
-            info = ydl.sanitize_info(info)
-        return answer(info, notes.warnings)
+        with _only_there(url):
+            with YoutubeDL(self._ydl_params(notes, cookies, browser)) as ydl:
+                info = ydl.extract_info(url, download=False)
+                info = ydl.sanitize_info(info)
+            return _reachable(answer(info, notes.warnings))
 
     # -- downloading (fallback for protocols the app engine does not speak) --
 
@@ -545,7 +605,7 @@ class Service:
         if self.ffmpeg:
             params['merge_output_format'] = 'mp4/mkv'
         try:
-            with YoutubeDL(params) as ydl:
+            with _only_there(str(msg['url'])), YoutubeDL(params) as ydl:
                 info = ydl.extract_info(str(msg['url']), download=True)
                 info = ydl.sanitize_info(info)
                 path = None
@@ -556,6 +616,35 @@ class Service:
             raise Refused('cancelled') from None
         finally:
             self._cancel.pop(key, None)
+
+
+def _reachable(told: dict) -> dict:
+    """Without addresses inside the home network that a site gave: the app would ask them for a video or a picture."""
+    known: dict[str, bool] = {}
+
+    def ok(url):
+        host = urllib.parse.urlsplit(url or '').netloc
+        if host not in known:
+            known[host] = _reach(url)
+        return known[host]
+
+    def clean(part: dict) -> dict:
+        if 'pictures' in part:
+            part['pictures'] = [p for p in part['pictures'] if ok(p)]
+        if 'formats' in part:
+            part['formats'] = [f for f in part['formats'] if ok(f['url'])]
+        if 'picture' in part and not ok(part['picture'].get('url')):
+            del part['picture']
+        return part
+
+    clean(told)
+    if told.get('kind') == 'media' and not told['formats'] or told.get('kind') == 'redirect' and not ok(told['target']):
+        raise Refused('unsupported', 'not on the internet')
+    if 'items' in told:
+        told['items'] = [i for i in map(clean, told['items']) if i.get('formats') or i.get('picture')]
+        if not told['items']:
+            raise Refused('unsupported', 'not on the internet')
+    return told
 
 
 class _BrowserNotes:

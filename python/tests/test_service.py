@@ -59,6 +59,26 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(r['kind'], 'media')
         self.assertTrue(any(f['url'].endswith('/clip.mp4') for f in r['formats']))
 
+    def test_a_page_cannot_lead_to_the_home_network(self):
+        there = 'http://1.1.1.1'
+        no_proxy = mock.patch('urllib.request.getproxies', return_value={})
+        no_proxy.start()
+        self.addCleanup(no_proxy.stop)
+        for host in ('192.168.1.1', '127.0.0.1', '169.254.169.254', '[::1]', 'localhost'):
+            info = {'title': 'x', 'extractor_key': 'Generic', 'formats': [{'url': f'http://{host}/reboot.mp4', 'format_id': '0'}],
+                    'thumbnail': f'http://{host}/reboot.png'}
+            with yfme_service._only_there(there + '/page'):
+                with self.assertRaises(yfme_service.Refused):
+                    yfme_service._reachable(yfme_service.answer(info))
+                with self.assertRaises(OSError):
+                    socket.create_connection((host.strip('[]'), self.httpd.server_address[1]), 2)
+        # What the person dropped is asked, also when it is their own.
+        with yfme_service._only_there(self.base + '/page'):
+            info = {'title': 'x', 'formats': [{'url': self.base + '/clip.mp4', 'format_id': '0'}, {'url': 'http://10.0.0.1/x.mp4'}]}
+            told = yfme_service._reachable(yfme_service.answer(info))
+            self.assertEqual([f['url'] for f in told['formats']], [self.base + '/clip.mp4'])
+        socket.create_connection(self.httpd.server_address, 2).close()
+
     def test_classify(self):
         self.assertEqual(yfme_service.classify_error(Exception('ERROR: Sign in to confirm you are not a bot'))['code'], 'login')
         self.assertEqual(yfme_service.classify_error(Exception('Unsupported URL: x'))['code'], 'unsupported')

@@ -127,6 +127,8 @@ other; they reach each other by route. `ui` uses `core/models.dart` only. `core`
 
 ## The log
 
+Every change is on the disk before it is answered (`synchronous=FULL`): a number that another device has seen may never be given twice.
+
 `reference/core/src/log.rs` is the start of it. Everything a person does is an **op**: device, number, time, item,
 field, value. An op sets one field of one item. Ops are never changed, only added.
 
@@ -195,6 +197,10 @@ words. Hidden things are never put in it. Limits: `find` returns at most 200 at 
 
 `reference/core/src/files.rs` is the start of it.
 
+- The folder of the files holds `.yfme`. Without that mark, while the chat knows whole files in it, its disk is not plugged in: nothing is forgotten,
+  nothing is written there, and `problem` is `no_disk`.
+- An original that stays in its place and is gone from there is looked for again every minute (`was/<root>` in `local`).
+- A folder that was copied for yfme, as from another app on a phone, is moved in whole (`How::Here`), where it went is written down first.
 - While a file is taken in, it stands in the table `fresh` (`root, at, path`) until a thing speaks of it. So the sweep, which
   removes files that belong to nothing, leaves it alone, and a file moved right before a stop is found again at the next start.
 - Once a week each device reads all its files again, a little at a time, and writes `checked`. A damaged piece is fetched again.
@@ -239,7 +245,8 @@ Players and the PDF view read from there, also for hidden files, which are only 
 of the other side, finds a direct way through home routers where there is one, and uses a relay where not.
 
 - **Identity.** A device is its key. Computers keep it in `device.key`, readable by the owner only; phones in
-  `flutter_secure_storage`, handed to the core at start.
+  `flutter_secure_storage`, handed to the core at start. That safe outlives a removal and, on an iPhone, yfme itself. So each new data folder adds random
+  bytes of its own (`device.turn`), and what starts there is a new device.
 - **The chat's key.** 32 random bytes made with the first device and given in `welcome`. It seals hidden things and the backup's
   own copy of the log. It never leaves the devices except inside a backup.
 - **Ways.** Away from home off: `presets::Minimal`, no relay, no lookup, local network only. On: `presets::N0`, which uses the iroh project's public
@@ -249,10 +256,11 @@ of the other side, finds a direct way through home routers where there is one, a
   `p=1`, `id`, `name`, `kind`. Computers use `mdns-sd`. Phones use `bonsoir`, because an iPhone app needs Apple's
   permission for anything else, and hand what they find to the core with `near`. Found and last known addresses go into iroh's
   `MemoryLookup`.
-- **Trust.** Only ids with `device:<id>.name` and without `gone` may talk. It is asked for every request, not once per connection.
+- **Trust.** Only ids with `device:<id>.name` and without `gone` may talk. It is asked for every request, not once per connection, and in both
+  directions: a removed device is told nothing and asked nothing, and its line is closed.
 
 **Pairing.** ALPN `yfme/1/pair`. The device showing the code has one offer: a 32-byte secret, six digits, 5 minutes, 3 tries. A try is
-used before anything is checked.
+used before anything is checked. After a wrong one the answer waits: 0.1 seconds, and twice as long each time, up to 20 seconds.
 
 | Way | What happens |
 |---|---|
@@ -260,7 +268,7 @@ used before anything is checked.
 | Six digits | The device is chosen under Found nearby. SPAKE2 turns the digits into a strong key, bound to both ids, and both prove it. |
 
 Both ways end with `welcome`: name, kind, proof, and the chat's key. When both devices have a chat, the joiner asks its person first;
-then the joiner's hidden things are sealed again with the shower's key, both logs are synced as they are, and nothing is lost.
+then the joiner's hidden things are sealed again with the shower's key (which lies in `chat.next` until all are written), both logs are synced as they are, and nothing is lost.
 
 **Talking.** ALPN `yfme/1`. One stream for each question: 4 bytes of length, then JSON; file bytes follow raw.
 
@@ -274,7 +282,7 @@ then the joiner's hidden things are sealed again with the shower's key, both log
 | `nudge {have, now}` | nothing. "I have something new": the other side syncs if it lacks it. Sent 50 ms after a change. |
 | `do {what}` | `ok` or `no {why}`. `what` is `open {thing, ms}`, `ring`, `done {thing}` (a reminder was answered), `print {thing}`, `get {thing}`, `run {rule, thing}`, `using`. |
 | `job_ask {thing, job}` | `yes` or `no`: "will you read this for me?" |
-| `gift {secret}` | `given {thing}`: a friend's yfme takes a thing by its link. ALPN `yfme/1/gift`; it may ask for that thing's files and nothing else. |
+| `gift {secret}` | `given {thing}`: a friend's yfme takes a thing by its link. ALPN `yfme/1/gift`; it may ask for that thing's files and nothing else. The link belongs to the first device that opens it. |
 | `key` | `key_is {key, wrapped}`: asked by a device whose copy of the chat's key is an old one, after two chats became one |
 
 `welcome` also holds `key_id`, so that a device whose person's safe holds another key is told so. `no {why: "paused"}`: the sending was paused
@@ -398,7 +406,7 @@ All are immutable, with `copyWith`, `==`, `toJson`, `fromJson`. JSON names are t
 **Over the socket** (`local.rs`): the same questions as from Dart, one line of JSON each, and `open {what, paths}`, with which a second start shows a
 window, or hands over an address (`yfme:…`) or files.
 
-**Failure codes:** `wrong_code`, `old_code`, `not_ours`, `not_found`, `refused`, `gone`, `no_link`, `disk_full`, `no_copy`, `changed`, `damaged`,
+**Failure codes:** `wrong_code`, `old_code`, `not_ours`, `not_found`, `refused`, `gone`, `no_link`, `disk_full`, `no_disk`, `no_copy`, `changed`, `damaged`,
 `needs_sign_in`, `cannot_save`, `no_permission`, `not_supported`, `no_model`, `wrong_password`, `locked`, `unknown`. Messages live in
 `lib/core/failure.dart`.
 
@@ -421,9 +429,11 @@ and answers with `Saved`. One device saves: the one the link was dropped on. If 
 1. `extractor.dart` asks yt-dlp (embedded Python) what is behind the link: title, caption, creator, sound, formats.
 2. The best MP4 up to 1080p (Settings: smaller, or best there is), downloaded and joined by the Rust saver without re-encoding.
 3. Several pictures or videos in one post become one group. A song or podcast is saved as sound.
-4. Not a video: `page.rs` saves the page: `dom_smoothie` finds the article, the core keeps it as a list of blocks
+4. A page may not lead yfme into the home network, neither with a picture nor by sending it on (`Reach` in `web.rs`, `net.rs` in the saver,
+   `_only_there` in the Python service). Only the dropped link itself may be there.
+5. Not a video: `page.rs` saves the page: `dom_smoothie` finds the article, the core keeps it as a list of blocks
    `[{t: h|p|img|quote|list|code, …}]` with its pictures, shown with the kit's own text styles. Other files are downloaded as files.
-5. It fails: `needs_sign_in` or `cannot_save`. The link, the picture and the note stay.
+6. It fails: `needs_sign_in` or `cannot_save`. The link, the picture and the note stay.
 
 **Sign-ins.** `flutter_inappwebview` on Android, iOS, macOS and Windows opens the site itself; its cookies go into a cookie file in the data
 folder, readable by the owner only, never synced, and out of backups. On Linux the person picks a browser they are signed in with, as
@@ -477,4 +487,5 @@ fingerprint, face, Windows Hello or a PIN (Argon2id, 5 tries, then waiting that 
 `<folder>/yfme-backup/`: `keys.json`, `log/<n>`, `files/<first two>/<name>`. A random backup key seals everything. That key is kept twice in
 `keys.json`: sealed by the password (Argon2id), and by twelve recovery words (`bip39`, 128 bits). Names are BLAKE3 with the backup key, so
 the disk shows nothing. Pieces already there are skipped. After writing, 1 in 50 pieces and the whole log are read back. A backup
-stopped halfway leaves the last good one usable: `head.json` is replaced last.
+stopped halfway leaves the last good one usable: `head.json` is replaced last. A file stays in it as long as a thing speaks of it, also when this device
+has it no more, and as long as this device does not know every change that is in there. So several devices can use one disk.

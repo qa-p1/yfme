@@ -84,7 +84,7 @@ impl Log {
         db.execute_batch(
             "PRAGMA auto_vacuum=INCREMENTAL;
              PRAGMA journal_mode=WAL;
-             PRAGMA synchronous=NORMAL;
+             PRAGMA synchronous=FULL;
              PRAGMA secure_delete=ON;
              PRAGMA cache_size=-16000;
              PRAGMA temp_store=MEMORY;
@@ -144,6 +144,11 @@ impl Log {
 
     pub(crate) fn lock(&self) -> MutexGuard<'_, Connection> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    #[doc(hidden)]
+    pub fn lock_for_tests(&self) -> MutexGuard<'_, Connection> {
+        self.lock()
     }
 
     /// Now, in milliseconds since 1970.
@@ -297,7 +302,14 @@ impl Log {
             let mut rows = q.query([])?;
             while rows.next()?.is_some() {}
         }
-        db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        drop(db);
+        self.write_back()
+    }
+
+    /// Until then the file still holds what was just taken out of it, names included.
+    pub(crate) fn write_back(&self) -> Result<()> {
+        self.lock()
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
         Ok(())
     }
 

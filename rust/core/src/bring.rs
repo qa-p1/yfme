@@ -1,7 +1,7 @@
 //! Bringing in what is elsewhere: chats exported from WhatsApp and Telegram, bookmarks, any folder, and what yfme
 //! itself took out. Dates are kept, the same thing brought in twice is there once, and one tap undoes all of it.
 use crate::engine::Engine;
-use crate::files::{safe_name, How, COPY_UP_TO};
+use crate::files::{free_name, safe_name, How, COPY_UP_TO};
 use crate::log::{new_id, DAY};
 use crate::thing::{
     first_link, host_of, is_reel, kind_of_file, looks_like_code, mime_of, only_link, FileRef,
@@ -514,6 +514,26 @@ fn any_folder(top: &Path) -> Result<Found> {
     Ok(out)
 }
 
+/// The fields that "Take everything out" writes. The file may come from anybody, so nothing else is taken from it.
+pub(crate) fn taken_out(k: &str) -> bool {
+    matches!(
+        k,
+        "text"
+            | "title"
+            | "note"
+            | "link"
+            | "said"
+            | "read"
+            | "facts"
+            | "place"
+            | "contact"
+            | "pinned"
+            | "starred"
+            | "remind"
+            | "page"
+    ) || ["tag/", "tick/", "p/", "say/"].iter().any(|p| k.starts_with(p)) && k.len() <= 200
+}
+
 /// What yfme took out: the same things with the same ids.
 fn own(v: &Value, dir: &Path) -> Found {
     let mut out = Found {
@@ -525,7 +545,13 @@ fn own(v: &Value, dir: &Path) -> Found {
             key: format!("id|{}", t["id"].as_str().unwrap_or("")),
             at: t["at"].as_u64().unwrap_or(0),
             kind: crate::thing::known_kind(t["kind"].as_str().unwrap_or("text")).into(),
-            more: t["f"].as_object().cloned().unwrap_or_default(),
+            more: t["f"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter(|(k, _)| taken_out(k))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
             ..Default::default()
         };
         for f in t["files"]
@@ -626,9 +652,13 @@ fn unzip(from: &Path, to: &Path) -> Result<()> {
         if f.is_dir() || !folder::good_path(&name) {
             continue;
         }
-        let p = to.join(name.split('/').map(safe_name).collect::<PathBuf>());
+        let mut p = to.join(name.split('/').map(safe_name).collect::<PathBuf>());
         if let Some(d) = p.parent() {
             std::fs::create_dir_all(d)?;
+            // Two names can become one here, as `a:b` and `a?b`, or on a disk that knows no capitals.
+            if let Some(n) = p.file_name() {
+                p = free_name(d, &n.to_string_lossy());
+            }
         }
         // Counted while it is written: what a zip says about itself may be a lie.
         let left = room.saturating_sub(all).saturating_sub(100_000_000);
@@ -730,7 +760,9 @@ impl Engine {
                     .map(|n| n.to_string_lossy().to_string())
                     .unwrap_or_default();
                 if p.is_dir() {
-                    match folder::pack(&self.files, p, &name, None, |_, _| {}) {
+                    // What was unpacked for this goes when it is done, so nothing may stay there.
+                    let how = take.then_some(How::Take);
+                    match folder::pack_as(&self.files, p, &name, None, how, |_, _| {}) {
                         Ok((t, g)) => files.push(FileRef {
                             role: "main".into(),
                             name,
@@ -763,10 +795,43 @@ impl Engine {
                     Err(_) => failed = true,
                 }
             }
-            if failed && files.is_empty() {
+            if failed {
                 bad += 1;
+            }
+            if failed && files.is_empty() {
                 continue;
             }
+            let mut it = it;
+            for text in [
+                Some(&mut it.text),
+                it.more.get_mut("text").and_then(|t| match t {
+                    Value::String(s) => Some(s),
+                    _ => None,
+                }),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if text.len() >= crate::log::VALUE_MAX - 100 {
+                    // Longer words are a file, as when they are dropped.
+                    let words = std::mem::take(text);
+                    let first: String = words.lines().next().unwrap_or("").chars().take(60).collect();
+                    let name = safe_name(&format!("{}.txt", first.trim()));
+                    let g = self.files.keep_bytes(words.trim_end().as_bytes(), &name)?;
+                    files.push(FileRef {
+                        role: "main".into(),
+                        mime: mime_of(&name).into(),
+                        name,
+                        root: g.root,
+                        size: g.size,
+                        ..Default::default()
+                    });
+                    it.kind = "file".into();
+                }
+            }
+            it.more.retain(|k, v| {
+                v.as_str() != Some("") && (k == "_coll" || v.to_string().len() <= crate::log::VALUE_MAX)
+            });
             add("kind", json!(it.kind));
             // A date that is missing or lies ahead becomes now.
             add("at", json!(if it.at == 0 || it.at > now { now } else { it.at }));
@@ -786,7 +851,7 @@ impl Engine {
             if !it.url.is_empty() {
                 add("link", json!({ "url": it.url, "host": host_of(&it.url) }));
             }
-            for t in &it.tags {
+            for t in it.tags.iter().filter(|t| t.len() < 190) {
                 add(&format!("tag/{t}"), json!(true));
             }
             for (k, v) in &it.more {
