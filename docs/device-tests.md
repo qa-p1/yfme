@@ -168,6 +168,11 @@ Look at: `ios/Shared/Words.swift`, `lib/system/plain_picture.dart`.
 
 1. Record a minute, switch the screen off for ten seconds of it. All of it is there. A call that comes in pauses it.
 2. The words of it can be searched after a while, without a network.
+3. Android 14 or later: start a voice note and throw it away at once, ten times in a row, also for the first time after the permission was given. yfme
+   does not end, and no notification stays.
+4. Android: swipe yfme away while it records. The notification stays with its clock, and a tap on it leads back to the note that still goes on.
+
+Look at: `Voice.kt`, `lib/system/recorder.dart`.
 
 ### 21. Writing with the phone's own keyboard
 
@@ -212,7 +217,11 @@ Look at: `lib/desk/`, `lib/system/windows.dart`.
 4. Dragging something of yfme over its own window and letting go there does nothing.
 5. Android tablet with another app beside yfme: hold a card for a moment and move on. It hangs on the finger with its name and can be dropped there. Hold
    without moving, or let go: what can be done with it opens, as on a phone. Hold a photo in the other app and drop it into yfme: Share opens with it.
-6. iPad the same way. The card lifts by itself. Hold without moving and let go: what can be done with it opens, once and not twice.
+6. iPad the same way. The card lifts by itself. Hold without moving and let go: what can be done with it opens, once and not twice. Do it once letting go
+   while the card still rises, and once two seconds later.
+7. What hangs on the finger on an iPad is the picture of the card, not an empty box. A link dropped into Notes and into a text field is its address.
+8. Into yfme on an iPad: a picture and marked words from Safari come as a picture and as words, a contact as a card, a video of 1 GB from Files whole. Drop
+   two things one after the other: Share asks about both. Go to another app and come back: it does not ask again. On an iPhone nothing lifts.
 
 Look at: `lib/desk/`, `lib/system/drag_out.dart`.
 

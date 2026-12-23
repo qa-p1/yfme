@@ -29,6 +29,8 @@ class AppDelegate: FlutterAppDelegate {
       error.pointee = e.localizedDescription as NSString
       return
     }
+    // A program that ended before it read all of it must not end yfme too.
+    _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
     DispatchQueue.global(qos: .userInitiated).async {
       try? pipe.fileHandleForWriting.write(contentsOf: Data(text.utf8))
       try? pipe.fileHandleForWriting.close()

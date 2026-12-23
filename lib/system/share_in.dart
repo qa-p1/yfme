@@ -65,7 +65,7 @@ class SharedItem {
 /// What came in one go.
 @immutable
 class Shared {
-  const Shared(this.items, {this.subject = '', this.problem, this.drop});
+  const Shared(this.items, {this.subject = '', this.problem, this.drop, this.box});
   final List<SharedItem> items;
 
   /// The title that some apps give along.
@@ -76,6 +76,9 @@ class Shared {
 
   /// What the person had chosen then.
   final Drop? drop;
+
+  /// The folder in the Inbox that it lies in. It stays there until it is kept or forgotten.
+  final String? box;
 
   Iterable<SharedItem> get files => items.where((i) => i.isFile);
 
@@ -124,7 +127,8 @@ String? linkIn(String text) {
 /// **The Inbox.** The iPhone's share sheet writes a folder for each share: the files first, `share.json` last, by renaming
 /// it. In it are the same `items` with `path` relative to the folder, and `keep: {note?, collections?, to?, remind?: {at, text}}` when
 /// the person pressed "Keep it" there. Then it is dropped without asking again. With `clip: true` it is what the person copied, handed
-/// over by the keyboard. The folder goes once the core has it.
+/// over by the keyboard. The folder goes once the core has it. Without `keep`, as what is dropped into an iPad's window, the page Share asks,
+/// about one after the other.
 ///
 /// Without an app group the share sheet opens `yfme://share?text=…`, which `links.dart` gives to [hand].
 class ShareIn {
@@ -239,6 +243,8 @@ class ShareIn {
   /// not work comes back to the page, so that nothing is lost.
   Future<String?> keep(Shared s, Drop d) async {
     if (now.value == s) now.value = null;
+    final box = s.box;
+    if (box != null) _keeping.add(box);
     final opened = <String>[];
     try {
       final files = <DropFile>[];
@@ -263,13 +269,15 @@ class ShareIn {
       }
       final id = await core.drop(d.copyWith(files: files));
       if (opened.isNotEmpty) unawaited(_close(id, opened));
+      if (box != null) unawaited(_taken(id, Directory(box)));
       return id;
     } on Object catch (e) {
       Log.error('what was shared could not be kept', e);
       final why = e is PlatformException
           ? AppFailure(e.code == 'disk_full' ? 'disk_full' : 'not_found')
           : failureOf(e);
-      offer(Shared(s.items, subject: s.subject, problem: why, drop: d));
+      _keeping.remove(box);
+      offer(Shared(s.items, subject: s.subject, problem: why, drop: d, box: box));
       return null;
     }
   }
@@ -305,6 +313,14 @@ class ShareIn {
         // It is only a copy in the cache, which the system clears too.
       }
     }
+    if (s.box case final box?) {
+      try {
+        await Directory(box).delete(recursive: true);
+      } on FileSystemException catch (e) {
+        Log.warn('the Inbox: ${e.runtimeType}');
+      }
+      unawaited(_next());
+    }
   }
 
   /// Closes the window over the other app. False when it is yfme itself.
@@ -319,6 +335,16 @@ class ShareIn {
 
   /// Takes what the iPhone's share sheet left in the Inbox. Call it when yfme comes to the front.
   Future<void> look() => _looking ??= _look().whenComplete(() => _looking = null);
+
+  /// Folders of the Inbox that the core takes in right now.
+  final _keeping = <String>{};
+  bool _closed = false;
+
+  /// The one that waited behind this one, after the page has had the time to close.
+  Future<void> _next() async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+    if (!_closed) await look();
+  }
 
   // Two that look at the same time would take the same thing twice.
   Future<void>? _looking;
@@ -345,6 +371,7 @@ class ShareIn {
   set inbox(String? at) => _inbox = at;
 
   Future<void> _box(Directory d, Map<String, Object?> j) async {
+    if (_keeping.contains(d.path)) return;
     final items = [
       for (final i in listOf(j['items'], object))
         SharedItem.of({
@@ -364,7 +391,9 @@ class ShareIn {
     }
     final keep = j['keep'];
     if (keep is! Map) {
-      offer(Shared(items, subject: str(j['subject'])));
+      // This is called each time yfme comes to the front, and the page may show this one, or another, already.
+      if (now.value != null) return;
+      offer(Shared(items, subject: str(j['subject']), box: d.path));
       return;
     }
     final k = object(keep);
@@ -378,22 +407,29 @@ class ShareIn {
         remind: k['remind'] is Map ? Remind.fromJson(object(k['remind'])) : null,
       ),
     );
-    await File(path.join(d.path, 'share.json')).delete();
-    // The core still reads the files. The folder goes when it has them.
-    unawaited(
-      Future<void>.delayed(const Duration(seconds: 1))
-          .then((_) async {
-            bool done() => !core.now.taking.containsKey(id);
-            if (!done()) await core.states.firstWhere((_) => done()).then((_) {}, onError: (_) {});
-            if (d.existsSync() && (await core.thing(id))?.saveState != 'failed') {
-              await d.delete(recursive: true);
-            }
-          })
-          .catchError((Object _) {}),
-    );
+    _keeping.add(d.path);
+    unawaited(_taken(id, d));
+  }
+
+  /// It is in the chat, so it is not taken again. The core still reads the files, and the folder goes when it has them.
+  Future<void> _taken(String id, Directory d) async {
+    try {
+      await File(path.join(d.path, 'share.json')).delete();
+      _keeping.remove(d.path);
+      _next().ignore();
+      await Future<void>.delayed(const Duration(seconds: 1));
+      bool done() => !core.now.taking.containsKey(id);
+      if (!done()) await core.states.firstWhere((_) => done()).then((_) {}, onError: (_) {});
+      if (d.existsSync() && (await core.thing(id))?.saveState != 'failed') {
+        await d.delete(recursive: true);
+      }
+    } on Object catch (e) {
+      Log.warn('the Inbox: ${e.runtimeType}');
+    }
   }
 
   void close() {
+    _closed = true;
     _handed.removeListener(_take);
     _life?.dispose();
     _came.close().ignore();

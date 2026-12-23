@@ -192,5 +192,48 @@ void main() {
       expect(Directory('${box.path}/3').existsSync(), isTrue);
       expect(Directory('${box.path}/4').existsSync(), isTrue);
     });
+
+    test('what was dropped into the window is asked about once, and one after the other', () async {
+      final box = Directory.systemTemp.createTempSync('yfme-inbox');
+      addTearDown(() => box.existsSync() ? box.deleteSync(recursive: true) : null);
+      for (final n in ['1', '2', '3']) {
+        final d = Directory('${box.path}/$n')..createSync();
+        File('${d.path}/0.jpg').writeAsStringSync('x');
+        File('${d.path}/share.json').writeAsStringSync(
+          jsonEncode({
+            'items': [
+              {'path': '0.jpg', 'name': '$n.jpg'},
+            ],
+          }),
+        );
+      }
+      into.inbox = box.path;
+      final came = <String>[];
+      final sub = into.came.listen((s) => came.add(s.items.single.fileName));
+      addTearDown(sub.cancel);
+      String now() => into.now.value!.items.single.fileName;
+      Future<void> moment() => Future<void>.delayed(const Duration(milliseconds: 1300));
+
+      await into.look();
+      await into.look(); // coming to the front again
+      expect(came, ['1.jpg']);
+      expect(now(), '1.jpg');
+
+      // What did not work is asked again, and is still the same one.
+      core.fails = const AppFailure('disk_full');
+      expect(await into.keep(into.now.value!, ShareIn.take(into.now.value!.items)), isNull);
+      expect((now(), into.now.value!.problem!.code), ('1.jpg', 'disk_full'));
+      core.fails = null;
+      expect(await into.keep(into.now.value!, ShareIn.take(into.now.value!.items)), isNotNull);
+      await moment();
+      expect(Directory('${box.path}/1').existsSync(), isFalse);
+
+      expect(now(), '2.jpg');
+      await into.forget(into.now.value!);
+      expect(Directory('${box.path}/2').existsSync(), isFalse);
+      await moment();
+      expect((now(), core.drops.length), ('3.jpg', 1));
+      expect(came, ['1.jpg', '1.jpg', '2.jpg', '3.jpg']);
+    });
   });
 }
