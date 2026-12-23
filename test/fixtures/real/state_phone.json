@@ -1,0 +1,263 @@
+{
+  "backup": null,
+  "clip": {
+    "at": 1797982632261,
+    "by": "pc",
+    "clip": "text",
+    "colour": null,
+    "order": 0,
+    "problem": null,
+    "text": "pinecone-742",
+    "thing": "copy"
+  },
+  "counts": {
+    "collections": 1,
+    "hidden": 1,
+    "kinds": {
+      "clip": 1,
+      "code": 1,
+      "contact": 1,
+      "event": 4,
+      "file": 2,
+      "folder": 1,
+      "link": 2,
+      "list": 1,
+      "note": 2,
+      "photo": 2,
+      "place": 1,
+      "reel": 2,
+      "sum": 1,
+      "text": 3,
+      "voice": 1
+    },
+    "reminders": 4,
+    "removed": 1,
+    "things": 24,
+    "versions": 1
+  },
+  "devices": [
+    {
+      "bytes": 0,
+      "checked": 1797982632798,
+      "clock": -1,
+      "home": false,
+      "id": "pc",
+      "keep": {
+        "limit": 0,
+        "mode": "small",
+        "up_to": 52428800
+      },
+      "kind": "linux",
+      "name": "Desk PC",
+      "seen": 1797982632911,
+      "things": 0,
+      "waiting": 0,
+      "wants": {
+        "files": false
+      },
+      "way": "nearby"
+    }
+  ],
+  "gift": null,
+  "jobs": {
+    "meaning": {
+      "busy": false,
+      "getting": false,
+      "here": 0,
+      "on": false,
+      "problem": null,
+      "size": 135137323
+    },
+    "picture": {
+      "busy": false,
+      "getting": false,
+      "here": 0,
+      "on": false,
+      "problem": null,
+      "size": 154943787
+    },
+    "speech": {
+      "busy": false,
+      "getting": false,
+      "here": 0,
+      "on": false,
+      "problem": null,
+      "size": 59707625
+    },
+    "words": {
+      "busy": false,
+      "getting": false,
+      "here": 0,
+      "on": false,
+      "problem": null,
+      "size": 0
+    }
+  },
+  "lock": {
+    "open": true,
+    "pin": true,
+    "wait": 0
+  },
+  "me": {
+    "bytes": 0,
+    "checked": null,
+    "clock": 0,
+    "home": false,
+    "id": "phone",
+    "keep": {
+      "limit": 0,
+      "mode": "small",
+      "up_to": 52428800
+    },
+    "kind": "android",
+    "name": "My phone",
+    "seen": null,
+    "things": 0,
+    "waiting": 0,
+    "wants": {},
+    "way": "none"
+  },
+  "nearby": [],
+  "offer": null,
+  "paused": false,
+  "problem": null,
+  "settings": {
+    "albums": [],
+    "away": false,
+    "background": true,
+    "backup_seen": 1797982632777,
+    "big_from": 52428800,
+    "big_on_wifi": true,
+    "blur": true,
+    "bring_back_old": true,
+    "bubble": false,
+    "clip_days": 30,
+    "clip_ignore": [],
+    "clip_lines": true,
+    "clip_skip_secrets": true,
+    "clip_watch": true,
+    "codes_after": 60,
+    "codes_to_pc": false,
+    "files_dir": "/data/files",
+    "first_done": [],
+    "haptics": true,
+    "keep": {},
+    "lock": false,
+    "lock_after": 60,
+    "look": "system",
+    "low_battery": 20,
+    "meaning": false,
+    "old_devices": [],
+    "pause_low_battery": true,
+    "picture": false,
+    "places": [],
+    "plugins": {},
+    "rates": null,
+    "relay": "",
+    "save_captions": true,
+    "save_video": true,
+    "searches": [],
+    "set_up": true,
+    "shortcuts": {
+      "picker": "Ctrl+Shift+V",
+      "popup": "Ctrl+Shift+Y",
+      "shot": "Ctrl+Shift+S"
+    },
+    "sound_only": false,
+    "speech": false,
+    "start_with_system": false,
+    "text_size": 1.0,
+    "tray_hint": true,
+    "video_size": "1080",
+    "watched": [],
+    "week_start": null,
+    "words": false
+  },
+  "taking": {},
+  "transfers": [
+    {
+      "done": 9319,
+      "files": 1,
+      "from": "pc",
+      "id": "photo",
+      "size": 9319,
+      "speed": 0,
+      "state": "done",
+      "thing": "photo",
+      "title": "Kitchen.png",
+      "way": "nearby"
+    },
+    {
+      "done": 90005,
+      "files": 2,
+      "from": "pc",
+      "id": "folder",
+      "size": 90005,
+      "speed": 0,
+      "state": "done",
+      "thing": "folder",
+      "title": "Studio",
+      "way": "nearby"
+    },
+    {
+      "done": 9051,
+      "files": 1,
+      "from": "pc",
+      "id": "pdf",
+      "size": 9051,
+      "speed": 0,
+      "state": "done",
+      "thing": "pdf",
+      "title": "Lease.pdf",
+      "way": "nearby"
+    },
+    {
+      "done": 96044,
+      "files": 1,
+      "from": "pc",
+      "id": "voice",
+      "size": 96044,
+      "speed": 0,
+      "state": "done",
+      "thing": "voice",
+      "title": "Voice.wav",
+      "way": "nearby"
+    },
+    {
+      "done": 65,
+      "files": 1,
+      "from": "pc",
+      "id": "page",
+      "size": 65,
+      "speed": 0,
+      "state": "done",
+      "thing": "page",
+      "title": "A tiny cabin",
+      "way": "nearby"
+    },
+    {
+      "done": 38029,
+      "files": 2,
+      "from": "pc",
+      "id": "photos",
+      "size": 38029,
+      "speed": 0,
+      "state": "done",
+      "thing": "photos",
+      "title": "Garden.png",
+      "way": "nearby"
+    },
+    {
+      "done": 0,
+      "files": 0,
+      "id": "save/failed",
+      "problem": "needs_sign_in",
+      "size": 0,
+      "speed": 0,
+      "state": "failed",
+      "thing": "failed",
+      "title": "instagram.com",
+      "way": "none"
+    }
+  ]
+}

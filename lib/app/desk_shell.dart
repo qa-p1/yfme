@@ -99,7 +99,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       case OpenWindow(window: 'shot'):
         _shoot().ignore();
       // Another device rings this one, opens a thing here or wants its chat to join: that has to be seen.
-      case OpenWindow() || OpenThing() || RingRequest() || PairAsk():
+      case OpenWindow() || OpenThing() || OpenLink() || OpenFiles() || RingRequest() || PairAsk():
         _main();
       default:
         break;

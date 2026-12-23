@@ -36,6 +36,16 @@ class _VoiceRecordState extends ConsumerState<VoiceRecord> {
   StreamSubscription<double>? _loud;
   Timer? _clock;
   DateTime _since = Clock.now();
+
+  /// The recording as far as it goes, when its words are read meanwhile.
+  String? _file;
+  Timer? _ear;
+  bool _hearing = false;
+
+  /// What was understood for good, what may still change, and from where on that is.
+  String _sure = '';
+  String _maybe = '';
+  int _from = 0;
   _How _how = _How.waiting;
 
   bool get _has => _how == _How.on || _how == _How.paused;
@@ -52,6 +62,7 @@ class _VoiceRecordState extends ConsumerState<VoiceRecord> {
     if (_has) _save(_core, (file) => _next.on(_drop(file)), _recorder).ignore();
     _loud?.cancel().ignore();
     _clock?.cancel();
+    _ear?.cancel();
     super.dispose();
   }
 
@@ -82,7 +93,7 @@ class _VoiceRecordState extends ConsumerState<VoiceRecord> {
         );
         if (!go || !mounted) return;
       }
-      await _recorder.start();
+      _file = await _recorder.start(plain: _words(ref.read(coreProvider).now));
     } on Object catch (e) {
       if (mounted) showFailure(context, e);
       return;
@@ -103,6 +114,47 @@ class _VoiceRecordState extends ConsumerState<VoiceRecord> {
       });
     });
     _clock = Timer.periodic(const Duration(milliseconds: 250), (_) => setState(() {}));
+    if (_file != null) _ear = Timer.periodic(const Duration(seconds: 3), (_) => _hear().ignore());
+  }
+
+  static bool _words(CoreState s) => s.on('speech') && s.job('speech').ready;
+
+  /// Reads the words that came since the last look. The newest sentence is read again until another one follows it.
+  Future<void> _hear() async {
+    final file = _file;
+    if (_hearing || file == null || _how != _How.on) return;
+    _hearing = true;
+    try {
+      final got = await _core.ask(Ask('hear', {'path': file, 'from': _from}));
+      final said = listOf(got['said'], (x) => Said.fromJson(object(x)));
+      final until = whole(got['until']);
+      if (!mounted || _file == null) return;
+      final open = said.isNotEmpty && until - _from < 25000 ? 1 : 0;
+      setState(() {
+        for (final s in said.take(said.length - open)) {
+          _sure = '$_sure ${s.text}'.trim();
+        }
+        _maybe = open == 0 ? '' : said.last.text;
+        if (open == 0) {
+          _from = until;
+        } else if (said.length > 1) {
+          _from = said.last.ms;
+        }
+      });
+    } on AppFailure catch (e) {
+      // They come when the recording is kept.
+      if (e.code != 'not_found') _file = null;
+    } finally {
+      _hearing = false;
+    }
+  }
+
+  /// The end of what was said, as much as there is room for.
+  String get _heard {
+    final all = '$_sure $_maybe'.trim();
+    if (all.length < 180) return all;
+    final cut = all.substring(all.length - 170);
+    return '… ${cut.substring(cut.indexOf(' ') + 1)}';
   }
 
   Future<void> _pause() async {
@@ -118,6 +170,8 @@ class _VoiceRecordState extends ConsumerState<VoiceRecord> {
     _loud = null;
     _clock?.cancel();
     _clock = null;
+    _ear?.cancel();
+    _file = null;
   }
 
   Future<void> _keep() async {
@@ -188,7 +242,7 @@ class _VoiceRecordState extends ConsumerState<VoiceRecord> {
   @override
   Widget build(BuildContext context) {
     final p = context.yf;
-    final (words, me) = ref.now((s) => (s.on('speech') && s.job('speech').ready, s.me));
+    final (words, me) = ref.now((s) => (_words(s), s.me));
     final quiet = _bars - _levels.length;
     return PopScope(
       canPop: !_has,
@@ -202,7 +256,8 @@ class _VoiceRecordState extends ConsumerState<VoiceRecord> {
         words: Text(
           switch (_how) {
             _How.waiting => 'Tap the microphone and speak',
-            _How.on => words ? 'The words come when you stop' : 'Listening',
+            _How.on || _How.paused when _heard.isNotEmpty => _heard,
+            _How.on => 'Listening',
             _How.paused => 'Paused',
             _How.keeping => 'Keeping it',
           },

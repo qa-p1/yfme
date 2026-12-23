@@ -62,11 +62,31 @@ pub struct Want {
     pub tapped: bool,
     /// Also over a relay, whatever its size.
     pub anyway: bool,
+    /// One file out of a folder, asked for without the rest.
+    pub alone: bool,
+}
+
+impl Want {
+    /// The line on the Transfers page that it belongs to: its thing, or `<thing>/<path>` for a file asked for alone.
+    pub fn line(&self) -> String {
+        match self.name.split_once('/').filter(|_| self.alone) {
+            Some((_, p)) => format!("{}/{p}", self.thing),
+            None => self.thing.clone(),
+        }
+    }
 }
 
 /// The conditions that make this device want a thing's files, as SQL over `things t`.
 fn policy(k: &Keep, now: u64) -> String {
-    let own = "(t.to_ IS NULL OR t.to_=?1)";
+    // What the person said does not go to this device: `wants/photos` and `wants/files`.
+    let no = |what: &str| {
+        format!("EXISTS(SELECT 1 FROM fields w WHERE w.item='device:'||?1 AND w.field='wants/{what}' AND w.value='false')")
+    };
+    let own = &format!(
+        "(t.to_ IS NULL OR t.to_=?1) AND NOT (t.kind IN ('photo','video','reel') AND {}) AND NOT (t.kind IN ('file','folder','scan','sound') AND {})",
+        no("photos"),
+        no("files")
+    );
     let pinned = "EXISTS(SELECT 1 FROM marks m JOIN fields c ON c.item='coll:'||substr(m.mark,4) AND c.field='keep_here/'||?1
                   AND c.value='true' WHERE m.item=t.id AND m.mark LIKE 'in/%')";
     let small = format!("t.size<={}", k.up_to);
@@ -140,10 +160,26 @@ pub fn wanted(files: &Files, k: &Keep, max: usize) -> Result<Vec<Want>> {
     let log = &files.log;
     let mut out: Vec<Want> = vec![];
     let mut seen: HashSet<String> = HashSet::new();
+    let mut alone: HashSet<String> = HashSet::new();
+    let taps: Vec<(String, bool)> = {
+        let db = log.lock();
+        let mut q = db.prepare_cached("SELECT root, anyway FROM wants ORDER BY at DESC, root")?;
+        let it = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        it.collect::<rusqlite::Result<_>>()?
+    };
+    let mut asked = vec![];
+    for (root, anyway) in taps {
+        let r = about(log, &root)?;
+        if r.as_ref().is_some_and(|r| r.role == "in") {
+            alone.insert(root.clone());
+        }
+        asked.push((root, anyway, r));
+    }
     let mut push = |out: &mut Vec<Want>, r: Row, tapped: bool, anyway: bool| -> Result<()> {
         if out.len() < max && seen.insert(r.root.clone()) {
             let name = named(log, &r)?;
             out.push(Want {
+                alone: alone.contains(&r.root),
                 root: r.root,
                 size: r.size,
                 name,
@@ -156,17 +192,11 @@ pub fn wanted(files: &Files, k: &Keep, max: usize) -> Result<Vec<Want>> {
         }
         Ok(())
     };
-    let taps: Vec<(String, bool)> = {
-        let db = log.lock();
-        let mut q = db.prepare_cached("SELECT root, anyway FROM wants ORDER BY at DESC, root")?;
-        let it = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        it.collect::<rusqlite::Result<_>>()?
-    };
-    for (root, anyway) in taps {
+    for (root, anyway, r) in asked {
         let mut left = 0;
         if !files.whole(&root)? {
             left += 1;
-            if let Some(r) = about(log, &root)? {
+            if let Some(r) = r {
                 push(&mut out, r, true, anyway)?;
             }
         } else {
@@ -249,6 +279,7 @@ pub fn want(files: &Files, root: &str) -> Result<Option<Want>> {
     };
     let name = named(&files.log, &r)?;
     Ok(Some(Want {
+        alone: r.role == "in",
         root: r.root,
         size: r.size,
         name,
@@ -385,6 +416,39 @@ pub fn count(files: &Files, thing: &str) -> Result<bool> {
     Ok(true)
 }
 
+/// The files of a thing that a person counts, without small pictures and lists.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Sum {
+    pub files: u64,
+    pub size: u64,
+    /// How much of it is here.
+    pub bytes: u64,
+}
+
+pub fn sum(files: &Files, thing: &str) -> Result<Sum> {
+    let db = files.log.lock();
+    let one = "COALESCE(CASE WHEN f.whole=1 THEN f.size ELSE MIN(f.size, 4194304*(SELECT COUNT(*) FROM pieces p WHERE p.root=f.root)) END, 0)";
+    let mut out = Sum::default();
+    for sql in [
+        format!(
+            "SELECT COUNT(*), COALESCE(SUM(r.size),0), COALESCE(SUM({one}),0) FROM roots r LEFT JOIN files f ON f.root=r.root
+               WHERE r.item=?1 AND r.tree=0 AND r.role NOT IN ('thumb','ver')"
+        ),
+        format!(
+            "SELECT COUNT(*), COALESCE(SUM(e.size),0), COALESCE(SUM({one}),0) FROM roots r JOIN trees e ON e.tree=r.root
+               LEFT JOIN files f ON f.root=e.root WHERE r.item=?1 AND r.role<>'ver'"
+        ),
+    ] {
+        let x: (u64, u64, u64) =
+            db.prepare_cached(&sql)?
+                .query_row([thing], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        out.files += x.0;
+        out.size += x.1;
+        out.bytes += x.2;
+    }
+    Ok(out)
+}
+
 /// How much of a thing is on this device, and as a part of 1. None: it has no files.
 pub fn here(files: &Files, thing: &str) -> Result<(Option<On>, f64)> {
     let db = files.log.lock();
@@ -483,6 +547,17 @@ pub fn vouch(files: &Files, root: &str, them: &str) -> Result<bool> {
     Ok(ok)
 }
 
+/// Files of yfme's own here that nobody read again for a week, the oldest first.
+pub fn to_check(files: &Files) -> Result<Vec<String>> {
+    let before = files.log.now().saturating_sub(FRESH);
+    let db = files.log.lock();
+    let mut q = db.prepare_cached(
+        "SELECT root FROM files WHERE whole=1 AND stays=0 AND checked<?1 ORDER BY checked LIMIT 5000",
+    )?;
+    let rows = q.query_map([before], |r| r.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 /// Before the question is answered: a copy that was not looked at for a week is read again.
 pub fn fresh(files: &Files, root: &str) -> Result<bool> {
     match files.known(root)? {
@@ -507,7 +582,8 @@ pub fn sweep(files: &Files) -> Result<u64> {
     files.stray()?;
     let db = files.log.lock();
     db.execute(
-        "DELETE FROM trees WHERE NOT EXISTS(SELECT 1 FROM roots r WHERE r.root=trees.tree)",
+        "DELETE FROM trees WHERE NOT EXISTS(SELECT 1 FROM roots r WHERE r.root=trees.tree)
+           AND NOT EXISTS(SELECT 1 FROM fresh n WHERE n.root=trees.tree)",
         [],
     )?;
     db.execute("DELETE FROM wants WHERE NOT EXISTS(SELECT 1 FROM roots r WHERE r.root=wants.root) AND NOT EXISTS(SELECT 1 FROM trees t WHERE t.root=wants.root)", [])?;
@@ -548,7 +624,23 @@ pub fn storage(files: &Files, k: &Keep) -> Result<Value> {
         [],
         |r| r.get(0),
     )?;
+    // What lies in the whole chat, wherever it is: every file once.
+    let mut all_kinds: HashMap<String, u64> = HashMap::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    for r in rows(
+        log,
+        "SELECT r.root, r.size, t.kind, '', 0 FROM roots r JOIN things t ON t.id=r.item WHERE t.kind<>''
+         UNION ALL
+         SELECT e.root, e.size, t.kind, '', 0 FROM trees e JOIN roots r ON r.root=e.tree JOIN things t ON t.id=r.item WHERE t.kind<>''",
+        [],
+    )? {
+        if seen.insert(r.root) {
+            *all_kinds.entry(r.thing).or_default() += r.size;
+        }
+    }
+    let all: u64 = all_kinds.values().sum();
     Ok(json!({
+        "all": all, "all_kinds": all_kinds,
         "used": used + pages, "files": used, "chat": pages, "could_go": free, "twice": twice,
         "kinds": kinds.into_iter().map(|(k, (n, b))| (k, json!({"n": n, "bytes": b}))).collect::<serde_json::Map<_, _>>(),
         "disk_free": crate::files::free_space(&files.dir()), "keep": k,

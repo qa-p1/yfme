@@ -124,7 +124,7 @@ class _Speed extends StatelessWidget {
 }
 
 /// A link being saved, not a file between two devices.
-bool _isSave(Transfer t) => t.id.startsWith('save/');
+bool _isSave(Transfer t) => t.saves;
 
 /// The icon of the thing behind a transfer.
 IconData _icon(WidgetRef ref, Transfer t) {
@@ -188,6 +188,8 @@ class _Going extends ConsumerWidget {
       constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .36),
       child: YfQuietButton(label: label, icon: icon, expand: false, onTap: onTap),
     );
+    // A site gives all of it or nothing: there is nothing to pause.
+    if (_isSave(t) && t.state != TransferState.failed) return const SizedBox.shrink();
     return switch (t.state) {
       TransferState.failed when t.why == 'needs_sign_in' => say(
         'Sign in',
@@ -221,6 +223,9 @@ class _Going extends ConsumerWidget {
   String _text(WidgetRef ref) {
     String name(String? id) => ref.now((s) => id == null || id == s.me.id ? '' : s.nameOf(id));
     final (to, from) = (name(t.to), name(t.from));
+    if (_isSave(t) && t.state == TransferState.moving) {
+      return t.size > 0 ? '${sayPart(t.part)} of ${sizeText(t.size)}' : 'Saving it';
+    }
     final size = sizeText(t.size);
     final where = to.isNotEmpty
         ? '$size to $to'
@@ -238,6 +243,7 @@ class _Going extends ConsumerWidget {
         return switch (t.why) {
           'wifi' => 'Waiting for Wi-Fi',
           'battery' => 'Waiting for the charger',
+          'held' => 'Paused on ${other.isEmpty ? 'the other device' : other}',
           'relay' => 'Waiting for a direct way. The public relay is slow for this.',
           'asleep' =>
             other.isEmpty ? 'Waiting for a device that has it' : 'Waiting for $other to wake',
@@ -246,7 +252,7 @@ class _Going extends ConsumerWidget {
       case TransferState.failed:
         return switch (t.why) {
           'needs_sign_in' => 'This one needs you to sign in. The link is safe.',
-          final why? => AppFailure(why).text,
+          final why? => (_isSave(t) ? AppFailure.saving(why) : AppFailure(why)).text,
           _ => const AppFailure('unknown').text,
         };
       case TransferState.done:

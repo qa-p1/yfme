@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
@@ -90,10 +88,8 @@ class InsideRow extends ConsumerWidget {
       final opener = ref.read(fileOpenerProvider);
       try {
         if (here) {
-          // With the whole folder here the file lies in it by its own name.
-          final folder = t.isHere ? await pathOf(core, t) : '';
-          final file = path.joinAll([folder, ...at.split('/')]);
-          if (folder.isNotEmpty && File(file).existsSync()) return await opener.open(file);
+          final got = await core.ask(Ask('file', {'thing': t.id, 'path': at}));
+          return await opener.open(str(got['path']));
         }
         await opener.link(core.file(str(e['root']), name));
       } on Object catch (x) {

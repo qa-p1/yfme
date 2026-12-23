@@ -16,7 +16,8 @@ abstract interface class Recorder {
   Future<bool> get allowed;
 
   /// Asks for the microphone if it was not allowed yet, then records. Throws `no_permission` when it is refused.
-  Future<void> start();
+  /// [plain] writes the sound so that its words can be read while it goes on, and gives the file.
+  Future<String?> start({bool plain = false});
   Future<void> pause();
   Future<void> resume();
 
@@ -51,6 +52,15 @@ class MicRecorder implements Recorder {
     audioInterruption: AudioInterruptionMode.pauseResume,
   );
 
+  /// 16,000 samples a second are what the words are read from; that is 2 MB for a minute.
+  static const _plain = RecordConfig(
+    encoder: AudioEncoder.wav,
+    sampleRate: 16000,
+    numChannels: 1,
+    noiseSuppress: true,
+    audioInterruption: AudioInterruptionMode.pauseResume,
+  );
+
   AudioRecorder get _mic => _audio ??= AudioRecorder();
 
   @override
@@ -60,26 +70,25 @@ class MicRecorder implements Recorder {
   Future<bool> get allowed => _mic.hasPermission(request: false);
 
   @override
-  Future<void> start() async {
+  Future<String?> start({bool plain = false}) async {
     final audio = _mic;
     if (!await audio.hasPermission()) throw const AppFailure('no_permission', why: 'microphone');
     try {
-      final aac = await audio.isEncoderSupported(AudioEncoder.aacLc);
+      final aac = !plain && await audio.isEncoderSupported(AudioEncoder.aacLc);
       final folder = await Directory(path.join((await getTemporaryDirectory()).path, 'yfme'))
           .create(recursive: true);
       final t = Clock.now();
       String two(int n) => '$n'.padLeft(2, '0');
       final name =
           'Voice ${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}.${two(t.minute)}.${two(t.second)}';
-      await audio.start(
-        aac ? _voice : _voice.copyWith(encoder: AudioEncoder.wav),
-        path: path.join(folder.path, '$name.${aac ? 'm4a' : 'wav'}'),
-      );
+      final file = path.join(folder.path, '$name.${aac ? 'm4a' : 'wav'}');
+      await audio.start(aac ? _voice : _plain, path: file);
       await _loud?.cancel();
       _loud = audio
           .onAmplitudeChanged(const Duration(milliseconds: 100))
           // From a whisper at -50 dB to as loud as it gets.
           .listen((a) => _levels.add(((a.current + 50) / 50).clamp(0.04, 1).toDouble()));
+      return plain ? file : null;
     } on Object catch (e) {
       Log.error('the microphone did not start', e);
       throw const AppFailure('not_supported', why: 'microphone');

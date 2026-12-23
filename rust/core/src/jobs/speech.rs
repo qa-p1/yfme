@@ -162,54 +162,140 @@ impl Ear {
             if stop.load(Ordering::Relaxed) {
                 return Err(CoreError::Refused("stopped"));
             }
-            let loud = s.iter().map(|x| x * x).sum::<f32>() / s.len().max(1) as f32;
-            if loud > 0.000_001 {
-                let mut st = self.c.create_state().map_err(odd)?;
-                let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-                let threads = std::thread::available_parallelism()
-                    .map(|n| n.get())
-                    .unwrap_or(2)
-                    .clamp(1, 4) as i32;
-                p.set_n_threads(threads);
-                p.set_print_progress(false);
-                p.set_print_realtime(false);
-                p.set_print_special(false);
-                p.set_print_timestamps(false);
-                p.set_suppress_blank(true);
-                p.set_suppress_nst(true);
-                p.set_language(Some(lang.as_deref().unwrap_or("auto")));
-                let halt = stop.clone();
-                p.set_abort_callback_safe(move || halt.load(Ordering::Relaxed));
-                // Less than a second is filled up with silence, which it needs.
-                let mut pcm = s.to_vec();
-                pcm.resize(pcm.len().max(RATE + RATE / 10), 0.0);
-                st.full(p, &pcm).map_err(|e| {
-                    if stop.load(Ordering::Relaxed) {
-                        CoreError::Refused("stopped")
-                    } else {
-                        odd(e)
-                    }
-                })?;
-                if lang.is_none() {
-                    lang = whisper_rs::get_lang_str(st.full_lang_id_from_state()).map(str::to_string);
-                }
-                for g in st.as_iter() {
-                    let text = g.to_str_lossy().map(|t| t.trim().to_string()).unwrap_or_default();
-                    if g.no_speech_probability() > 0.6 || !word(&text) {
-                        continue;
-                    }
-                    let ms = from + g.start_timestamp().max(0) as u64 * 10;
-                    if ms < from + s.len() as u64 * 1000 / RATE as u64 {
-                        out.push(Said { ms, text });
-                    }
-                }
-            }
+            self.part(s, from, &mut lang, stop, &mut out)?;
             from += s.len() as u64 * 1000 / RATE as u64;
             said(from as f32);
             Ok(true)
         })?;
         Ok(tidy(out))
     }
+
+    /// The words of up to half a minute of sound that begins at `from` milliseconds.
+    fn part(
+        &self,
+        s: &[f32],
+        from: u64,
+        lang: &mut Option<String>,
+        stop: &Arc<AtomicBool>,
+        out: &mut Vec<Said>,
+    ) -> Result<()> {
+        let loud = s.iter().map(|x| x * x).sum::<f32>() / s.len().max(1) as f32;
+        if loud > 0.000_001 {
+            let mut st = self.c.create_state().map_err(odd)?;
+            let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+            let threads = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(2)
+                .clamp(1, 4) as i32;
+            p.set_n_threads(threads);
+            p.set_print_progress(false);
+            p.set_print_realtime(false);
+            p.set_print_special(false);
+            p.set_print_timestamps(false);
+            p.set_suppress_blank(true);
+            p.set_suppress_nst(true);
+            p.set_language(Some(lang.as_deref().unwrap_or("auto")));
+            let halt = stop.clone();
+            p.set_abort_callback_safe(move || halt.load(Ordering::Relaxed));
+            // Less than a second is filled up with silence, which it needs.
+            let mut pcm = s.to_vec();
+            pcm.resize(pcm.len().max(RATE + RATE / 10), 0.0);
+            st.full(p, &pcm).map_err(|e| {
+                if stop.load(Ordering::Relaxed) {
+                    CoreError::Refused("stopped")
+                } else {
+                    odd(e)
+                }
+            })?;
+            if lang.is_none() {
+                *lang = whisper_rs::get_lang_str(st.full_lang_id_from_state()).map(str::to_string);
+            }
+            for g in st.as_iter() {
+                let text = g.to_str_lossy().map(|t| t.trim().to_string()).unwrap_or_default();
+                if g.no_speech_probability() > 0.6 || !word(&text) {
+                    continue;
+                }
+                let ms = from + g.start_timestamp().max(0) as u64 * 10;
+                if ms < from + s.len() as u64 * 1000 / RATE as u64 {
+                    out.push(Said { ms, text });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The words of samples that are here already, as of a recording that goes on.
+    pub fn hear_samples(&self, pcm: &[f32], stop: &Arc<AtomicBool>) -> Result<Vec<Said>> {
+        let (mut out, mut lang) = (vec![], None);
+        for (n, s) in pcm.chunks(RATE * 30).enumerate() {
+            self.part(s, n as u64 * 30_000, &mut lang, stop, &mut out)?;
+        }
+        Ok(tidy(out))
+    }
+}
+
+/// The sound of a WAV file that is still being written, from `from` milliseconds, and how long it is so far. What its
+/// head says about its length is not true yet, so it is not asked.
+pub fn so_far(path: &Path, from: u64) -> Result<(Vec<f32>, u64)> {
+    use std::io::{Read, Seek, SeekFrom};
+    let no = || CoreError::NotSupported("sound");
+    let mut f = std::fs::File::open(path)?;
+    let mut h = [0u8; 12];
+    f.read_exact(&mut h).map_err(|_| no())?;
+    if &h[..4] != b"RIFF" || &h[8..] != b"WAVE" {
+        return Err(no());
+    }
+    let (mut rate, mut channels) = (0u32, 0u16);
+    let start = loop {
+        let mut c = [0u8; 8];
+        f.read_exact(&mut c).map_err(|_| no())?;
+        let n = u32::from_le_bytes([c[4], c[5], c[6], c[7]]);
+        if &c[..4] == b"data" {
+            break f.stream_position()?;
+        }
+        if &c[..4] == b"fmt " {
+            let mut b = vec![0u8; n.clamp(16, 200) as usize];
+            f.read_exact(&mut b).map_err(|_| no())?;
+            channels = u16::from_le_bytes([b[2], b[3]]);
+            rate = u32::from_le_bytes([b[4], b[5], b[6], b[7]]);
+            if u16::from_le_bytes([b[14], b[15]]) != 16 {
+                return Err(no());
+            }
+        } else {
+            f.seek(SeekFrom::Current(n as i64))?;
+        }
+    };
+    if rate == 0 || channels == 0 {
+        return Err(no());
+    }
+    let frame = channels as u64 * 2;
+    let end = f.metadata()?.len();
+    let until = end.saturating_sub(start) / frame * 1000 / rate as u64;
+    // At most ten minutes at once: more is not waited for on a page.
+    let at = from.max(until.saturating_sub(600_000)) * rate as u64 / 1000 * frame;
+    f.seek(SeekFrom::Start(start + at))?;
+    let mut b = vec![];
+    f.read_to_end(&mut b)?;
+    let mono: Vec<f32> = b
+        .chunks_exact(frame as usize)
+        .map(|c| {
+            c.chunks_exact(2)
+                .map(|x| i16::from_le_bytes([x[0], x[1]]) as f32 / 32768.0)
+                .sum::<f32>()
+                / channels as f32
+        })
+        .collect();
+    let step = rate as f64 / RATE as f64;
+    let n = (mono.len() as f64 / step) as usize;
+    let out = (0..n)
+        .map(|i| {
+            let a = (i as f64 * step) as usize;
+            let z = (((i + 1) as f64 * step) as usize).clamp(a + 1, mono.len().max(a + 1));
+            let part = &mono[a.min(mono.len())..z.min(mono.len())];
+            part.iter().sum::<f32>() / part.len().max(1) as f32
+        })
+        .collect();
+    Ok((out, until))
 }
 
 /// `[Music]`, `(applause)` and lone signs are not words.
@@ -282,7 +368,17 @@ mod tests {
                 "{w:?} {ms}"
             );
         }
+        // A recording that goes on: its head says nothing about its length yet.
+        let p = d.path().join("goes_on.wav");
+        tone(&p, 3.0, 48_000, 440.0, 0.5);
+        let mut b = std::fs::read(&p).unwrap();
+        b[40..44].copy_from_slice(&[0; 4]);
+        std::fs::write(&p, &b).unwrap();
+        let (all, until) = so_far(&p, 0).unwrap();
+        assert_eq!((all.len(), until), (3 * RATE, 3000));
+        assert_eq!(so_far(&p, 2000).unwrap().0.len(), RATE);
         std::fs::write(d.path().join("x.mp3"), "nothing").unwrap();
+        assert!(so_far(&d.path().join("x.mp3"), 0).is_err());
         assert!(decode(&d.path().join("x.mp3"), |_| Ok(true)).is_err());
     }
 

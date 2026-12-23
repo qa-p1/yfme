@@ -34,10 +34,11 @@ class FakeRecorder implements Recorder {
   Stream<double> get levels => _levels.stream;
 
   @override
-  Future<void> start() async {
+  Future<String?> start({bool plain = false}) async {
     if (refuses) throw const AppFailure('no_permission');
     may = true;
     did.add('start');
+    return plain ? '/tmp/Voice.wav' : null;
   }
 
   @override

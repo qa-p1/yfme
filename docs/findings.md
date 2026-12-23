@@ -47,6 +47,21 @@ the spec's platform tables.
 - `pro_video_editor` 2.65 needs Xcode 26 to build for iOS and macOS.
 - The lint of `camera_android_camerax` falls over a bug of its own in release builds, so the packages are not linted.
 
+- **Linux, serious:** `libflutter_linux_gtk.so` (debug, profile and release, 3.50.3) exports LLVM's `_Unwind_RaiseException` and nine others. The program names
+  it before `libgcc_s.so.1`, so every C++ exception in a plugin and every panic in Rust uses the wrong one and ends the app with
+  "terminate called recursively", also where it is caught. Seen with `flutter_secure_storage` on a desktop without a key service: yfme ended two
+  seconds after its start. The way out stands in `linux/runner/CMakeLists.txt`, before the libraries:
+  `target_link_options(${BINARY_NAME} PRIVATE "-Wl,--push-state,--no-as-needed" "-lgcc_s" "-Wl,--pop-state")`. Tried: `readelf -d` shows `libgcc_s.so.1` first, and the
+  same exceptions are caught.
+- **Linux, several windows on X11:** the GDK GLX context of the window that was drawn last stays current on the thread, and `eglMakeCurrent` of the next
+  Flutter engine is refused: "Failed to setup compositor shaders", and that window stays empty for good. `gdk_gl_context_clear_current()` right before
+  `WindowController.create` is enough.
+- `media_kit` sends mpv's complaints as `error`, also ones that stop nothing (no sound device).
+- `connectivity_plus` on Linux throws where nobody can catch it when there is no system bus.
+- `Future<Map>.timeout(onTimeout: () {})` behind a `FutureOr<void>` throws a `TypeError` at run time only.
+- `libmpv` is `.so.1` on Ubuntu 22.04 and `.so.2` on newer systems. The packages bring their own.
+- Android: the share sheet and the app take turns on one Flutter engine, so that one core runs.
+
 ## To prove first
 
 - iroh between two real networks, and an iPhone coming back from the background (L6).

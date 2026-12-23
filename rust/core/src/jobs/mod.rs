@@ -81,6 +81,12 @@ impl Jobs {
         self.wake.notify_one();
     }
 
+    /// A thing has another file now: what failed before may work.
+    pub fn again(&self, id: &str) {
+        held(&self.given_up).retain(|(_, i)| i != id);
+        self.poke();
+    }
+
     pub fn stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
         for s in held(&self.getting).values() {
@@ -262,6 +268,30 @@ impl Jobs {
                 words::forget();
             }
         }
+    }
+
+    /// The words of a recording that goes on, from `from` milliseconds. Gives how far it was heard.
+    pub fn hear_so_far(&self, core: &Engine, path: &std::path::Path, from: u64) -> Result<Value> {
+        if !self.is_on(core, "speech") {
+            return Err(CoreError::NoModel);
+        }
+        let (pcm, until) = speech::so_far(path, from)?;
+        let mut said = self.ear()?.hear_samples(&pcm, &self.stop)?;
+        for s in &mut said {
+            s.ms += from;
+        }
+        Ok(json!({ "said": said, "until": until }))
+    }
+
+    fn ear(&self) -> Result<Arc<speech::Ear>> {
+        let mut kept = held(&self.kept);
+        kept.used = Some(Instant::now());
+        if let Some(e) = &kept.ear {
+            return Ok(e.clone());
+        }
+        let e = Arc::new(speech::Ear::new(&self.models.path("speech.bin")?)?);
+        kept.ear = Some(e.clone());
+        Ok(e)
     }
 
     /// The newest thing that waits for a job which is on here.
@@ -466,18 +496,7 @@ impl Jobs {
             "speech" => {
                 let f = self.file_for(core, job, &t).ok_or(CoreError::Missing)?;
                 let k = core.files.known(&f.root)?.ok_or(CoreError::Missing)?;
-                let ear = {
-                    let mut kept = held(&self.kept);
-                    match &kept.ear {
-                        Some(e) => e.clone(),
-                        None => {
-                            let e = Arc::new(speech::Ear::new(&self.models.path("speech.bin")?)?);
-                            kept.ear = Some(e.clone());
-                            e
-                        }
-                    }
-                };
-                let said = ear.hear(&k.path, &self.stop, |_| {})?;
+                let said = self.ear()?.hear(&k.path, &self.stop, |_| {})?;
                 if said.is_empty() {
                     return done(vec![]);
                 }
@@ -568,6 +587,7 @@ impl Jobs {
         let Some(t) = core.log.thing(id)? else {
             return Err(CoreError::Missing);
         };
+        let lines = &words::in_rows(lines.to_vec(), 0.0)[..];
         let text = words::text_of(lines);
         let count = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).count();
         if t.yes("sealed") || count(&text) <= count(t.text("read")) {

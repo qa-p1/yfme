@@ -27,7 +27,8 @@ img{max-width:100%;max-height:420px;border-radius:14px;display:block;margin:6px 
 <script>
 const flat = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const words = t => flat([t.name, t.f.text, t.f.note, t.f.title, t.f.read, (t.f.link || {}).url, (t.f.link || {}).caption,
-  (t.f.said || []).map(s => s.text).join(' '), t.collections.join(' '), Object.keys(t.f).filter(k => k.startsWith('tag/')).join(' ')].join(' '));
+  (t.f.said || []).map(s => s.text).join(' '), t.collections.join(' '), ...Object.keys(t.f).filter(k => /^(p|say)\//.test(k)).map(k => typeof t.f[k] == 'string' ? t.f[k] : t.f[k].s || ''),
+  Object.keys(t.f).filter(k => k.startsWith('tag/')).join(' ')].join(' '));
 things.sort((a, b) => b.at - a.at).forEach(t => t.w = words(t));
 const all = document.getElementById('all'), q = document.getElementById('q');
 document.getElementById('n').textContent = things.length.toLocaleString() + ' things';
@@ -47,6 +48,8 @@ function more() {
       const a = make('a', f.path); a.href = at(f.path); c.append(a, make('br'));
     }
     if (t.f.note) c.append(make('p', t.f.note, 'soft'));
+    // What was written beside the paragraphs of a saved page, in their order.
+    for (const k of Object.keys(t.f).filter(k => k.startsWith('say/')).sort((a, b) => a.slice(4) - b.slice(4))) c.append(make('p', t.f[k], 'soft'));
     c.append(make('div', [new Date(t.at).toLocaleTimeString(undefined, { timeStyle: 'short' }), ...t.collections].join(' · '), 'soft'));
     all.append(c);
   }

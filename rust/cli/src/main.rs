@@ -82,10 +82,13 @@ enum What {
     Devices,
     /// Add this computer to a chat: with the link in another device's code, or show a code here.
     Pair { link: Option<String> },
-    /// Open a window of the app: `chat`, `picker`, `popup`, `shot`. For the shortcuts of your desktop.
+    /// Open a window of the app: `chat`, `picker`, `popup`, `shot`. For the shortcuts of your desktop. Or a `yfme:` link.
     Open {
         #[arg(default_value = "chat")]
         window: String,
+        /// Files for the page that asks where they should go.
+        #[arg(long, num_args = 1..)]
+        files: Vec<String>,
     },
 }
 
@@ -494,9 +497,9 @@ async fn run(core: &mut Core, what: What, json_out: bool) -> Result<(), String> 
             }
             return Err("old_code".into());
         }
-        What::Open { window } => match core {
+        What::Open { window, files } => match core {
             Core::Runs(l) => {
-                l.ask(&json!({ "open": window }))
+                l.ask(&json!({ "open": window, "paths": files }))
                     .await
                     .map_err(|e| e.code().to_string())??;
             }

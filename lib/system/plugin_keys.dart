@@ -72,6 +72,8 @@ class SafeKeys implements PluginKeys {
 
   @override
   Future<void> giveAll(CoreApi core) async {
+    // Opening the safe may ask for a password, so only who has plugins is asked.
+    if (listOf((await core.ask(const Ask('plugins')))['plugins'], object).isEmpty) return;
     for (final MapEntry(key: plugin, value: keys) in (await _all()).entries) {
       for (final MapEntry(key: name, :value) in object(keys).entries) {
         await core.run(PluginSecret(plugin, name, str(value)));

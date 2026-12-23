@@ -173,12 +173,72 @@ fn a_hundred_thousand_things_stay_fast() {
     let kind = time(&|| assert_eq!(l.things(&photos, None, 60).unwrap().things.len(), 60));
     let find = time(&|| assert!(!l.find_words("tomato", &Query::default(), 60).unwrap().is_empty()));
     let two = time(&|| assert!(!l.find_words("ren cab", &Query::default(), 60).unwrap().is_empty()));
+    // They run after every change, and nothing else gets at the chat meanwhile.
+    let count = time(&|| assert_eq!(l.counts().unwrap().things, 100_000));
+    println!("counts {count} ms");
+    assert!(count < 40 * slow, "{count}");
     println!("page {first} ms, next {next} ms, kind {kind} ms, find {find} ms, two words {two} ms");
     assert!(
         first < 10 * slow && next < 10 * slow && kind < 10 * slow,
         "{first} {next} {kind}"
     );
     assert!(find < 100 * slow && two < 100 * slow, "{find} {two}");
+}
+
+#[test]
+fn words_in_different_places_are_found_beside_very_many_with_one_of_them() {
+    let (l, _d) = log("a");
+    let mut batch = vec![];
+    let mut thing = |i: u64, title: &str, text: &str| {
+        let id = new_id();
+        for (f, v) in [
+            ("kind", json!("note")),
+            ("at", json!(1_700_000_000_000 + i * 60_000)),
+            ("title", json!(title)),
+            ("text", json!(text)),
+        ] {
+            batch.push((id.clone(), f.to_string(), v));
+        }
+        id
+    };
+    // The oldest, and its words are in a long text, so for each word alone thousands stand before it.
+    let long = format!("{} lodge {}", "so and so ".repeat(80), "and on ".repeat(80));
+    let old = thing(0, "Zermatt", &long);
+    for i in 1..25_000 {
+        thing(i, "", &format!("lodge {i}"));
+    }
+    l.set_all(&batch).unwrap();
+    for words in ["zermatt lodge", "lodge zermatt", "lod zer"] {
+        let hits = l.find_words(words, &Query::default(), 60).unwrap();
+        assert_eq!(hits.len(), 1, "{words}");
+        assert_eq!(
+            (hits[0].thing.id.as_str(), hits[0].matched.as_str()),
+            (old.as_str(), "Zermatt")
+        );
+    }
+    assert!(l
+        .find_words("zermatt lodge cellar", &Query::default(), 60)
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn what_was_sent_to_one_other_device_is_not_counted_here() {
+    let (l, _d) = log("a");
+    for to in [None, Some("a"), Some("b")] {
+        let id = new_id();
+        l.set(&id, "kind", json!("text")).unwrap();
+        if let Some(to) = to {
+            l.set(&id, "to", json!(to)).unwrap();
+        }
+    }
+    assert_eq!(l.counts().unwrap().things, 3); // this device sent them
+    let (b, c) = (log("b"), log("c"));
+    for x in [&b.0, &c.0] {
+        x.apply(&all_ops(&l)).unwrap();
+    }
+    assert_eq!(b.0.counts().unwrap().things, 2);
+    assert_eq!(c.0.counts().unwrap().things, 1);
 }
 
 fn files() -> (Files, TempDir) {
@@ -519,4 +579,73 @@ fn versions_of_a_note_and_going_back() {
     assert_eq!(l.versions(&id).unwrap()[0].text, "Sam has the keys.");
     let diff = yfme_core::versions::compare("a\nb\nc", "a\nc\nd");
     assert_eq!(diff.iter().map(|d| d.0).collect::<String>(), "=-=+");
+}
+
+#[test]
+fn a_file_that_is_being_taken_in_is_never_swept() {
+    let d = tempfile::tempdir().unwrap();
+    let l = Arc::new(Log::open(&d.path().join("yfme.db"), "a").unwrap());
+    let f = Files::new(l.clone(), d.path().join("files")).unwrap();
+    // A folder is packed, and its thing is told of it only afterwards. Somebody sweeps in between.
+    let top = d.path().join("Studio");
+    std::fs::create_dir(&top).unwrap();
+    std::fs::write(top.join("a.txt"), "one").unwrap();
+    std::fs::write(top.join("b.txt"), "two").unwrap();
+    let (tree, got) = yfme_core::folder::pack(&f, &top, "Studio", None, |_, _| {}).unwrap();
+    yfme_core::keep::sweep(&f).unwrap();
+    let t = drop_text(&l, "the folder", 1);
+    let files =
+        json!([{ "role": "main", "name": "Studio", "root": got.root, "size": got.size, "tree": true }]);
+    l.set(&t, "files", files).unwrap();
+    yfme_core::keep::sweep(&f).unwrap();
+    assert_eq!(yfme_core::keep::sum(&f, &t).unwrap().files, 2);
+    for e in &tree.files {
+        assert_eq!(f.piece(&e.root, 0).unwrap().len(), 3);
+    }
+    // Once nothing speaks of them they go at once.
+    l.set(&t, "files", json!(null)).unwrap();
+    yfme_core::keep::sweep(&f).unwrap();
+    assert!(tree.files.iter().all(|e| !f.whole(&e.root).unwrap()));
+}
+
+#[test]
+fn a_recording_taken_right_before_a_stop_is_not_lost() {
+    let d = tempfile::tempdir().unwrap();
+    let from = d.path().join("Voice.wav");
+    std::fs::write(&from, "what I said").unwrap();
+    let first = {
+        let l = Arc::new(Log::open(&d.path().join("yfme.db"), "a").unwrap());
+        let f = Files::new(l, d.path().join("files")).unwrap();
+        f.keep(&from, "Voice.wav", How::Take).unwrap()
+    };
+    assert!(!from.exists());
+    // yfme was stopped before the thing heard of the file. It takes it in once more.
+    let l = Arc::new(Log::open(&d.path().join("yfme.db"), "a").unwrap());
+    let f = Files::new(l, d.path().join("files")).unwrap();
+    f.mend().unwrap();
+    assert_eq!(f.keep(&from, "Voice.wav", How::Take).unwrap(), first);
+    assert_eq!(f.piece(&first.root, 0).unwrap(), b"what I said");
+}
+
+#[test]
+fn two_files_of_one_name_at_the_same_moment_stay_two() {
+    let d = tempfile::tempdir().unwrap();
+    let l = Arc::new(Log::open(&d.path().join("yfme.db"), "a").unwrap());
+    let f = Files::new(l, d.path().join("files")).unwrap();
+    let all: Vec<String> = std::thread::scope(|s| {
+        let jobs: Vec<_> = (0..40)
+            .map(|n| {
+                let f = &f;
+                s.spawn(move || {
+                    f.keep_bytes(format!("picture {n}").as_bytes(), "image.png")
+                        .unwrap()
+                        .root
+                })
+            })
+            .collect();
+        jobs.into_iter().map(|j| j.join().unwrap()).collect()
+    });
+    for (n, root) in all.iter().enumerate() {
+        assert_eq!(f.piece(root, 0).unwrap(), format!("picture {n}").as_bytes());
+    }
 }

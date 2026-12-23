@@ -410,7 +410,8 @@ class ThingBody extends StatelessWidget {
 Widget? _moveButton(ThingCard card) {
   final t = card.transfer;
   final act = card.on.pause;
-  if (t == null || act == null) return null;
+  // The saving of a link does not stop halfway.
+  if (t == null || act == null || t.saves) return null;
   return switch (t.state) {
     TransferState.moving => YfIconButton(icon: Ph.pause, label: 'Pause', onTap: () => act(t, true)),
     TransferState.paused => YfIconButton(icon: Ph.play, label: 'Go on', onTap: () => act(t, false)),
@@ -424,6 +425,8 @@ String? sayMove(Transfer t, CardDevices devices, {bool there = true}) {
   final to = t.to == null || t.to == devices.me ? '' : devices.name(t.to);
   final from = devices.name(t.from);
   final part = sayPart(t.part);
+  // A link: until its size is known "Saving it now" says it all.
+  if (t.saves && (t.size == 0 || t.state != TransferState.moving)) return null;
   final text = switch (t.state) {
     TransferState.moving => to.isEmpty ? '$part here' : '$part to $to',
     TransferState.paused => 'paused at $part',

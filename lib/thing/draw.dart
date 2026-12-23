@@ -13,7 +13,6 @@ import '../ui/say.dart';
 import '../ui/thing_picture.dart';
 import 'draw/board.dart';
 import 'draw/to_text.dart';
-import 'edit/frame.dart' show readAgain;
 import 'photo_view.dart' show Mark;
 
 /// A drawing: a new one, or one that is changed. Its lines lie in a file beside its picture.
@@ -159,7 +158,6 @@ class _DrawPageState extends ConsumerState<DrawPage> {
           }),
         );
         await core.run(KeepEdit(id, str(made['path']), _fileName, version: true));
-        await readAgain(core, id);
         // It is read again from the new picture.
         if (mounted) _kept = items;
         return true;
@@ -191,7 +189,6 @@ class _DrawPageState extends ConsumerState<DrawPage> {
         await _rename();
         await core.run(KeepEdit(id, png, _fileName, version: true));
         await core.run(Attach(id, [lines]));
-        await readAgain(core, id);
       }
       // What was just written does not have to be read again.
       final now = await core.thing(_id!);

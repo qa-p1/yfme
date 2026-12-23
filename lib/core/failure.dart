@@ -2,6 +2,9 @@
 class AppFailure implements Exception {
   const AppFailure(this.code, {this.why = ''});
 
+  /// Why a link was not saved. No connection means the internet then, and not another device.
+  const AppFailure.saving(String code) : this(code == 'no_link' ? 'save_waits' : code);
+
   final String code;
 
   /// A short word that says more than the code. For the log and for the texts below, never shown as it is.
@@ -32,6 +35,7 @@ const _texts = {
   'refused': 'That is not allowed here.',
   'gone': 'This device was removed from the chat.',
   'no_link': 'That device cannot be reached now. It goes on by itself when it can.',
+  'save_waits': 'There is no connection now. It is saved as soon as there is one.',
   'disk_full': 'The disk is full. It goes on by itself when there is room.',
   'no_copy': 'No connected device has all of it. It comes when one that does wakes up.',
   'changed': 'The original was moved or changed on its computer.',

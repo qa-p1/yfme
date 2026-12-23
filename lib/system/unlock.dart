@@ -61,9 +61,12 @@ class DeviceLock implements SystemLock {
   final FlutterSecureStorage _safe;
   final String _system;
 
+  /// Elsewhere only the PIN opens it, so nothing is in the safe. Asking for it there could ask the person for a password.
+  bool get _able => const {'android', 'ios', 'macos', 'windows'}.contains(_system);
+
   @override
   Future<LockWay?> way() async {
-    if (!const {'android', 'ios', 'macos', 'windows'}.contains(_system)) return null;
+    if (!_able) return null;
     try {
       if (_system == 'windows') return await _auth.isDeviceSupported() ? LockWay.hello : null;
       final has = await _auth.getAvailableBiometrics();
@@ -100,6 +103,7 @@ class DeviceLock implements SystemLock {
 
   @override
   Future<String?> key() async {
+    if (!_able) return null;
     try {
       return await _safe.read(key: _name);
     } on Object catch (e) {
@@ -110,6 +114,7 @@ class DeviceLock implements SystemLock {
 
   @override
   Future<void> keep(String key) async {
+    if (!_able) return;
     try {
       await _safe.write(key: _name, value: key);
     } on Object catch (e) {
@@ -120,6 +125,7 @@ class DeviceLock implements SystemLock {
 
   @override
   Future<void> forget() async {
+    if (!_able) return;
     try {
       await _safe.delete(key: _name);
     } on Object catch (e) {

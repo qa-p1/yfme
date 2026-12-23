@@ -14,7 +14,7 @@ use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 fn cb(e: Box<dyn std::error::Error + Send + Sync>) -> CoreError {
@@ -245,22 +245,25 @@ enum Ask {
     Order(bool),
 }
 
-static ASK: OnceLock<Mutex<Sender<Ask>>> = OnceLock::new();
+/// The way to the thread that holds the keys. A device that was removed from its chat starts anew in the same process,
+/// and then there is a new one.
+static ASK: Mutex<Option<Sender<Ask>>> = Mutex::new(None);
 
 /// Sets the shortcuts. Gives for each that did not work why: `taken`, or `unknown` keys.
 pub fn shortcuts(keys: Keys) -> Result<Map<String, Value>> {
-    let Some(a) = ASK.get() else {
-        return Err(CoreError::NotSupported("shortcuts"));
-    };
     let (tx, rx) = channel();
-    held(a).send(Ask::Set(keys, tx)).map_err(link)?;
+    held(&ASK)
+        .as_ref()
+        .ok_or(CoreError::NotSupported("shortcuts"))?
+        .send(Ask::Set(keys, tx))
+        .map_err(link)?;
     rx.recv_timeout(Duration::from_secs(5)).map_err(link)
 }
 
 /// While several copies wait to be pasted in order, yfme listens for the paste keys themselves.
 pub fn order_mode(on: bool) {
-    if let Some(a) = ASK.get() {
-        let _ = held(a).send(Ask::Order(on));
+    if let Some(a) = held(&ASK).as_ref() {
+        let _ = a.send(Ask::Order(on));
     }
 }
 
@@ -270,11 +273,11 @@ pub fn has_shortcuts() -> bool {
 }
 
 pub fn listen(core: &Engine) -> Result<()> {
-    if !has_shortcuts() || ASK.get().is_some() {
+    if !has_shortcuts() {
         return Ok(());
     }
     let (tx, rx) = channel::<Ask>();
-    let _ = ASK.set(Mutex::new(tx));
+    *held(&ASK) = Some(tx);
     let core = core.clone();
     std::thread::Builder::new()
         .name("shortcuts".into())

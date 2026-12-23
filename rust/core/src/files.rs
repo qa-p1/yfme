@@ -150,6 +150,8 @@ pub fn free_name(dir: &Path, name: &str) -> PathBuf {
 pub struct Files {
     pub log: std::sync::Arc<Log>,
     dir: std::sync::RwLock<PathBuf>,
+    /// Two last pieces can arrive at the same moment. Only one of them gives the file its name.
+    naming: std::sync::Mutex<()>,
 }
 
 impl Files {
@@ -158,6 +160,7 @@ impl Files {
         Ok(Files {
             log,
             dir: std::sync::RwLock::new(dir),
+            naming: std::sync::Mutex::default(),
         })
     }
 
@@ -169,7 +172,8 @@ impl Files {
         self.dir().join("coming").join(format!("{root}.part"))
     }
 
-    /// `files/2026-03/Rent contract.pdf`, so that a person can find it.
+    /// `files/2026-03/Rent contract.pdf`, so that a person can find it. An empty file holds the name until the real one
+    /// takes its place: two files of one name that come at the same moment must not become one.
     fn home(&self, name: &str) -> Result<PathBuf> {
         let (y, m, _) = crate::time::civil((self.log.now() / crate::log::DAY) as i64);
         let mut d = self.dir().join(format!("{y:04}-{m:02}"));
@@ -178,7 +182,14 @@ impl Files {
             d = d.join(safe_name(part));
         }
         std::fs::create_dir_all(&d)?;
-        Ok(free_name(&d, name))
+        loop {
+            let to = free_name(&d, name);
+            match OpenOptions::new().write(true).create_new(true).open(&to) {
+                Ok(_) => return Ok(to),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
     }
 
     /// A place for a file that is being made. What is left there goes when yfme starts.
@@ -190,34 +201,64 @@ impl Files {
 
     /// Takes a file in. It counts as here only when it is whole on the disk.
     pub fn keep(&self, path: &Path, name: &str, how: How) -> Result<Got> {
+        if how == How::Take && !path.exists() {
+            // It was taken right before yfme stopped, and its thing did not hear of it any more.
+            if let Some(g) = self.taken(path)? {
+                return Ok(g);
+            }
+        }
         if how == How::Stay {
             for _ in 0..3 {
                 let before = stamp(path)?;
                 let (list, size) = hash(&mut File::open(path)?.take(before.0), None)?;
                 if stamp(path)? == before && size == before.0 {
-                    return self.note(&list, size, &std::path::absolute(path)?, name, true, before.1);
+                    let at = std::path::absolute(path)?;
+                    return self.note(&list, size, &at, name, true, before.1, None);
                 }
             }
             return Err(CoreError::Changed); // it is still being written
         }
+        let took = (how == How::Take).then_some(path);
+        if took.is_some() {
+            // On the same disk it only gets another place, and is where it was until then.
+            let (list, size) = hash(&mut File::open(path)?, None)?;
+            writable(path);
+            match self.place(path, &list, size, name, took) {
+                Err(CoreError::Io(e)) if e.kind() == std::io::ErrorKind::CrossesDevices => {}
+                done => return done,
+            }
+        }
         let tmp = self.scratch();
         let done = (|| {
-            let (list, size) = if how == How::Take && std::fs::rename(path, &tmp).is_ok() {
-                hash(&mut File::open(&tmp)?, None)?
-            } else {
-                // A clone takes no space where the disk can do it. What was copied is what is hashed.
-                std::fs::copy(path, &tmp)?;
-                hash(&mut File::open(&tmp)?, None)?
-            };
+            // A clone takes no space where the disk can do it. What was copied is what is hashed.
+            std::fs::copy(path, &tmp)?;
+            let (list, size) = hash(&mut File::open(&tmp)?, None)?;
             writable(&tmp);
-            self.place(&tmp, &list, size, name)
+            self.place(&tmp, &list, size, name, took)
         })();
         if done.is_err() {
             let _ = std::fs::remove_file(&tmp);
-        } else if how == How::Take {
+        } else if took.is_some() {
             let _ = std::fs::remove_file(path);
         }
         done
+    }
+
+    /// What became of a file that was moved in and that no thing speaks of yet.
+    fn taken(&self, path: &Path) -> Result<Option<Got>> {
+        Ok(self
+            .log
+            .lock()
+            .prepare_cached(
+                "SELECT f.root, f.size FROM fresh n JOIN files f ON f.root=n.root WHERE n.path=?1 AND f.whole=1",
+            )?
+            .query_row([path.to_string_lossy()], |r| {
+                Ok(Got {
+                    root: r.get(0)?,
+                    size: r.get(1)?,
+                })
+            })
+            .optional()?)
     }
 
     /// Takes in bytes that come from somewhere else than a file, like an Android address.
@@ -227,7 +268,7 @@ impl Files {
             let mut out = File::create(&tmp)?;
             let (list, size) = hash(from, Some(&mut out))?;
             drop(out);
-            self.place(&tmp, &list, size, name)
+            self.place(&tmp, &list, size, name, None)
         })();
         if done.is_err() {
             let _ = std::fs::remove_file(&tmp);
@@ -239,8 +280,9 @@ impl Files {
         self.keep_from(&mut std::io::Cursor::new(bytes), name)
     }
 
-    fn place(&self, tmp: &Path, list: &[u8], size: u64, name: &str) -> Result<Got> {
+    fn place(&self, tmp: &Path, list: &[u8], size: u64, name: &str, took: Option<&Path>) -> Result<Got> {
         let root = root_of(list);
+        self.fresh(&root, took)?;
         if let Some(k) = self.known(&root)? {
             if k.whole && !k.stays && k.path.exists() {
                 std::fs::remove_file(tmp)?; // the same file is here already
@@ -249,15 +291,61 @@ impl Files {
         }
         OpenOptions::new().write(true).open(tmp)?.sync_all()?;
         let to = self.home(name)?;
-        std::fs::rename(tmp, &to)?;
+        // Where it goes is written down first. A stop right after the rename is put right by `mend`.
+        let coming = self.coming(&root);
+        {
+            let db = self.log.lock();
+            db.execute(
+                "INSERT INTO files VALUES(?1,?2,?3,?4,?5,0,0,0,0,?6) ON CONFLICT(root) DO UPDATE SET problem=?6",
+                params![
+                    root,
+                    size,
+                    list,
+                    coming.to_string_lossy(),
+                    name,
+                    format!("to:{}", to.to_string_lossy())
+                ],
+            )?;
+        }
+        if let Err(e) = std::fs::rename(tmp, &to) {
+            let _ = std::fs::remove_file(&to);
+            self.log.lock().execute(
+                "UPDATE files SET problem=NULL WHERE root=?1 AND problem LIKE 'to:%'",
+                [&root],
+            )?;
+            return Err(e.into());
+        }
         sync_dir(&to);
         let at = stamp(&to)?.1;
-        self.note(list, size, &to, name, false, at)
+        let got = self.note(list, size, &to, name, false, at, took)?;
+        // Half of it may have come from another device in the meantime.
+        let _ = std::fs::remove_file(coming);
+        Ok(got)
+    }
+
+    /// Until a thing speaks of it, nothing else says that this file is needed.
+    fn fresh(&self, root: &str, took: Option<&Path>) -> Result<()> {
+        self.log.lock().execute(
+            "INSERT INTO fresh VALUES(?1,?2,?3) ON CONFLICT(root) DO UPDATE SET at=?2, path=COALESCE(?3, path)",
+            params![root, self.log.now(), took.map(|p| p.to_string_lossy())],
+        )?;
+        Ok(())
     }
 
     /// Writes down a whole file.
-    fn note(&self, list: &[u8], size: u64, path: &Path, name: &str, stays: bool, mtime: i64) -> Result<Got> {
+    #[allow(clippy::too_many_arguments)]
+    fn note(
+        &self,
+        list: &[u8],
+        size: u64,
+        path: &Path,
+        name: &str,
+        stays: bool,
+        mtime: i64,
+        took: Option<&Path>,
+    ) -> Result<Got> {
         let root = root_of(list);
+        self.fresh(&root, took)?;
         let mut db = self.log.lock();
         let tx = db.transaction()?;
         tx.execute(
@@ -466,6 +554,7 @@ impl Files {
 
     /// Gives a file its name when all of it is here.
     pub fn finish(&self, root: &str) -> Result<bool> {
+        let _one = crate::held(&self.naming);
         let k = self.known(root)?.ok_or(CoreError::Missing)?;
         if k.whole {
             return Ok(true);
@@ -482,33 +571,48 @@ impl Files {
             "UPDATE files SET problem=?2 WHERE root=?1",
             params![root, format!("to:{}", to.to_string_lossy())],
         )?;
-        std::fs::rename(&k.path, &to)?;
+        if let Err(e) = std::fs::rename(&k.path, &to) {
+            let _ = std::fs::remove_file(&to);
+            return Err(e.into());
+        }
         sync_dir(&to);
-        self.named(root, &to)?;
+        self.named(root, &to, k.size)?;
         Ok(true)
     }
 
-    fn named(&self, root: &str, to: &Path) -> Result<()> {
-        self.log.lock().execute(
+    fn named(&self, root: &str, to: &Path, size: u64) -> Result<()> {
+        let at = stamp(to)?.1;
+        let mut db = self.log.lock();
+        let tx = db.transaction()?;
+        tx.execute(
             "UPDATE files SET path=?2, whole=1, stays=0, checked=?3, mtime=?4, problem=NULL WHERE root=?1",
-            params![root, to.to_string_lossy(), self.log.now(), stamp(to)?.1],
+            params![root, to.to_string_lossy(), self.log.now(), at],
         )?;
+        for i in 0..pieces(size) {
+            tx.execute("INSERT OR IGNORE INTO pieces VALUES(?1,?2)", params![root, i])?;
+        }
+        tx.commit()?;
         Ok(())
     }
 
     /// Puts right what a sudden stop left behind: half renames, forgotten pieces, stray files.
     pub fn mend(&self) -> Result<()> {
-        let half: Vec<(String, String)> = {
+        let half: Vec<(String, String, u64)> = {
             let db = self.log.lock();
-            let mut q = db.prepare("SELECT root, substr(problem,4) FROM files WHERE problem LIKE 'to:%'")?;
-            let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            let mut q =
+                db.prepare("SELECT root, substr(problem,4), size FROM files WHERE problem LIKE 'to:%'")?;
+            let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
             rows.collect::<rusqlite::Result<_>>()?
         };
-        for (root, to) in half {
+        for (root, to, size) in half {
             let to = PathBuf::from(to);
-            if to.exists() && !self.coming(&root).exists() {
-                self.named(&root, &to)?;
+            let there = to.metadata().ok().map(|m| m.len());
+            if there == Some(size) && !self.coming(&root).exists() {
+                self.named(&root, &to, size)?;
             } else {
+                if there == Some(0) {
+                    let _ = std::fs::remove_file(&to); // only its name was taken
+                }
                 self.log
                     .lock()
                     .execute("UPDATE files SET problem=NULL WHERE root=?1", [&root])?;
@@ -574,6 +678,7 @@ impl Files {
             db.execute("DELETE FROM pieces WHERE root=?1", [root])?;
             db.execute("DELETE FROM files WHERE root=?1", [root])?;
             db.execute("DELETE FROM counted_on WHERE root=?1", [root])?;
+            db.execute("DELETE FROM fresh WHERE root=?1", [root])?;
         }
         if k.stays {
             return Ok(0);
@@ -585,11 +690,14 @@ impl Files {
         }
     }
 
-    /// Roots on this disk that no thing speaks of any more.
+    /// Roots on this disk that no thing speaks of any more. What is only being taken in is none of them.
     pub fn orphans(&self) -> Result<Vec<String>> {
+        let old = self.log.now().saturating_sub(crate::log::DAY);
         let db = self.log.lock();
+        db.execute("DELETE FROM fresh WHERE at<?1", [old])?;
         let mut q = db.prepare_cached(
             "SELECT root FROM files f WHERE NOT EXISTS(SELECT 1 FROM roots r WHERE r.root=f.root)
+               AND NOT EXISTS(SELECT 1 FROM fresh n WHERE n.root=f.root)
                AND NOT EXISTS(SELECT 1 FROM trees t JOIN roots r ON r.root=t.tree WHERE t.root=f.root)",
         )?;
         let rows = q.query_map([], |r| r.get(0))?;

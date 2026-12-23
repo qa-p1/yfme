@@ -201,6 +201,23 @@ async fn files_come_by_themselves_and_go_on_after_a_stop() {
     })
     .await;
 
+    // Stopped after the last piece and before the file got its name: it is finished, and nothing is sent again.
+    let half: Vec<u8> = (0..PIECE + 50).map(|i| (i % 241) as u8).collect();
+    let got2 = a.files.keep_bytes(&half, "half.bin").unwrap();
+    let k2 = a.files.known(&got2.root).unwrap().unwrap();
+    b.files
+        .expect(&got2.root, got2.size, &k2.list, "half.bin")
+        .unwrap();
+    for (i, p) in half.chunks(PIECE).enumerate() {
+        b.files.put_piece(&got2.root, i as u64, p).unwrap();
+    }
+    a.drop_file(&id(6), "file", "half.bin", &got2);
+    everyone(&[&a, &b, &c]);
+    b.mover
+        .wait_whole(&got2.root, Duration::from_secs(15))
+        .await
+        .unwrap();
+
     // c has a limit, so it does not come. A tap brings it, from a and b at once.
     until(Duration::from_secs(5), || {
         c.log.get(&id(5), "files").unwrap().is_some()

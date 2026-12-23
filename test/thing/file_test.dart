@@ -70,7 +70,7 @@ void main() {
     await tap(t, find.bySemanticsLabel('Get Final cut v7.mov'));
     expect(coming(), contains('Final cut v7.mov'));
     await tap(t, find.text('Mix.wav'));
-    expect(opener.did.single, startsWith('link '));
+    expect(opener.did.single, allOf(startsWith('open '), endsWith('Mix.wav')));
   });
 
   testWidgets('1,204 files: in a folder of it only what is seen is built', (t) async {

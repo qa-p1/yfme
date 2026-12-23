@@ -41,7 +41,7 @@ class DeviceCard extends StatelessWidget {
       onTap: onTap,
       padding: EdgeInsets.all(wide ? 18 : YfSpace.l),
       // Even the little that is there can be seen.
-      progress: wide && all > 0 && d.bytes > 0 ? max(.02, min(1, d.bytes / all)) : null,
+      progress: wide && all > 0 && d.bytes > 0 ? (_whole ? 1 : max(.02, d.bytes / all)) : null,
       active: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,11 +100,17 @@ class DeviceCard extends StatelessWidget {
     return '${kindName(device.kind)}, $what';
   }
 
+  /// Small things beside the files, like where words stand on a picture, are no part that is missing.
+  bool get _whole => all > 0 && device.bytes >= all * .995;
+
   String get _bytes {
     final d = device;
     final here = sizeText(d.bytes);
+    // A Home device is what the others count on, so it says when it last looked at its files.
+    final at = d.checked;
+    if (d.home && at != null && d.bytes > 0) return '$here is here, checked ${_when(at)}';
     if (d.bytes == 0) return 'Nothing is kept here yet';
-    if (all > 0 && d.bytes >= all) return '$here is here, all of it';
+    if (_whole) return '$here is here, all of it';
     if (mine && all > 0) return '$here of your ${sizeText(all)} is here';
     return d.phone ? '$here is here, the rest opens when tapped' : '$here is here';
   }
@@ -128,6 +134,13 @@ class DeviceCard extends StatelessWidget {
     };
   }
 }
+
+/// `last night`, `today`, `yesterday`, `3 days ago`.
+String _when(DateTime at) => switch (daysAgo(at)) {
+  0 => at.hour < 7 ? 'last night' : 'today',
+  1 when at.hour >= 20 => 'last night',
+  _ => agoText(at),
+};
 
 /// This one is a Home device.
 class HomePill extends StatelessWidget {

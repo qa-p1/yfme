@@ -162,6 +162,10 @@ impl Engine {
         });
         let wait = if mine { 0 } else { LATER };
         let (mut rings, mut places, mut on) = (vec![], vec![], vec![]);
+        // The person said that this device stays quiet.
+        if self.log.get(&format!("device:{}", self.log.me), "wants/rings")? == Some(json!(false)) {
+            return Ok(json!({ "rings": rings, "places": places, "on": on }));
+        }
         for t in self.marked("remind")? {
             let Some(r) = remind_of(&t) else { continue };
             let one = |at: u64| {
@@ -236,11 +240,13 @@ impl Engine {
             }
         }
         coming.sort_by_key(|c| c["at"].as_u64().unwrap_or(u64::MAX));
-        // Lists that are not done yet, or were ticked today.
+        // Lists that the person marked as things to do.
         let lists: Vec<String> = {
             let db = self.log.lock();
             let mut q = db.prepare_cached(
-                "SELECT id FROM things WHERE kind='list' AND removed=0 AND hidden=0 AND opens<=?1 ORDER BY at DESC LIMIT 40",
+                "SELECT id FROM things WHERE kind='list' AND removed=0 AND hidden=0 AND opens<=?1
+                   AND EXISTS(SELECT 1 FROM fields f WHERE f.item=id AND f.field='todo' AND f.value NOT IN ('null','false'))
+                   ORDER BY at DESC LIMIT 40",
             )?;
             let rows = q.query_map([now], |r| r.get(0))?;
             rows.collect::<rusqlite::Result<_>>()?
@@ -264,7 +270,7 @@ impl Engine {
         let later: Vec<Value> = {
             let db = self.log.lock();
             let mut q = db.prepare_cached(
-                "SELECT id, opens FROM things WHERE opens>?1 AND removed=0 AND hidden=0 ORDER BY opens",
+                "SELECT id, opens FROM things WHERE opens>0 AND opens>?1 AND removed=0 AND hidden=0 ORDER BY opens",
             )?;
             // Only that it is there, and when it opens. Not a word of it.
             let rows = q.query_map([now], |r| {

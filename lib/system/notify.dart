@@ -109,8 +109,9 @@ abstract interface class NotifyMemory {
 
 /// A small file beside the chat. It holds ids and times, no words.
 class FileMemory implements NotifyMemory {
-  const FileMemory(this.path);
+  FileMemory(this.path);
   final String path;
+  Future<void> _last = Future.value();
 
   @override
   Future<Map<String, Object?>> read() async {
@@ -124,7 +125,11 @@ class FileMemory implements NotifyMemory {
   }
 
   @override
-  Future<void> write(Map<String, Object?> all) async {
+  Future<void> write(Map<String, Object?> all) =>
+      // One after the other: two at once would take the half file from each other.
+      _last = _last.catchError((_) {}).then((_) => _write(all));
+
+  Future<void> _write(Map<String, Object?> all) async {
     final half = File('$path.new');
     await half.writeAsString(jsonEncode(all), flush: true);
     await half.rename(path);

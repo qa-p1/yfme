@@ -165,6 +165,7 @@ class FakeCore implements CoreApi {
         (q.collection == null || t.yes('in/${q.collection}')) &&
         (q.tag == null || t.yes('tag/${q.tag}')) &&
         (q.fact == null || t.facts.any((x) => x.f == q.fact)) &&
+        (!q.words || t.said.isNotEmpty || t.text('read').isNotEmpty) &&
         (q.from == null || t.by == q.from) &&
         (q.since == null || !t.at.isBefore(q.since!)) &&
         (q.until == null || t.at.isBefore(q.until!)) &&

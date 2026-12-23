@@ -162,7 +162,7 @@ class CameraRoll with WidgetsBindingObserver {
       }
       if (file == null) continue;
       // Without room, or without the core, all the others would fail too.
-      await _core.drop(Drop(files: [file], at: i.at));
+      await _core.drop(Drop(files: [file], at: i.at, more: const {'roll': true}));
       seen.add(i.id);
       // Written after each one, so that nothing comes twice when the phone stops the app.
       await keep();

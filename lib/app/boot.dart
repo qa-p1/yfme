@@ -11,6 +11,7 @@ import '../core/core_api.dart';
 import '../core/fake_core.dart';
 import '../core/log.dart';
 import '../core/real_core.dart';
+import '../system/links.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
 
@@ -145,8 +146,10 @@ Future<String> _key() async {
   return key;
 }
 
-/// Asks the yfme that runs on the same folder to show its window. False when it does not answer.
-Future<bool> askRunning() async {
+/// Asks the yfme that runs on the same folder to show its window, and hands over what this one was started with. False when
+/// it does not answer.
+Future<bool> askRunning([Given given = const Given()]) async {
+  final what = given.link?.toString() ?? 'chat';
   final dir = (await dataDir()).path;
   try {
     // The command line lies in `bin` next to the app and knows the way on every system.
@@ -157,14 +160,20 @@ Future<bool> askRunning() async {
       Platform.isWindows ? 'yfme.exe' : 'yfme',
     ]);
     if (File(own).existsSync()) {
-      final r = await Process.run(own, ['--dir', dir, 'open', 'chat']);
+      final r = await Process.run(own, [
+        '--dir',
+        dir,
+        'open',
+        what,
+        if (given.paths.isNotEmpty) ...['--files', ...given.paths],
+      ]);
       if (r.exitCode == 0) return true;
     }
     if (Platform.isWindows) return false;
     final to = InternetAddress(p.join(dir, 'yfme.sock'), type: InternetAddressType.unix);
     final s = await Socket.connect(to, 0, timeout: const Duration(seconds: 2));
     try {
-      s.write('${jsonEncode({'open': 'chat'})}\n');
+      s.write('${jsonEncode({'open': what, 'paths': given.paths})}\n');
       await s.flush();
       final line = await s.first.timeout(const Duration(seconds: 2));
       return utf8.decode(line, allowMalformed: true).contains('"ok"');

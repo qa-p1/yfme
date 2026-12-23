@@ -263,6 +263,9 @@ pub struct Query {
     pub ext: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fact: Option<String>,
+    /// Only things with words that were read or heard.
+    #[serde(skip_serializing_if = "yes")]
+    pub words: bool,
     #[serde(skip_serializing_if = "yes")]
     pub hidden: bool,
     #[serde(skip_serializing_if = "yes")]

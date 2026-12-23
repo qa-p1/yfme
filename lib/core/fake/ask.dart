@@ -16,6 +16,20 @@ extension _Asks on FakeCore {
       'storage' => _storage(),
       'versions' => {'versions': story.versions[_need(s('thing')).id] ?? const <Object?>[]},
       'versioned' => _versioned(),
+      'file' => {'path': _path('mountains', s('path').split('/').last)},
+      'near' => {
+        'port': 41873,
+        'words': {'h': '5f2c9b0a7d3e4418'},
+      },
+      'hear' =>
+        now.on('speech') && now.job('speech').ready
+            ? {
+                'said': [
+                  {'ms': whole(a['from']), 'text': 'Call the dentist on Friday.'},
+                ],
+                'until': whole(a['from']) + 4000,
+              }
+            : throw const AppFailure('no_model'),
       'compare' => {'lines': _compare(s('a').split('\n'), s('b').split('\n'))},
       'when' => {'when': readWhen(s('text'), momentOr(a['now']) ?? Clock.now())},
       'folder' => _folder(s('thing'), s('at'), wholeOr(a['limit']) ?? 500),
@@ -116,6 +130,11 @@ extension _Asks on FakeCore {
             'id': id,
             'count': all.length,
             'newest': [for (final t in shown.take(3)) t.id],
+            'kinds': {
+              for (final k in {for (final t in all) t.kind})
+                k: all.where((t) => t.kind == k).length,
+            },
+            'bytes': all.fold<int>(0, (n, t) => n + t.size),
             ...c,
           };
         }(),
@@ -154,7 +173,7 @@ extension _Asks on FakeCore {
       },
       'disk_free': story.diskFree,
       'keep': now.me.keep.toJson(),
-      // Not in the core yet: all of the chat, wherever it is. "2.1 TB in your chat", "841 files, 1.9 TB".
+      // All of the chat, wherever it is. "2.1 TB in your chat", "841 files, 1.9 TB".
       'all': server?.bytes ?? used,
       'all_kinds': {
         if (server != null) ...{'file': 1.9 * tb ~/ 1, 'reel': 120 * gb, 'photo': 52 * gb},
@@ -162,7 +181,7 @@ extension _Asks on FakeCore {
     };
   }
 
-  /// Not in the core yet: which things have older versions, how many, and when the last one was made.
+  /// Which things have older versions, how many, and when the last one was made.
   Map<String, Object?> _versioned() => {
     'things': [
       for (final MapEntry(key: id, value: v) in story.versions.entries)
@@ -374,8 +393,7 @@ extension _Asks on FakeCore {
     return out..sort((a, b) => at(a).compareTo(at(b)));
   }
 
-  /// Reminders without a time. The core adds the open lines of every list; the picture does not show those of Shopping,
-  /// so here a list says with `todo` that its lines belong here.
+  /// Reminders without a time, and the lines of lists that are marked `todo`.
   List<Map<String, Object?>> _todo() {
     final out = [
       for (final t in story.living) ...[

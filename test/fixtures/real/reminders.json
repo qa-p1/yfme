@@ -1,0 +1,149 @@
+{
+  "coming": [
+    {
+      "at": 1797993432199,
+      "every": "week",
+      "on": null,
+      "place": null,
+      "thing": {
+        "at": 1797982632243,
+        "by": "pc",
+        "devices": 1,
+        "f": {
+          "remind": {
+            "at": 1797993432199,
+            "every": "week",
+            "text": "Dentist"
+          },
+          "text": "Dentist"
+        },
+        "here": 1.0,
+        "id": "dentist",
+        "kind": "event"
+      },
+      "title": "Dentist",
+      "why": "remind"
+    },
+    {
+      "at": 1810287660000,
+      "every": null,
+      "on": null,
+      "place": null,
+      "seat": "42",
+      "thing": {
+        "at": 1797982632256,
+        "by": "pc",
+        "devices": 1,
+        "f": {
+          "facts": [
+            {
+              "f": "date",
+              "v": "2027-05-14T09:41"
+            },
+            {
+              "f": "train",
+              "v": "ICE 512"
+            },
+            {
+              "f": "seat",
+              "v": "42"
+            }
+          ],
+          "text": "Train ICE 512 to Munich, 14 May 2027, 09:41, coach 7, seat 42"
+        },
+        "here": 1.0,
+        "id": "ticket",
+        "kind": "text"
+      },
+      "title": "Train ICE 512 to Munich, 14 May 2027, 09:41, coach 7, seat 42",
+      "why": "found"
+    },
+    {
+      "at": null,
+      "every": null,
+      "on": "pc",
+      "place": null,
+      "thing": {
+        "at": 1797982632246,
+        "by": "pc",
+        "devices": 1,
+        "f": {
+          "remind": {
+            "on": "pc",
+            "text": "Tax"
+          },
+          "text": "Tax"
+        },
+        "here": 1.0,
+        "id": "ondesk",
+        "kind": "event"
+      },
+      "title": "Tax",
+      "why": "remind"
+    },
+    {
+      "at": null,
+      "every": null,
+      "on": null,
+      "place": {
+        "lat": 1.0,
+        "lon": 2.0,
+        "metres": 100,
+        "name": "the market"
+      },
+      "thing": {
+        "at": 1797982632244,
+        "by": "pc",
+        "devices": 1,
+        "f": {
+          "remind": {
+            "place": {
+              "lat": 1.0,
+              "lon": 2.0,
+              "metres": 100,
+              "name": "the market"
+            },
+            "text": "Buy basil"
+          },
+          "text": "Buy basil"
+        },
+        "here": 1.0,
+        "id": "market",
+        "kind": "event"
+      },
+      "title": "Buy basil",
+      "why": "remind"
+    }
+  ],
+  "later": [
+    {
+      "opens": 1798760232199,
+      "thing": "later"
+    }
+  ],
+  "todo": [
+    {
+      "at": 1797982632248,
+      "done": false,
+      "line": null,
+      "text": "Call Sam",
+      "thing": "todo"
+    },
+    {
+      "at": 1797982632242,
+      "done": false,
+      "line": "tick/52e55e3c",
+      "list": "Cabin",
+      "text": "Firewood",
+      "thing": "list"
+    },
+    {
+      "at": 1797982632242,
+      "done": false,
+      "line": "tick/9241e6c2",
+      "list": "Cabin",
+      "text": "Tickets",
+      "thing": "list"
+    }
+  ]
+}

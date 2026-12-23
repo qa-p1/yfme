@@ -1,0 +1,85 @@
+{
+  "on": [
+    {
+      "thing": "ondesk",
+      "title": "Tax"
+    }
+  ],
+  "places": [
+    {
+      "place": {
+        "lat": 1.0,
+        "lon": 2.0,
+        "metres": 100,
+        "name": "the market"
+      },
+      "thing": "market",
+      "title": "Buy basil"
+    }
+  ],
+  "rings": [
+    {
+      "at": 1797993432199,
+      "every": "week",
+      "kind": "event",
+      "ring": 1797993432199,
+      "text": "",
+      "thing": "dentist",
+      "title": "Dentist"
+    },
+    {
+      "at": 1798598232199,
+      "every": "week",
+      "kind": "event",
+      "ring": 1798598232199,
+      "text": "",
+      "thing": "dentist",
+      "title": "Dentist"
+    },
+    {
+      "at": 1799203032199,
+      "every": "week",
+      "kind": "event",
+      "ring": 1799203032199,
+      "text": "",
+      "thing": "dentist",
+      "title": "Dentist"
+    },
+    {
+      "at": 1799807832199,
+      "every": "week",
+      "kind": "event",
+      "ring": 1799807832199,
+      "text": "",
+      "thing": "dentist",
+      "title": "Dentist"
+    },
+    {
+      "at": 1800412632199,
+      "every": "week",
+      "kind": "event",
+      "ring": 1800412632199,
+      "text": "",
+      "thing": "dentist",
+      "title": "Dentist"
+    },
+    {
+      "at": 1801017432199,
+      "every": "week",
+      "kind": "event",
+      "ring": 1801017432199,
+      "text": "",
+      "thing": "dentist",
+      "title": "Dentist"
+    },
+    {
+      "at": 1801622232199,
+      "every": "week",
+      "kind": "event",
+      "ring": 1801622232199,
+      "text": "",
+      "thing": "dentist",
+      "title": "Dentist"
+    }
+  ]
+}

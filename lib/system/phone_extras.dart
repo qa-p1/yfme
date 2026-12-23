@@ -80,7 +80,8 @@ enum Missing {
   overlay('Android asks first: allow “Display over other apps” for yfme.', 'Allow it'),
   tileByHand('Pull down the top panel, tap the pencil and drag “yfme” into it.', null),
   sms(
-    'yfme may not see text messages. It reads only the code, and only on this phone.',
+    'yfme may not see text messages. It reads only the code, and only on this phone. If Android refuses, open '
+        'yfme’s page in its settings, tap the three dots and allow restricted settings first.',
     'Allow it',
   ),
   noSim('This phone gets no text messages.', null),

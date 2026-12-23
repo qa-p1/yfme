@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide SearchBar;
 import 'package:yf_kit/yf_kit.dart';
@@ -132,7 +134,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         else if (list == null && found != null)
           Text(
             '${sayNumber(words.length + meaning.length)} found in '
-            '${(found.ms / 1000).toStringAsFixed(2)} seconds',
+            // Nothing takes no time at all.
+            '${(max(found.ms, 10) / 1000).toStringAsFixed(2)} seconds',
             style: YfType.caption.copyWith(color: p.inkSoft),
           ),
       ],

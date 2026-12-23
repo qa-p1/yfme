@@ -7,11 +7,6 @@ What was asked of Android, iPhones and the installers is done too, see `A5.md`, 
 
 ## From B (the native side)
 
-For the page Phone extras (`lib/more/extras.dart`):
-
-- When Android refuses the permission for text messages, one line: "Android may ask you to allow restricted settings first: yfme's page in the settings, the
-  three dots."
-
 For whoever has the repository:
 
 - The secrets `YFME_KEYSTORE_B64`, `YFME_KEYSTORE_PASSWORD`, `YFME_KEY_ALIAS` and `YFME_KEY_PASSWORD`, before the first release is published.

@@ -6,13 +6,26 @@ use crate::image_tools::{self, Look, Point, Step, Type};
 use crate::pdf_tools::{self, Stamp, Words};
 use crate::sums::{self, Rates};
 use crate::thing::{ext_of, mime_of, DropFile, FileRef, Rule, Thing};
-use crate::{backup, bring, facts, held, jobs, keep, rules, web, CoreError, Result};
+use crate::{backup, facts, held, jobs, keep, rules, web, CoreError, Result};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 const SMALL: u32 = 720;
+
+/// What a file is by its first bytes, if it is a picture.
+fn picture_type(p: &Path) -> Option<&'static str> {
+    let mut b = [0u8; 12];
+    std::io::Read::read_exact(&mut std::fs::File::open(p).ok()?, &mut b).ok()?;
+    Some(match &b {
+        [0xff, 0xd8, 0xff, ..] => "image/jpeg",
+        [0x89, b'P', b'N', b'G', ..] => "image/png",
+        [b'G', b'I', b'F', b'8', ..] => "image/gif",
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P'] => "image/webp",
+        _ => return None,
+    })
+}
 
 impl Engine {
     // ---- after something changed ----
@@ -108,10 +121,27 @@ impl Engine {
         }
     }
 
+    /// A sound that was dropped says nothing of its length. The first who reads it writes that down for all.
+    fn lasts(&self, t: &Thing, ms: u64) -> Result<()> {
+        let mut files = t.files();
+        let Some(f) = files.iter_mut().find(|f| f.role == "main") else {
+            return Ok(());
+        };
+        if !matches!(t.kind.as_str(), "sound" | "voice") || f.ms.is_some() || ms == 0 || t.yes("sealed") {
+            return Ok(());
+        }
+        f.ms = Some(ms);
+        if self.log.get(&t.id, "files")? == t.f.get("files").cloned() {
+            self.log.set(&t.id, "files", serde_json::to_value(files)?)?;
+            self.told(&t.id);
+        }
+        Ok(())
+    }
+
     pub(crate) fn set_shortcuts(&self) -> Result<Value> {
         #[cfg(all(feature = "desk", not(any(target_os = "android", target_os = "ios"))))]
         {
-            if !crate::clip::system::has_shortcuts() {
+            if !crate::clip::system::has_shortcuts() || crate::node::offline() {
                 return Ok(json!({ "works": false, "bad": {} }));
             }
             let keys = serde_json::from_value(self.settings.get(&self.log, "shortcuts")).unwrap_or_default();
@@ -198,6 +228,19 @@ impl Engine {
         let mut new = vec![];
         let mut wanted = false;
         let mut sized = false;
+        // The pages of a PDF are counted here, so that every device can say them.
+        for f in files
+            .iter_mut()
+            .filter(|f| f.count.is_none() && f.size < 300_000_000)
+        {
+            if f.tree || ext_of(&f.name) != "pdf" {
+                continue;
+            }
+            if let Some(k) = self.files.known(&f.root)?.filter(|k| k.whole) {
+                f.count = pdf_tools::count(&k.path).ok().map(u64::from);
+                sized |= f.count.is_some();
+            }
+        }
         for f in files.iter_mut().filter(|f| f.role == "main" && !f.tree) {
             let ext = ext_of(&f.name);
             let theirs = matches!(
@@ -255,32 +298,57 @@ impl Engine {
     }
 
     /// Adds what the app made: small pictures of videos and PDFs, and how long and large they are.
-    pub(crate) fn attach(&self, id: &str, add: Vec<DropFile>) -> Result<()> {
+    /// Gives the files as they stand in the chat now.
+    pub(crate) fn attach(&self, id: &str, add: Vec<DropFile>) -> Result<Value> {
         let t = self.thing(id)?.ok_or(CoreError::Missing)?;
         let mut files = t.files();
+        let mut new = vec![];
         for a in add {
             let path = PathBuf::from(a.path.ok_or(CoreError::Refused("no path"))?);
             let role = a.role.unwrap_or_else(|| "thumb".into());
-            let name = a.name.unwrap_or_default();
-            let size = image_tools::size(&path);
+            let own = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_string());
+            let name = a.name.or_else(|| own(&path)).unwrap_or_default();
+            // A small picture has the name of what it shows, `Final cut.mov`, and is a picture all the same.
+            let mime = match picture_type(&path) {
+                Some(m) => m,
+                None if role == "thumb" => "image/jpeg",
+                None => mime_of(&name),
+            };
+            let size = mime
+                .starts_with("image/")
+                .then(|| image_tools::size(&path))
+                .flatten();
+            let at = if role == "thumb" {
+                let ext = mime.trim_start_matches("image/").replace("jpeg", "jpg");
+                format!("small/{}.{ext}", &crate::log::new_id()[..12])
+            } else {
+                crate::files::safe_name(&name)
+            };
             let got = self.files.keep(
                 &path,
-                &format!("small/{}.jpg", &crate::log::new_id()[..12]),
-                How::Take,
+                &at,
+                if a.take || role == "thumb" {
+                    How::Take
+                } else {
+                    How::Copy
+                },
             )?;
             files.retain(|f| !(f.role == role && f.name == name));
-            files.push(FileRef {
+            let f = FileRef {
                 role,
                 name,
                 root: got.root,
                 size: got.size,
-                mime: "image/jpeg".into(),
+                mime: mime.into(),
                 w: size.map(|s| s.0),
                 h: size.map(|s| s.1),
                 ..Default::default()
-            });
+            };
+            new.push(f.clone());
+            files.push(f);
         }
-        self.put(id, vec![("files".into(), serde_json::to_value(files)?)])
+        self.put(id, vec![("files".into(), serde_json::to_value(files)?)])?;
+        Ok(json!({ "files": new }))
     }
 
     // ---- editing ----
@@ -442,11 +510,16 @@ impl Engine {
                 let (bad, ok) = backup::check_words(&s("words"));
                 json!({ "bad": bad, "ok": ok })
             }
-            "bring_look" => {
-                let (h, z) = self.habits.read().unwrap_or_else(|e| e.into_inner()).clone();
-                let f = bring::look(Path::new(&s("path")), &z, h.month_first)?;
-                json!({ "from": f.from, "things": f.items.len(), "left_out": f.left_out })
+            "bring_look" => self.bring_look(Path::new(&s("path")))?,
+            // What a phone says of itself in the local network. Computers say it on their own.
+            "near" => {
+                let (port, words) = crate::near::saying(&self.node);
+                let words: Map<String, Value> = words.into_iter().map(|(k, v)| (k, json!(v))).collect();
+                json!({ "port": port, "words": words })
             }
+            "hear" => self
+                .jobs
+                .hear_so_far(self, Path::new(&s("path")), n("from").unwrap_or(0))?,
             "copy" => json!(self.copy_of(&s("thing"), a.get("plain") == Some(&json!(true)))?),
             "boxes" => self.boxes_of(&s("thing"))?,
             "wave" => {
@@ -456,6 +529,7 @@ impl Engine {
                     None => self.open_file(&t, 0)?,
                 };
                 let (bars, ms) = jobs::speech::wave(&p, n("bars").unwrap_or(60).clamp(8, 400) as usize)?;
+                self.lasts(&t, ms)?;
                 json!({ "bars": bars, "ms": ms })
             }
             "languages" => json!({ "languages": jobs::translate::languages() }),
@@ -501,7 +575,7 @@ impl Engine {
                 let i = image_tools::load(Path::new(&s("path")))?;
                 let q: Option<[Point; 4]> =
                     serde_json::from_value(a.get("corners").cloned().unwrap_or(Value::Null))?;
-                let look: Look = serde_json::from_value(a.get("look").cloned().unwrap_or(json!("paper")))?;
+                let look: Look = serde_json::from_value(a.get("look").cloned().unwrap_or(json!("clean")))?;
                 let flat = match q {
                     Some(q) => image_tools::straighten(&i, q),
                     None => i,

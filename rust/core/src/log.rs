@@ -58,6 +58,7 @@ fn has_words(field: &str) -> bool {
         field,
         "text" | "title" | "note" | "read" | "said" | "link" | "place" | "contact"
     ) || field.starts_with("p/")
+        || field.starts_with("say/")
 }
 
 /// Fields that stay readable when a thing is gone or hidden: they hold no word of what it was.
@@ -101,6 +102,10 @@ impl Log {
              CREATE INDEX IF NOT EXISTS t_kind ON things(kind, at, id) WHERE hidden=0 AND removed=0;
              CREATE INDEX IF NOT EXISTS t_away ON things(removed) WHERE removed>0;
              CREATE INDEX IF NOT EXISTS t_until ON things(until_) WHERE until_>0;
+             CREATE INDEX IF NOT EXISTS t_to ON things(to_, by, kind) WHERE to_ IS NOT NULL;
+             CREATE INDEX IF NOT EXISTS t_files ON things(kind, at, id) WHERE files>0 AND hidden=0 AND removed=0;
+             CREATE INDEX IF NOT EXISTS t_opens ON things(opens) WHERE opens>0;
+             CREATE INDEX IF NOT EXISTS f_same ON fields(value) WHERE field='same';
              CREATE INDEX IF NOT EXISTS t_hidden ON things(hidden) WHERE hidden>0;
              CREATE TABLE IF NOT EXISTS arrived(item TEXT PRIMARY KEY, ms INTEGER) WITHOUT ROWID;
              CREATE TABLE IF NOT EXISTS marks(mark TEXT, item TEXT, PRIMARY KEY(mark, item)) WITHOUT ROWID;
@@ -115,6 +120,7 @@ impl Log {
              CREATE TABLE IF NOT EXISTS trees(tree TEXT, p TEXT, root TEXT, size INTEGER, ms INTEGER, x INTEGER,
                PRIMARY KEY(tree, p)) WITHOUT ROWID;
              CREATE INDEX IF NOT EXISTS trees_root ON trees(root);
+             CREATE TABLE IF NOT EXISTS fresh(root TEXT PRIMARY KEY, at INTEGER, path TEXT) WITHOUT ROWID;
              CREATE TABLE IF NOT EXISTS wants(root TEXT PRIMARY KEY, at INTEGER, anyway INTEGER DEFAULT 0) WITHOUT ROWID;
              CREATE TABLE IF NOT EXISTS counted_on(root TEXT, dev TEXT, PRIMARY KEY(root, dev)) WITHOUT ROWID;
              CREATE TABLE IF NOT EXISTS peers(dev TEXT PRIMARY KEY, have TEXT, seen INTEGER) WITHOUT ROWID;
@@ -739,6 +745,14 @@ fn refresh(db: &Connection, id: &str) -> Result<()> {
     let mut root = db.prepare_cached("INSERT OR IGNORE INTO roots VALUES(?1,?2,?3,?4,?5)")?;
     for x in files.iter().filter(|x| !x.root.is_empty()) {
         root.execute(params![x.root, id, x.size, x.role, x.tree])?;
+    }
+    // A thing speaks of them now: from here on they go when it does.
+    let mut told = db.prepare_cached("DELETE FROM fresh WHERE root=?1")?;
+    for x in files.iter().filter(|x| !x.root.is_empty()) {
+        if told.execute([&x.root])? > 0 && x.tree {
+            db.prepare_cached("DELETE FROM fresh WHERE root IN (SELECT root FROM trees WHERE tree=?1)")?
+                .execute([&x.root])?;
+        }
     }
     for x in f
         .iter()

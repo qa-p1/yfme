@@ -145,6 +145,39 @@ void main() {
     expect(find.text('t102'), findsOneWidget);
   });
 
+  testWidgets('it stays at the bottom while several come and get their real size', (t) async {
+    var things = [_thing(99, now)];
+    final high = <String, double>{};
+    late StateSetter set;
+    await pumpScreen(
+      t,
+      StatefulBuilder(
+        builder: (_, s) {
+          set = s;
+          return ThingList(
+            things: things,
+            end: true,
+            me: 'phone',
+            whole: true,
+            item: (_, x) => SizedBox(height: high[x.id] ?? 60, child: Text(x.id)),
+          );
+        },
+      ),
+    );
+    // Pictures, files and words, a moment after each other. A file is a high box until it is known what it is.
+    for (var i = 0; i < 12; i++) {
+      set(() {
+        high['t$i'] = i.isEven ? 420 : 70;
+        things = [_thing(i, now.add(Duration(seconds: i + 1)), by: 'phone'), ...things];
+      });
+      await t.pump(const Duration(milliseconds: 60));
+    }
+    set(() => high.updateAll((_, h) => h == 420 ? 180 : h));
+    await settle(t);
+    final view = t.getRect(find.byType(CustomScrollView));
+    expect(t.getTopLeft(find.text('t11')).dy + 70, closeTo(view.bottom, 1));
+  });
+
   testWidgets('copies of one hour on one device are one line', (t) async {
     final things = [
       _thing(0, now, kind: 'clip'),

@@ -20,6 +20,9 @@ apply_standard_settings(${BINARY_NAME})
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
+# Flutter's library brings an unwinder of its own. Named first, it would catch every C++ exception and Rust panic wrongly and end the app.
+target_link_options(${BINARY_NAME} PRIVATE
+  "-Wl,--push-state,--no-as-needed" "-lgcc_s" "-Wl,--pop-state")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 

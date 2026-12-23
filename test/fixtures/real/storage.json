@@ -1,0 +1,48 @@
+{
+  "all": 9538181,
+  "all_kinds": {
+    "file": 9009051,
+    "folder": 90273,
+    "link": 65,
+    "photo": 90812,
+    "reel": 2080,
+    "voice": 96044
+  },
+  "chat": 249856,
+  "could_go": 99056,
+  "disk_free": 12449472512,
+  "files": 288377,
+  "keep": {
+    "limit": 0,
+    "mode": "small",
+    "up_to": 52428800
+  },
+  "kinds": {
+    "file": {
+      "bytes": 9051,
+      "n": 1
+    },
+    "folder": {
+      "bytes": 90273,
+      "n": 3
+    },
+    "link": {
+      "bytes": 65,
+      "n": 1
+    },
+    "photo": {
+      "bytes": 90812,
+      "n": 5
+    },
+    "reel": {
+      "bytes": 2080,
+      "n": 1
+    },
+    "voice": {
+      "bytes": 96044,
+      "n": 1
+    }
+  },
+  "twice": 1,
+  "used": 538233
+}

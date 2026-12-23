@@ -26,7 +26,7 @@ jobs:
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: .github/linux_packages.sh
       - run: flutter pub get
-      - run: dart format --set-exit-if-changed lib test tool
+      - run: dart format --set-exit-if-changed lib test integration_test tool
       - run: flutter analyze
       - run: dart run tool/check_imports.dart
       - run: dart run packages/yf_kit/tool/kit.dart check
@@ -62,6 +62,39 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: rust }
       - run: cargo test --manifest-path rust/Cargo.toml -p yfme_core -p yfme
+
+  app:
+    # The whole app with the real core. It is built without the saver's Python, which the test does not need.
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, device: linux, program: yfme }
+          - { os: windows-latest, device: windows, program: yfme.exe }
+          - { os: macos-latest, device: macos, program: yfme }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - if: runner.os == 'Linux'
+        run: .github/linux_packages.sh
+      - run: flutter pub get
+      - run: cargo build --manifest-path rust/Cargo.toml -p yfme
+      - name: Test
+        run: |
+          root=$PWD; screen=
+          if [ "$RUNNER_OS" = Windows ]; then root=$(pwd -W); fi
+          if [ "$RUNNER_OS" = Linux ]; then screen='xvfb-run -a dbus-run-session --'; fi
+          $screen flutter test integration_test/app_test.dart -d ${{ matrix.device }} \
+            --dart-define=YFME_CLI=$root/rust/target/debug/${{ matrix.program }}
 
   saver:
     if: github.event_name != 'schedule'

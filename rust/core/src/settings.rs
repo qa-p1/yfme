@@ -122,6 +122,7 @@ impl Settings {
             "low_battery",
             "video_size",
             "sound_only",
+            "save_captions",
             "clip_days",
             "clip_ignore",
             "clip_skip_secrets",
