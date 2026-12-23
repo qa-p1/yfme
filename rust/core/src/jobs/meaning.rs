@@ -1,5 +1,6 @@
 //! Finding by what is meant, and by what is in a picture. Each is a list of numbers; things that are close
 //! in meaning have lists that point the same way. 8 bits a number.
+use super::common::COMMON;
 use super::models::Models;
 use crate::{CoreError, Result};
 use image::DynamicImage;
@@ -16,6 +17,14 @@ fn odd<E: std::fmt::Display>(e: E) -> CoreError {
 fn norm(v: Vec<f32>) -> Vec<f32> {
     let n = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-9);
     v.into_iter().map(|x| x / n).collect()
+}
+
+/// A meaning without what all of them have in common, so that what differs counts.
+pub fn own(v: &[f32]) -> Vec<f32> {
+    if v.len() != COMMON.len() {
+        return v.to_vec();
+    }
+    norm(v.iter().zip(COMMON).map(|(x, c)| x - c as f32 / 2000.0).collect())
 }
 
 /// To 8 bits: a list of length 1 keeps its direction well enough.
@@ -235,6 +244,19 @@ pub fn stands_out(best: &[(String, u32, f32)], by: f32) -> Vec<&(String, u32, f3
     first.iter().filter(|x| x.2 >= middle + by).collect()
 }
 
+/// Of what is near in meaning (`own`), what counts: it is clearly nearer than the ten that follow the best one, or very near. A chat
+/// about one subject has many that are near, and nothing in it is far ahead of the rest. Both numbers were found with the searches
+/// of `tests/searches.json`.
+pub fn ahead(best: &[(String, u32, f32)]) -> Vec<&(String, u32, f32)> {
+    const NEXT: usize = 10;
+    // Two texts that have nothing to do with each other, for the places that are missing in a chat with little in it.
+    const FAR: f32 = 0.05;
+    let next: f32 = (1..=NEXT).map(|i| best.get(i).map_or(FAR, |x| x.2)).sum::<f32>() / NEXT as f32;
+    best.iter()
+        .filter(|x| x.2 >= next + 0.125 || x.2 >= 0.3)
+        .collect()
+}
+
 /// Text in bits of about 300 words, cut between sentences or lines where that is possible.
 pub fn chunks(text: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![];
@@ -290,6 +312,40 @@ mod tests {
         assert!((n[0].2 - 0.95).abs() < 0.04, "{}", n[0].2);
         assert!(took.as_millis() < 400, "{took:?}"); // 100 ms with optimisation, see tool/measure.dart
         assert_eq!(stands_out(&n, 0.02).len(), 1 + stands_out(&n[1..], 0.02).len());
+    }
+
+    #[test]
+    fn what_counts_as_the_same() {
+        let list = |s: &[f32]| -> Vec<(String, u32, f32)> {
+            s.iter()
+                .enumerate()
+                .map(|(i, s)| (i.to_string(), 0, *s))
+                .collect()
+        };
+        let shown = |s: &[f32]| ahead(&list(s)).len();
+        assert_eq!(shown(&[]), 0);
+        assert_eq!(
+            shown(&[0.28, 0.1, 0.1, 0.09, 0.09, 0.08, 0.08, 0.07, 0.07, 0.06, 0.06]),
+            1
+        );
+        assert_eq!(
+            shown(&[0.2, 0.14, 0.13, 0.12, 0.12, 0.11, 0.11, 0.1, 0.1, 0.1, 0.1]),
+            0
+        );
+        assert_eq!(
+            shown(&[0.5, 0.49, 0.48, 0.47, 0.46, 0.45, 0.44, 0.43, 0.42, 0.41, 0.4, 0.2]),
+            11
+        );
+        assert_eq!(shown(&[0.2]), 1, "alone in the chat, and near");
+        assert_eq!(shown(&[0.1]), 0, "alone in the chat, and far");
+        // What all have in common is gone, and the length is one again.
+        let v: Vec<f32> = COMMON
+            .iter()
+            .enumerate()
+            .map(|(i, c)| *c as f32 / 2000.0 + (i == 7) as u8 as f32)
+            .collect();
+        assert!((own(&v)[7] - 1.0).abs() < 1e-3);
+        assert_eq!(own(&[1.0, 2.0]), [1.0, 2.0], "of another model");
     }
 
     #[test]

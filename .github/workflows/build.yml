@@ -138,9 +138,13 @@ jobs:
       - name: Build the app and the disk image
         run: |
           flutter build macos --release
-          (cd rust && cargo build --release -p yfme)
           APP=build/macos/Build/Products/Release/yfme.app
-          mkdir -p "$APP/Contents/Resources/bin" && cp rust/target/release/yfme "$APP/Contents/Resources/bin/yfme"
+          mkdir -p "$APP/Contents/Resources/bin"
+          # For Macs with Apple's own chip and with Intel's, like the app itself.
+          (cd rust && cargo build --release -p yfme --target aarch64-apple-darwin --target x86_64-apple-darwin)
+          lipo -create rust/target/{aarch64,x86_64}-apple-darwin/release/yfme -output "$APP/Contents/Resources/bin/yfme"
+          lipo -archs "$APP/Contents/MacOS/yfme" "$APP/Contents/Resources/bin/yfme"
+          [ "$(lipo -archs "$APP/Contents/MacOS/yfme" | wc -w)" = 2 ]
           codesign --force --deep --sign - "$APP"
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
           hdiutil create -volname yfme -srcfolder dmg -ov -format UDZO yfme-macos.dmg

@@ -472,9 +472,9 @@ one listed, unpack it to `saver/<version>`, start the extractor with it, and go 
 - Vectors are in the table `vectors(thing, part, kind, v)`, 8 bits a number. They are not synced; each device that has
   the model makes its own from the synced words. Picture vectors are made where the file is and sent as a small file.
 
-**Find** puts the word results first. "Means the same" shows a thing only if its score is at least 0.02 above the middle score of the 50 best
-and it is not in the word results. Reason: on short searches the scores lie close together, and a wrong first place is worse
-than none. `measure.dart` checks this against a list of searches.
+**Find** puts the word results first. "Means the same" first takes away what all texts have in common for the model (`jobs/common.rs`). Then it shows a
+thing only if its score is 0.125 above the average of the ten that follow the best one, or at least 0.3, and it is not in the word results. Reason:
+on short searches the scores lie close together, and a wrong first place is worse than none. The Models workflow checks this against a list of searches.
 
 ## Clipboard on computers
 

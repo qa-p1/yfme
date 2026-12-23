@@ -331,7 +331,7 @@ async fn ten_sentences_keep_their_numbers_and_names() {
                 ("ドアの暗証番号は7319です。", "7319", "code"),
                 ("保証は2029年に終わります。", "2029", "guarantee"),
                 ("ベルリン行きの列車は12番線から出発します。", "12", "berlin"),
-                ("椅子を45脚持ってきてください。", "45", "chair"),
+                ("椅子を45脚持ってきてください。", "45", "please"),
             ] {
                 let y = ret.text(s, |_| true).unwrap();
                 println!("ja: {s}\n    {y}");

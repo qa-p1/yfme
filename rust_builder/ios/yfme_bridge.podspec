@@ -23,7 +23,7 @@ The Rust core of yfme, built by cargokit.
   s.platform = :ios, '15.0'
   # What the Rust library and whisper inside it are linked with.
   s.libraries = 'c++', 'resolv'
-  s.frameworks = 'Accelerate', 'SystemConfiguration', 'Security', 'CoreFoundation'
+  s.frameworks = 'Accelerate', 'Network', 'SystemConfiguration', 'Security', 'CoreFoundation'
 
   # Flutter.framework does not contain a i386 slice.
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386' }

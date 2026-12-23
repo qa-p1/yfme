@@ -15,6 +15,7 @@ import '../ui/wide_page.dart';
 import 'copy_row.dart';
 import 'copy_sheet.dart';
 import 'ignore_sheet.dart';
+import 'settings.dart' show secretsOnAndroid;
 
 /// Everything that was copied, on any device.
 class ClipboardPage extends ConsumerStatefulWidget {
@@ -366,7 +367,7 @@ class _Rules extends ConsumerWidget {
       YfSwitchRow(
         icon: Ph.shieldCheck,
         title: 'Skip passwords',
-        detail: 'Never kept from password apps',
+        detail: skip ? 'Never kept from password apps' : secretsOnAndroid,
         value: skip,
         onChanged: (v) => ref.run(Setting('clip_skip_secrets', v)),
       ),

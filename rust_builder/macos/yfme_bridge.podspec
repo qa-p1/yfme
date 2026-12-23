@@ -24,7 +24,7 @@ The Rust core of yfme, built by cargokit.
   s.platform = :osx, '13.0'
   # What the Rust library and whisper inside it are linked with.
   s.libraries = 'c++', 'resolv'
-  s.frameworks = 'Accelerate', 'SystemConfiguration', 'Security', 'CoreFoundation', 'Carbon', 'AppKit', 'CoreGraphics', 'ApplicationServices', 'IOKit'
+  s.frameworks = 'Accelerate', 'Network', 'SystemConfiguration', 'Security', 'CoreFoundation', 'Carbon', 'AppKit', 'CoreGraphics', 'ApplicationServices', 'IOKit'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
   s.swift_version = '5.0'
 

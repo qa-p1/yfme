@@ -1,5 +1,6 @@
 //! Reading and understanding, all of it on the person's devices. One device reads a thing once and all get
 //! the result. One job at a time, and none while something plays or the battery is low.
+mod common;
 pub mod meaning;
 pub mod models;
 pub mod speech;
@@ -13,7 +14,7 @@ use crate::node::{b64, unb64, Msg};
 use crate::pdf_tools::{self, Words};
 use crate::thing::{ext_of, FileRef, Hit, Query, Thing};
 use crate::{held, hidden, image_tools, link, CoreError, Result};
-use meaning::{chunks, pack, stands_out, Eye, Meaning, Shelf};
+use meaning::{ahead, chunks, own, pack, stands_out, unpack, Eye, Meaning, Shelf};
 use models::Models;
 use rusqlite::params;
 use serde_json::{json, Map, Value};
@@ -734,7 +735,7 @@ impl Jobs {
                     s.add(
                         &r.get::<_, String>(0)?,
                         r.get(1)?,
-                        r.get_ref(2)?.as_blob().unwrap_or(&[]),
+                        &pack(&own(&unpack(r.get_ref(2)?.as_blob().unwrap_or(&[])))),
                     );
                 }
             } else {
@@ -792,8 +793,8 @@ impl Jobs {
         if self.is_on(core, "meaning") {
             let best = self
                 .shelf(core, "meaning")?
-                .near(&self.meaning()?.asked(text)?, 50);
-            add(&mut out, &mut seen, stands_out(&best, 0.02), "meaning")?;
+                .near(&own(&self.meaning()?.asked(text)?), 50);
+            add(&mut out, &mut seen, ahead(&best), "meaning")?;
         }
         if self.is_on(core, "picture") {
             let best = self

@@ -336,13 +336,19 @@ List<Widget> clipRows(BuildContext context, WidgetRef ref) => [
   ),
 ];
 
-Widget _skipRow(WidgetRef ref, String title, [String? detail]) => YfSwitchRow(
-  icon: Ph.shieldCheck,
-  title: title,
-  detail: detail,
-  value: ref.now((s) => s.on('clip_skip_secrets')),
-  onChanged: (v) => ref.run(Setting('clip_skip_secrets', v)),
-);
+/// Android tells its apps only that a copy is secret, and yfme asks no further there, whatever is set.
+const secretsOnAndroid = 'Kept too. Android phones still leave them out';
+
+Widget _skipRow(WidgetRef ref, String title, [String? detail]) {
+  final skip = ref.now((s) => s.on('clip_skip_secrets'));
+  return YfSwitchRow(
+    icon: Ph.shieldCheck,
+    title: title,
+    detail: skip ? detail : secretsOnAndroid,
+    value: skip,
+    onChanged: (v) => ref.run(Setting('clip_skip_secrets', v)),
+  );
+}
 
 List<Widget> privateRows(BuildContext context, WidgetRef ref, {bool clipboard = true}) => [
   // Hidden things and phones are sealed anyway. When the system does not say how it is, nothing is said.

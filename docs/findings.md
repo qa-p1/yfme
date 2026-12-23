@@ -71,6 +71,9 @@ the spec's platform tables.
   - The `opus-mt` models for Hindi say other things than the text ("euros" became dollars, "the warranty ends" became "the reason ends"), both ways. The plan
     does not list a bad pair, so Hindi is not among the languages of Translate. It still is for times and for finding.
   - Any of the models may change a number. One that is not in the translation stands behind it in brackets, as it was written.
+  - "Means the same" by the plan's first rule (0.02 above the middle) put the right thing first for 31 of 40 searches and showed something for all ten that
+    fit nothing. With what all texts have in common taken away it is 35 first; with the rule in the architecture 33 are shown and none of the ten. The
+    two numbers in it were found with these same searches, so another chat may do a little worse.
   - A page on its side: read on its head it gives more letters than read sideways, so both ways are tried and the better one counts.
 
 ## To prove first
