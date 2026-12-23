@@ -78,6 +78,9 @@ final class Phone: NSObject {
             watches = a["on"] as? Bool ?? false
             result(nil)
             PasteOffer.shared.look()
+        case "writing":
+            PasteOffer.shared.hide()
+            result(nil)
         case "secure":
             secure = a["on"] as? Bool ?? false
             result(nil)

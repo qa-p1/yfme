@@ -18,22 +18,26 @@ MapsApp? mapsOf(CoreState s) {
 }
 
 extension WayThere on WidgetRef {
-  /// Shows the way to a place, or only where it is, in the maps the person likes. Asks which ones the first time, and always
-  /// with [ask].
+  /// Shows the way to a place, or only where it is, in the maps the person likes. Asks which ones the first time and keeps the
+  /// answer, unless that is turned off. With [ask] it asks again, for this once.
   Future<void> goTo(BuildContext context, MapSpot to, {bool way = true, bool ask = false}) async {
     final now = read(coreProvider).now;
     var app = ask ? null : mapsOf(now);
     if (app == null) {
       final chosen = await showYfSheet<(MapsApp, bool)>(
         context,
-        builder: (_) =>
-            _MapsSheet(apps: MapsApp.on(now.me.kind), way: way, was: mapsOf(now), to: to),
+        builder: (_) => _MapsSheet(
+          apps: MapsApp.on(now.me.kind),
+          way: way,
+          was: mapsOf(now),
+          to: to,
+          always: !ask,
+        ),
       );
       if (chosen == null) return;
-      final always = chosen.$2;
       app = chosen.$1;
-      final keep = always ? app.code : null;
-      if (keep != now.settings[mapsSetting]) await run(Setting(mapsSetting, keep));
+      // Before the maps open: yfme sleeps as soon as they do.
+      if (chosen.$2 && app != mapsOf(now)) await run(Setting(mapsSetting, app.code));
     }
     try {
       await read(fileOpenerProvider).link(way ? app.way(to) : app.see(to));
@@ -52,18 +56,25 @@ IconData iconOfMaps(MapsApp app) => switch (app) {
 };
 
 class _MapsSheet extends StatefulWidget {
-  const _MapsSheet({required this.apps, required this.way, required this.was, required this.to});
+  const _MapsSheet({
+    required this.apps,
+    required this.way,
+    required this.was,
+    required this.to,
+    required this.always,
+  });
   final List<MapsApp> apps;
   final bool way;
   final MapsApp? was;
   final MapSpot to;
+  final bool always;
 
   @override
   State<_MapsSheet> createState() => _MapsSheetState();
 }
 
 class _MapsSheetState extends State<_MapsSheet> {
-  late bool _always = widget.was != null;
+  late bool _always = widget.always;
 
   @override
   Widget build(BuildContext context) {

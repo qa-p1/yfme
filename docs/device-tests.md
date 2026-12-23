@@ -137,6 +137,8 @@ Look at: `ios/KeyboardExtension/`, `ios/WidgetExtension/`, `lib/system/{keyboard
 
 1. Copy a text in Safari, open yfme: the paste button is there, and pressing it puts the text in the chat with no question from iOS.
 2. Only opening yfme never makes iOS show "pasted from".
+3. The paste button stands right over the box, with the keyboard open and without. The name and the menu stay free. It goes as soon as
+   something is written.
 
 Look at: `ios/Runner/PasteOffer.swift`.
 
@@ -386,7 +388,7 @@ Look at: `tool/measure.dart`, `docs/progress/Z2.md`.
 
 1. Drop a place. On its page press Show me the way, and take each of the maps in turn: the app opens where it is installed, and the browser where
    not, with the way from here to the pin. On Android "Another app" lets you choose.
-2. Take Google Maps with "Always use the one I pick". The next time it opens at once. Settings, "Show the way in" changes it.
+2. Take Google Maps and leave "Always use the one I pick" on. The next time it opens at once. Settings, "Show the way in" changes it.
 3. In Google Maps and in Apple Maps share a place to yfme. Its page says "Keep it as a place". The pin is where it was there.
 4. Copy a place and send it to somebody without yfme: the link opens a map at the pin.
 
@@ -394,6 +396,8 @@ Look at: `tool/measure.dart`, `docs/progress/Z2.md`.
 
 1. Write "@location home". A place named Home is in the chat, with the pin where you stand. "@location" alone opens the map.
 2. Write "@reminder water the plants in 2 minutes". It rings.
+   Write only "@" with the keyboard open: the list stands over the box, and what is written stays in sight. Scroll the list: the
+   keyboard stays.
 3. With the keyboard open, on the chat, Search, Drop, a note and Settings: tap beside the text, and scroll. The keyboard goes each time. In a
    note, Bold and Checklist leave it open. Open another page while it is open, and come back: it stays closed.
 

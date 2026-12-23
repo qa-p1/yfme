@@ -88,9 +88,11 @@ Future<bool> doAt(BuildContext context, WidgetRef ref, AtCall call) async {
         return await _place(context, ref, rest);
       case At.way:
         if (rest.isEmpty) return await page('/collections/places');
-        final kept = await keptPlace(core, rest);
-        if (!context.mounted) return false;
-        await ref.goTo(context, kept ?? MapSpot(name: rest));
+        final to =
+            await keptPlace(core, rest) ??
+            (context.mounted ? await _new(context, ref, rest) : null);
+        if (to == null || !context.mounted) return false;
+        await ref.goTo(context, to);
         return true;
       case At.list:
         if (rest.isEmpty) return await page('/note', {'kind': 'list'});
@@ -198,24 +200,74 @@ Future<bool> _place(BuildContext context, WidgetRef ref, String name) async {
   return true;
 }
 
+/// Where somebody wants to go and yfme does not know yet. It stays in the chat, for the next time. No map knows whose home is
+/// meant, so that is asked for once.
+Future<MapSpot?> _new(BuildContext context, WidgetRef ref, String where) async {
+  final own = _own.firstMatch(where.trim())?[1];
+  ChosenSpot said = (name: _capital(own ?? where.trim()), more: '', place: null);
+  if (own != null) {
+    final got = await showYfSheet<ChosenSpot>(
+      context,
+      builder: (_) => SpotSheet(
+        title: 'Where is “${said.name}”?',
+        button: 'Keep it and go',
+        icon: Ph.navigationArrow,
+        name: said.name,
+        more: '',
+      ),
+    );
+    if (got == null || !context.mounted) return null;
+    said = got;
+  }
+  final tag = own == null ? null : tagOf(own);
+  final id = await ref.dropNext(
+    Drop(
+      kind: 'place',
+      title: said.name,
+      text: said.more.isEmpty ? null : said.more,
+      more: {
+        if (said.place != null) 'place': said.place!.toJson(),
+        if (tag != null) 'tag/$tag': true,
+      },
+    ),
+  );
+  if (id == null) return null;
+  return MapSpot(
+    lat: said.place?.lat,
+    lon: said.place?.lon,
+    name: said.name,
+    address: said.more.replaceAll('\n', ', '),
+  );
+}
+
+final _own = RegExp(
+  r'^(?:to |my |the )*(home|work|office|school|college|gym|hotel|car)$',
+  caseSensitive: false,
+);
+
 /// One or two words are a tag too. A sentence is only a name.
 String? tagOf(String name) {
   final tag = name.trim().toLowerCase().replaceAll(RegExp(r'[#/,]+'), ' ').trim();
   return tag.isEmpty || tag.split(RegExp(r'\s+')).length > 2 ? null : tag;
 }
 
-/// A place in the chat by its name, so that `@directions home` needs no address. The newest one.
+/// A place in the chat by its name, so that `@directions home` needs no address. The newest one with a pin, or else with words
+/// only.
 Future<MapSpot?> keptPlace(CoreApi core, String name) async {
   String bare(String s) => s.trim().toLowerCase().replaceFirst(RegExp('^(to |the |my )+'), '');
   final want = bare(name);
+  MapSpot? words;
   for (final t in (await core.things(const Query(kinds: {'place'}), limit: 200)).things) {
     final spot = MapSpot.of(t);
-    if (spot.hasPoint && bare(spot.name) == want) return spot;
+    if (bare(spot.name) != want) continue;
+    if (spot.hasPoint) return spot;
+    // A home without a pin or an address leads nowhere.
+    if (spot.address.isNotEmpty || !_own.hasMatch(name.trim())) words ??= spot;
   }
   for (final p in listOf(core.now.settings['places'], object).map(Place.fromJson)) {
     if (bare(p.name) == want) return MapSpot(lat: p.lat, lon: p.lon, name: p.name);
   }
-  return null;
+  return words;
 }
 
 String _capital(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

@@ -10,6 +10,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/next_drop.dart';
 import '../system/paste.dart';
+import '../system/phone_extras.dart';
 import '../system/pick.dart';
 import '../system/recorder.dart';
 import '../ui/drop_box.dart';
@@ -86,9 +87,15 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
   Set<At> _cans = const {};
   bool _can(At a) => _cans.contains(a);
 
+  bool _empty = true;
+
   /// Another text begins anew.
   void _written() {
     final text = _text.text;
+    if (_empty && text.isNotEmpty) {
+      if (ref.read(phoneExtrasProvider) case final PhoneChannel phone) phone.writing().ignore();
+    }
+    _empty = text.isEmpty;
     _sentPlain = text.isEmpty && (_plain || _sentPlain);
     if (_plain && !text.contains('@')) setState(() => _plain = false);
   }
@@ -272,20 +279,14 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
         if (a.opens == null || canGo(ref, a.opens!)) a,
     };
     return TextFieldTapRegion(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AtStrip(
-            text: _text,
-            off: _plain,
-            can: _can,
-            onPick: (a) => _pick(a).ignore(),
-            onDevice: _only,
-            onPlain: () => setState(() => _plain = true),
-          ),
-          _box(context),
-        ],
+      child: AtStrip(
+        text: _text,
+        off: _plain,
+        can: _can,
+        onPick: (a) => _pick(a).ignore(),
+        onDevice: _only,
+        onPlain: () => setState(() => _plain = true),
+        child: _box(context),
       ),
     );
   }

@@ -411,11 +411,16 @@ void main() {
     }
     await tap(t, find.text('Google Maps'));
     expect(opener.did.last, contains('google.com/maps/dir/?api=1&destination=54.9743%2C-1.6087'));
-    expect(core.now.settings['maps'], isNull);
+    // The one that was picked stays.
+    expect(core.now.settings['maps'], 'google');
+    await core.run(const Setting('maps', null));
+    await settle(t);
     await tap(t, find.text('Show me the way'));
     await tap(t, find.text('Always use the one I pick'));
     await tap(t, find.text('Apple Maps'));
-    expect(core.now.settings['maps'], 'apple');
+    expect(core.now.settings['maps'], isNull);
+    await core.run(const Setting('maps', 'apple'));
+    await settle(t);
     // From now on it opens at once.
     opener.did.clear();
     await tap(t, find.text('Show me the way'));
@@ -423,10 +428,10 @@ void main() {
     await tap(t, find.text('See on a map'));
     expect(opener.did.last, contains('maps.apple.com/place'));
     await tap(t, find.text('Use other maps'));
-    await tap(t, find.text('Always use the one I pick'));
     await tap(t, find.text('Waze'));
     expect(opener.did.last, contains('waze.com/ul'));
-    expect(core.now.settings['maps'], isNull);
+    // That was for once.
+    expect(core.now.settings['maps'], 'apple');
   });
 
   testWidgets('a place is copied with a link, and its pin can be moved', (t) async {

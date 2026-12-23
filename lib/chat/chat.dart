@@ -88,9 +88,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     );
   }
 
+  /// What the name, searching, the shelves, the box and a few lines of the chat need.
+  static const _room = 360.0;
+
   Widget _narrow(BuildContext context) {
     final fresh = ref.now((s) => s.counts.things == 0);
     const edge = EdgeInsets.symmetric(horizontal: YfSpace.xl);
+    // Over a keyboard on a small phone, or with large letters, searching waits until nobody writes.
+    final all = MediaQuery.sizeOf(context).height;
+    final keys = MediaQuery.viewInsetsOf(context).bottom;
+    final safe = MediaQuery.paddingOf(context).vertical;
+    final tight = keys > 0 && all - keys - safe < MediaQuery.textScalerOf(context).scale(_room);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: YfSize.pageMax),
@@ -103,20 +111,22 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 padding: edge,
                 child: ChatHeader(devices: !fresh),
               ),
-              const SizedBox(height: YfSpace.m),
-              Padding(
-                padding: edge,
-                child: SearchBar(
-                  onTap: _search,
-                  end: fresh
-                      ? null
-                      : Padding(
-                          padding: const EdgeInsetsDirectional.only(end: YfSpace.s),
-                          child: Icon(Ph.fadersHorizontal, size: 20, color: context.yf.inkSoft),
-                        ),
+              if (!tight) ...[
+                const SizedBox(height: YfSpace.m),
+                Padding(
+                  padding: edge,
+                  child: SearchBar(
+                    onTap: _search,
+                    end: fresh
+                        ? null
+                        : Padding(
+                            padding: const EdgeInsetsDirectional.only(end: YfSpace.s),
+                            child: Icon(Ph.fadersHorizontal, size: 20, color: context.yf.inkSoft),
+                          ),
+                  ),
                 ),
-              ),
-              if (!fresh) ...[
+              ],
+              if (!fresh && !tight) ...[
                 const SizedBox(height: YfSpace.m),
                 KindChips.shelves(value: _shelf, onChanged: (s) => setState(() => _shelf = s)),
               ],

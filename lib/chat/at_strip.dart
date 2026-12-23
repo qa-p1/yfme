@@ -11,7 +11,8 @@ import '../ui/when_text.dart';
 import 'at.dart';
 import 'at_do.dart';
 
-/// Above the box while an @ is written: what there is to choose, or what will come of the words that stand there.
+/// Over the box while an @ is written: what there is to choose, or what will come of the words that stand there. It lies on the
+/// chat and takes no room from it, so the box stays where it is, right over the keyboard.
 class AtStrip extends ConsumerStatefulWidget {
   const AtStrip({
     super.key,
@@ -21,6 +22,7 @@ class AtStrip extends ConsumerStatefulWidget {
     required this.onPick,
     required this.onDevice,
     required this.onPlain,
+    required this.child,
   });
 
   final TextEditingController text;
@@ -34,11 +36,15 @@ class AtStrip extends ConsumerStatefulWidget {
   final ValueChanged<Device> onDevice;
   final VoidCallback onPlain;
 
+  /// The box.
+  final Widget child;
+
   @override
   ConsumerState<AtStrip> createState() => _AtStripState();
 }
 
 class _AtStripState extends ConsumerState<AtStrip> {
+  final _over = OverlayPortalController()..show();
   String _asked = '';
   Understood? _when;
 
@@ -101,12 +107,35 @@ class _AtStripState extends ConsumerState<AtStrip> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
+    controller: _over,
+    overlayChildBuilder: (context, at) {
+      final box = MatrixUtils.transformPoint(at.childPaintTransform, Offset.zero);
+      // Never under the clock of the phone, and never higher than what is free over the box.
+      final top = MediaQueryData.fromView(View.of(context)).viewPadding.top + YfSpace.s;
+      return Stack(
+        children: [
+          Positioned(
+            left: box.dx,
+            width: at.childSize.width,
+            bottom: at.overlaySize.height - box.dy + YfSpace.s,
+            child: TextFieldTapRegion(child: _strip((box.dy - YfSpace.s - top).clamp(0, _most))),
+          ),
+        ],
+      );
+    },
+    child: widget.child,
+  );
+
+  /// Four and a half lines: the half one says that there is more, and a phone's shelves stay in sight over a keyboard.
+  static const _most = 204.0;
+
+  Widget _strip(double room) => ListenableBuilder(
     listenable: widget.text,
     builder: (context, _) {
       if (widget.off) return const SizedBox.shrink();
       final call = AtCall.of(widget.text.text);
-      if (call != null && widget.can(call.what)) return _box(context, [_call(context, call)]);
+      if (call != null && widget.can(call.what)) return _box(context, room, [_call(context, call)]);
       final now = atBeingWritten(widget.text.value);
       if (now == null) return const SizedBox.shrink();
       final begin = now.begin.toLowerCase();
@@ -133,30 +162,24 @@ class _AtStripState extends ConsumerState<AtStrip> {
             onTap: () => widget.onDevice(d),
           ),
       ];
-      return rows.isEmpty ? const SizedBox.shrink() : _box(context, rows);
+      return rows.isEmpty ? const SizedBox.shrink() : _box(context, room, rows);
     },
   );
 
-  Widget _box(BuildContext context, List<Widget> rows) {
-    // Room for the chat is left, also over a keyboard.
-    final free = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: YfSpace.s),
-      child: Material(
-        color: context.yf.surface,
-        borderRadius: BorderRadius.circular(YfRadii.card),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: (free * .34).clamp(56, 264)),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(YfSpace.xs + 2),
-            children: rows,
-          ),
-        ),
+  Widget _box(BuildContext context, double room, List<Widget> rows) => Material(
+    key: const Key('at'),
+    color: context.yf.raised,
+    borderRadius: BorderRadius.circular(YfRadii.card),
+    clipBehavior: Clip.antiAlias,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: room),
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(YfSpace.xs + 2),
+        children: rows,
       ),
-    );
-  }
+    ),
+  );
 
   Widget _row(
     BuildContext context, {

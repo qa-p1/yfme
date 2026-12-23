@@ -193,15 +193,18 @@ class SystemPicker implements Picker {
     return to.path;
   }
 
+  /// How long the system may take to say whether it is allowed.
+  static const _answer = Duration(seconds: 3);
+
   @override
   Future<bool> get mayLocate async {
     try {
-      return switch (await Geolocator.checkPermission()) {
+      return switch (await Geolocator.checkPermission().timeout(_answer)) {
         LocationPermission.always || LocationPermission.whileInUse => true,
         _ => false,
       };
     } on Object {
-      // A Linux without a service for places.
+      // A Linux without a service for places, or a Windows whose service never answers.
       return false;
     }
   }
@@ -209,11 +212,11 @@ class SystemPicker implements Picker {
   @override
   Future<Place> here() async {
     try {
-      var may = await Geolocator.checkPermission();
+      var may = await Geolocator.checkPermission().timeout(_answer);
       if (may == LocationPermission.denied) may = await Geolocator.requestPermission();
       if (may == LocationPermission.denied ||
           may == LocationPermission.deniedForever ||
-          !await Geolocator.isLocationServiceEnabled()) {
+          !await Geolocator.isLocationServiceEnabled().timeout(_answer)) {
         throw const AppFailure('no_permission', why: 'place');
       }
       final at = await Geolocator.getCurrentPosition(

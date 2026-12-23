@@ -38,7 +38,9 @@ class _KeyboardAwayState extends State<KeyboardAway> {
     if (n.dragDetails == null || n.metrics.axis != Axis.vertical) return false;
     final field = FocusManager.instance.primaryFocus;
     final writing = field?.context?.findAncestorStateOfType<EditableTextState>() != null;
-    if (writing && n.context?.findAncestorStateOfType<EditableTextState>() == null) {
+    // What belongs to writing may be a list too, like what an @ can do.
+    final belongs = n.context?.findAncestorWidgetOfExactType<TextFieldTapRegion>() != null;
+    if (writing && !belongs) {
       field!.unfocus();
     }
     return false;
