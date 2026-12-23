@@ -98,3 +98,7 @@ the spec's platform tables.
   Tools may give the group another name: look for `ALTAppGroups` in the app's Info.plist first. If no group exists: the share sheet hands text and links
   over through a `yfme://` link, as in `reference/saver/ios`, and files say "Open yfme and drop it there".
 - Watching the clipboard on GNOME with Wayland (A4). No sign of support for it was found.
+
+- 2026-12-23, `whisper.cpp` is made for exactly the processor of the machine that builds it (`GGML_NATIVE`), which on GitHub can be a server with AVX-512: on most
+  PCs the app would have ended with "illegal instruction" at the first voice note. `.cargo/config.toml` turns that off. It now needs AVX2, FMA, F16C and BMI2
+  (Intel since 2013, AMD since 2015), and `speech::can_hear` looks for them, so that an older computer says it cannot do that instead of ending.

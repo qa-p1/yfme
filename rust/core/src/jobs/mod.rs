@@ -154,6 +154,9 @@ impl Jobs {
             core.refresh();
             return Ok(());
         }
+        if job == "speech" && !speech::can_hear() {
+            return Err(CoreError::NotSupported("processor"));
+        }
         if ALL.contains(&job) {
             core.settings.set(&core.log, job, json!(true))?;
         }

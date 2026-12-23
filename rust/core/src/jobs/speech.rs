@@ -170,8 +170,23 @@ pub struct Ear {
     c: WhisperContext,
 }
 
+/// Whether this processor has what whisper.cpp is made with, see `.cargo/config.toml`. Without it the whole app would stop.
+pub fn can_hear() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    let can = is_x86_feature_detected!("avx2")
+        && is_x86_feature_detected!("fma")
+        && is_x86_feature_detected!("f16c")
+        && is_x86_feature_detected!("bmi2");
+    #[cfg(not(target_arch = "x86_64"))]
+    let can = true;
+    can
+}
+
 impl Ear {
     pub fn new(model: &Path) -> Result<Ear> {
+        if !can_hear() {
+            return Err(CoreError::NotSupported("processor"));
+        }
         whisper_rs::install_logging_hooks();
         let c = WhisperContext::new_with_params(model, WhisperContextParameters::default()).map_err(odd)?;
         Ok(Ear { c })
