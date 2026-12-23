@@ -146,6 +146,11 @@ async fn several_files_are_one_line_and_wait_for_the_person() {
         .await
         .unwrap();
     b.until("all of it", &id, |t| t["here"] == 1.0).await;
+    // The last file is here a moment before its line says so.
+    b.wait("the line is done", || {
+        line(&b.core.state(), &id).is_some_and(|l| l["state"] == "done")
+    })
+    .await;
     let s = b.core.state();
     let l = line(&s, &id).unwrap();
     assert_eq!(
