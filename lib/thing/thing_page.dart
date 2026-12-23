@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
 import '../ui/night.dart';
+import '../ui/no_thing.dart';
+import '../ui/waiting.dart';
 import 'draw.dart';
 import 'file.dart';
 import 'link.dart';
@@ -43,16 +46,16 @@ class _ThingPageState extends ConsumerState<ThingPage> {
   Widget build(BuildContext context) {
     final t = ref.watch(thingProvider(widget.thing));
     // While it is read, and when it changes, the page before stays.
-    if (!t.hasValue && !t.hasError) return const YfPage(title: '', children: []);
+    if (!t.hasValue && !t.hasError) return const YfPage(title: '', children: [Waiting()]);
     final got = t.value;
     if (got == null) {
-      return const YfPage(
+      return YfPage(
         title: '',
         children: [
-          YfEmpty(
-            icon: Ph.trash,
-            title: 'It is not there any more',
-            detail: 'It may lie in Removed, where things stay for 30 days.',
+          NoThing(
+            problem: t.hasError ? failureOf(t.error!).text : null,
+            onAgain: () => ref.invalidate(thingProvider(widget.thing)),
+            onRemoved: () => context.push('/history').ignore(),
           ),
         ],
       );

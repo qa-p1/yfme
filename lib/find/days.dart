@@ -8,6 +8,7 @@ import '../ui/kind.dart';
 import '../ui/long_page.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
+import '../ui/waiting.dart';
 import 'tiles.dart';
 
 /// A calendar with the days that have things, the things of one day, and one old thing.
@@ -109,6 +110,8 @@ class _DaysPageState extends ConsumerState<DaysPage> {
             action: 'Try again',
             onAction: () => ref.read(pageProvider(q).notifier).again().ignore(),
           )
+        else if (!list.ready)
+          const Waiting()
         else if (list.isEmpty)
           Text(
             daysAgo(_day) < 0 ? 'This day is still to come.' : 'Nothing on this day.',

@@ -380,7 +380,8 @@ class PenColors extends StatelessWidget {
                   label: name,
                   on: sheet.color == hexOf(c),
                   onTap: () => sheet.use(color: hexOf(c)),
-                  child: _dot(c, 26, p.line),
+                  // Ink on the dark panel shows only by its edge.
+                  child: _dot(c, 26, p.inkFaint),
                 ),
               for (final (name, w) in penWidths)
                 _Choice(

@@ -24,7 +24,7 @@ const _parts = [
 
 /// The computer's frame: the sidebar with every part, how much is in it, and the devices. Narrower than 860, and on a
 /// tablet, it shows only the page.
-class DeskFrame extends ConsumerWidget {
+class DeskFrame extends ConsumerStatefulWidget {
   const DeskFrame({super.key, required this.at, required this.child});
 
   /// The address of the page inside.
@@ -32,7 +32,42 @@ class DeskFrame extends ConsumerWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DeskFrame> createState() => _DeskFrameState();
+}
+
+class _DeskFrameState extends ConsumerState<DeskFrame> {
+  /// Holds the sidebar, to find its first and last button.
+  final _side = FocusNode(debugLabel: 'sidebar', canRequestFocus: false, skipTraversal: true);
+
+  @override
+  void dispose() {
+    _side.dispose();
+    super.dispose();
+  }
+
+  Iterable<FocusNode> get _buttons => _side.traversalDescendants;
+
+  /// Tab. A page with nothing to press would keep the keys for ever, so then the sidebar gets them.
+  void _next() {
+    final was = FocusManager.instance.primaryFocus;
+    if (was == null || !was.nextFocus()) _buttons.firstOrNull?.requestFocus();
+  }
+
+  /// Shift Tab. From the top of a page it goes to the sidebar, and not around to the end of a list that has none.
+  void _previous() {
+    final was = FocusManager.instance.primaryFocus;
+    final at = was?.context;
+    if (was == null || at == null) return;
+    final first =
+        was is FocusScopeNode ||
+        FocusTraversalGroup.of(at).findFirstFocus(was, ignoreCurrentFocus: true) == was;
+    if (first && !_side.hasFocus && _buttons.isNotEmpty) return _buttons.last.requestFocus();
+    was.previousFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget child = widget.child;
     // Tablets have the menu behind the chat's button, and their whole width for the page.
     if (!ref.now((s) => s.me.computer)) {
       return Material(type: MaterialType.transparency, child: child);
@@ -41,11 +76,17 @@ class DeskFrame extends ConsumerWidget {
       bindings: {
         for (final (ctrl, meta) in const [(true, false), (false, true)])
           SingleActivator(LogicalKeyboardKey.keyK, control: ctrl, meta: meta): () {
-            if (at.path != '/search') context.push('/search').ignore();
+            if (widget.at.path != '/search') context.push('/search').ignore();
           },
         const SingleActivator(LogicalKeyboardKey.escape): _back,
       },
-      child: _frame(context, ref),
+      child: Actions(
+        actions: {
+          NextFocusIntent: CallbackAction<NextFocusIntent>(onInvoke: (_) => _next()),
+          PreviousFocusIntent: CallbackAction<PreviousFocusIntent>(onInvoke: (_) => _previous()),
+        },
+        child: _frame(context),
+      ),
     );
   }
 
@@ -55,7 +96,7 @@ class DeskFrame extends ConsumerWidget {
     if (at != null) Navigator.maybeOf(at)?.maybePop().ignore();
   }
 
-  Widget _frame(BuildContext context, WidgetRef ref) {
+  Widget _frame(BuildContext context) {
     final wide = context.yfWide;
     final moving = wide && ref.now((s) => s.moving);
     // The name in the sidebar stands outside of any page's Scaffold, and text needs a Material.
@@ -68,8 +109,13 @@ class DeskFrame extends ConsumerWidget {
         items: const [],
         index: -1,
         onSelect: (_) {},
-        footer: wide ? DeskSidebar(at: at) : null,
-        child: child,
+        footer: wide
+            ? Focus(
+                focusNode: _side,
+                child: DeskSidebar(at: widget.at),
+              )
+            : null,
+        child: widget.child,
       ),
     );
   }

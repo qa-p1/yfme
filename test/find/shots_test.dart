@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yfme/core/fake_core.dart';
+import 'package:yfme/desk/frame.dart';
 import 'package:yfme/find/collection.dart';
 import 'package:yfme/find/collections.dart';
 import 'package:yfme/find/days.dart';
@@ -29,7 +30,10 @@ void main() {
     await shoot(
       t,
       'PCLibrary',
-      const Padding(padding: EdgeInsets.only(left: 246), child: LibraryPage()),
+      DeskFrame(
+        at: Uri(path: '/library'),
+        child: const LibraryPage(),
+      ),
       core: FakeCore.full(on: 'pc'),
       size: const Size(1280, 820),
       before: () async {

@@ -8,9 +8,11 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/paste.dart';
 import '../system/share_out.dart';
+import '../ui/no_thing.dart';
 import '../ui/say.dart';
 import '../ui/thing_card.dart';
 import '../ui/thing_words.dart';
+import '../ui/waiting.dart';
 import 'hold_sheets.dart';
 import 'picked.dart';
 import 'unlock.dart';
@@ -26,20 +28,25 @@ class HoldPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final read = [for (final id in things) ref.watch(thingProvider(id))];
     if (read.any((r) => !r.hasValue && !r.hasError)) {
-      return const YfPage(title: '', children: []);
+      return const YfPage(title: '', children: [Waiting()]);
     }
     final all = [
       for (final r in read)
         if (r.value case final t? when !t.yes('removed')) t,
     ];
     if (all.isEmpty) {
-      return const YfPage(
+      final problem = read.where((r) => r.hasError).firstOrNull?.error;
+      return YfPage(
         title: '',
         children: [
-          YfEmpty(
-            icon: Ph.trash,
-            title: 'It is not there any more',
-            detail: 'It may lie in Removed, where things stay for 30 days.',
+          NoThing(
+            problem: problem == null ? null : failureOf(problem).text,
+            onAgain: () {
+              for (final id in things) {
+                ref.invalidate(thingProvider(id));
+              }
+            },
+            onRemoved: () => context.push('/history').ignore(),
           ),
         ],
       );

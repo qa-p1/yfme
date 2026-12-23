@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../ui/no_thing.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
+import '../ui/waiting.dart';
 import 'draw/board.dart' show askLeave;
 import 'edit/film_edit.dart';
 import 'edit/pdf_edit.dart';
@@ -49,18 +52,14 @@ class _EditPageState extends ConsumerState<EditPage> {
       return YfPage(
         title: 'Edit',
         children: [
-          if (read.hasValue)
-            const YfEmpty(
-              icon: Ph.trash,
-              title: 'It is not there any more',
-              detail: 'It may lie in Removed, where things stay for 30 days.',
+          if (read.hasValue || read.hasError)
+            NoThing(
+              problem: read.hasError ? failureOf(read.error!).text : null,
+              onAgain: () => ref.invalidate(thingProvider(widget.thing)),
+              onRemoved: () => context.push('/history').ignore(),
             )
-          else if (read.hasError)
-            YfEmpty(
-              icon: Ph.warning,
-              title: 'It could not be read',
-              detail: failureOf(read.error!).text,
-            ),
+          else
+            const Waiting(),
         ],
       );
     }

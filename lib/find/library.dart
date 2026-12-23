@@ -12,6 +12,7 @@ import '../ui/say.dart';
 import '../ui/search_bar.dart';
 import '../ui/thing_card.dart';
 import '../ui/thing_picture.dart';
+import '../ui/waiting.dart';
 import 'tiles.dart';
 
 /// How a list can be sorted, by the name the core knows.
@@ -158,8 +159,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               detail: _only.isEmpty
                   ? 'What you drop in the chat stands here too.'
                   : 'Take a filter off to see more.',
+              action: _only.isEmpty ? 'Drop something' : null,
+              onAction: () => context.push('/drop').ignore(),
             ),
           )
+        else if (!list.ready)
+          const SliverToBoxAdapter(child: Waiting())
         else
           ..._things(things),
       ],

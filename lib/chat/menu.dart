@@ -28,7 +28,12 @@ class MenuPage extends ConsumerWidget {
       _ => 'computer',
     };
     final cards = [
-      _Card(Ph.squaresFour, 'Library', sayCount(counts.things, 'thing'), () => go('/library')),
+      _Card(
+        Ph.squaresFour,
+        'Library',
+        counts.things == 0 ? 'Nothing yet' : sayCount(counts.things, 'thing'),
+        () => go('/library'),
+      ),
       _Card(
         Ph.stack,
         'Collections',

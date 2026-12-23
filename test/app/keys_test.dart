@@ -74,45 +74,57 @@ void main() {
     expect(router.state.uri.path, '/settings');
   });
 
-  testWidgets('Tab reaches every button of every page, and shows where it is', (t) async {
+  testWidgets('Tab reaches every button of every page', (t) async {
     final skipped = <String>[];
     final router = await open(t, '/chat');
-    // The library has no end to come to, and Sites is empty here, where no saver runs.
-    const without = {'/welcome', '/shot', '/library', '/sites'};
-    for (final route in allRoutes.where((r) => !without.contains(r))) {
+    for (final route in allRoutes.where((r) => r != '/welcome' && r != '/shot')) {
       final at = route
           .replaceFirst('/devices/:id', '/devices/pc')
           .replaceFirst('/collections/:id', '/collections/recipes')
           .replaceFirst(RegExp(':ids?'), 'pasta');
       router.go(at);
       await settle(t);
-      final seen = <FocusNode>{};
-      for (var i = 0; i < 120; i++) {
-        await t.sendKeyEvent(LogicalKeyboardKey.tab);
-        await t.pump();
-        final now = FocusManager.instance.primaryFocus;
-        if (now == null || !seen.add(now)) break;
-      }
-      // What a mouse can press and nobody can get to with the keys.
-      final all = find.byType(YfPress).evaluate().where((e) {
-        final box = e.renderObject! as RenderBox;
-        final top = box.localToGlobal(Offset.zero);
-        final on = const Rect.fromLTWH(
-          0,
-          0,
-          1280,
-          820,
-        ).contains(top + box.size.center(Offset.zero));
-        return on && (e.widget as YfPress).onTap != null;
-      });
-      for (final e in all) {
-        if (!seen.any((n) => (n.context?.mounted ?? false) && _within(n.context!, e))) {
-          skipped.add('$at: ${(e.widget as YfPress).label ?? _words(e)}');
+      // What a mouse can press when the page opens. A list goes on below, so it is not asked again later.
+      final open = <String>{};
+      final reached = <String>{};
+      // Backwards first: from the top of a page to the sidebar, however long the page is.
+      for (final back in [true, false]) {
+        router.go('/chat');
+        await settle(t);
+        router.go(at);
+        await settle(t);
+        final all = {for (final e in _presses()) e: _nameOf(e)};
+        open.addAll(all.values);
+        final way = <FocusNode>{};
+        for (var i = 0; i < (back ? 20 : 120); i++) {
+          if (back) await t.sendKeyDownEvent(LogicalKeyboardKey.shift);
+          await t.sendKeyEvent(LogicalKeyboardKey.tab);
+          if (back) await t.sendKeyUpEvent(LogicalKeyboardKey.shift);
+          await t.pump();
+          final now = FocusManager.instance.primaryFocus;
+          if (now == null || !way.add(now)) break;
+          for (final MapEntry(key: e, value: name) in all.entries) {
+            if (e.mounted && _within(now.context!, e)) reached.add(name);
+          }
         }
       }
+      skipped.addAll([for (final name in open.difference(reached)) '$at: $name']);
     }
     expect(skipped.join('\n'), isEmpty);
   });
+}
+
+/// All that can be pressed and is on the screen.
+Iterable<Element> _presses() => find.byType(YfPress).evaluate().where((e) {
+  final box = e.renderObject! as RenderBox;
+  final at = box.localToGlobal(box.size.center(Offset.zero));
+  return const Rect.fromLTWH(0, 0, 1280, 820).contains(at) && (e.widget as YfPress).onTap != null;
+});
+
+/// With its place, because a page can have two of one name.
+String _nameOf(Element e) {
+  final at = (e.renderObject! as RenderBox).localToGlobal(Offset.zero);
+  return '${(e.widget as YfPress).label ?? _words(e)} at ${at.dx.round()}, ${at.dy.round()}';
 }
 
 bool _within(BuildContext inner, Element outer) {

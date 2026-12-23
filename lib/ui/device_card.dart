@@ -118,6 +118,7 @@ class DeviceCard extends StatelessWidget {
   String _keeps(BuildContext context) {
     final d = device;
     if (mine) {
+      if (things == 0) return 'Nothing is kept here yet';
       return things <= d.things
           ? 'Keeps all ${sayCount(things, 'thing')} here'
           : 'Shows all ${sayNumber(things)} things, keeps ${sayNumber(d.things)} here';

@@ -8,8 +8,10 @@ import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake_core.dart';
 import 'package:yfme/system/paste.dart';
 import 'package:yfme/system/share_out.dart';
+import 'package:yfme/system/unlock.dart';
 
 import '../support/checks.dart';
+import '../support/fake_lock.dart';
 import '../support/pump.dart';
 import '../support/stand_ins.dart';
 
@@ -27,6 +29,7 @@ void main() {
   List<Object> stand() => [
     pasteProvider.overrideWithValue(paste),
     shareOutProvider.overrideWithValue(share),
+    systemLockProvider.overrideWithValue(FakeLock(kept: 'key')),
   ];
 
   Future<void> show(WidgetTester t, List<String> ids, {Widget? page}) => pumpScreen(

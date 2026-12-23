@@ -13,6 +13,7 @@ import '../ui/kind.dart';
 import '../ui/long_page.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
+import '../ui/waiting.dart';
 import 'collection_sheets.dart';
 import 'sorted.dart';
 import 'tiles.dart';
@@ -72,7 +73,9 @@ class _OwnState extends ConsumerState<_Own> {
               detail: 'It was removed. What was in it is still in your chat.',
               action: 'All collections',
               onAction: () => context.go('/collections'),
-            ),
+            )
+          else
+            const Waiting(),
         ],
         slivers: const [],
       );

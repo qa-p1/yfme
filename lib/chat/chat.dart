@@ -12,6 +12,7 @@ import '../ui/kind_chips.dart';
 import '../ui/search_bar.dart';
 import '../ui/thing_card.dart';
 import '../ui/thing_list.dart';
+import '../ui/waiting.dart';
 import 'beside.dart';
 import 'box.dart';
 import 'drop.dart';
@@ -119,6 +120,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 KindChips.shelves(value: _shelf, onChanged: (s) => setState(() => _shelf = s)),
               ],
               const _Trouble(edge: edge),
+              // Or a line that scrolls away is cut right under the chips.
+              const SizedBox(height: YfSpace.m),
               Expanded(
                 child: fresh
                     ? const Padding(padding: edge, child: FirstBody())
@@ -156,7 +159,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   gap: YfSpace.m,
                 ),
               ),
-              const Expanded(flex: 423, child: BesidePanel()),
+              // On the first day there is nothing that could be open.
+              if (ref.now((s) => s.counts.things > 0))
+                const Expanded(flex: 423, child: BesidePanel()),
             ],
           ),
         ),
@@ -184,7 +189,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             ),
           ),
         ),
-        const SizedBox(width: YfSpace.xl + 2),
+        // The page at the side brings its own margins.
+        const SizedBox(width: YfSpace.m),
         const Expanded(flex: 612, child: BesidePage()),
       ],
     ),
@@ -198,7 +204,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         const _Trouble(edge: EdgeInsets.zero),
         Expanded(
           child: fresh
-              ? const FirstBody()
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: YfSize.pageMax),
+                    child: const FirstBody(),
+                  ),
+                )
               : ChatThings(
                   shelf: Shelf.all,
                   short: true,
@@ -315,7 +326,7 @@ class ChatThings extends ConsumerWidget {
     final all = shelf == Shelf.all;
     final query = Query(kinds: shelf.kinds, clips: all && copies);
     final list = ref.watch(pageProvider(query));
-    if (!list.ready) return const SizedBox.expand();
+    if (!list.ready) return const Center(child: Waiting());
     if (list.problem != null && list.things.isEmpty) {
       return SingleChildScrollView(
         child: Padding(

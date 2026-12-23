@@ -10,6 +10,7 @@ import '../ui/amounts.dart';
 import '../ui/button_row.dart';
 import '../ui/copy_name.dart';
 import '../ui/say.dart';
+import '../ui/waiting.dart';
 import '../ui/wide_page.dart';
 import 'copy_row.dart';
 import 'copy_sheet.dart';
@@ -137,6 +138,8 @@ class _ClipboardPageState extends ConsumerState<ClipboardPage> {
           padding: const EdgeInsets.symmetric(vertical: YfSpace.xl),
           child: _nothing(words),
         )
+      else if (!ready && list.isEmpty)
+        const Waiting()
       else if (wide)
         CardGrid(gap: YfSpace.cards, least: 340, most: 3, children: rows)
       else

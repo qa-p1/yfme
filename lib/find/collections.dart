@@ -9,6 +9,7 @@ import '../ui/collection_look.dart';
 import '../ui/long_page.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
+import '../ui/waiting.dart';
 import 'collection_sheets.dart';
 import 'sorted.dart';
 import 'tiles.dart';
@@ -46,7 +47,9 @@ class CollectionsPage extends ConsumerWidget {
             action: 'Try again',
             onAction: () => ref.invalidate(askProvider(const Ask('collections'))),
           )
-        else if (answer.hasValue && all.isEmpty)
+        else if (!answer.hasValue)
+          const Waiting()
+        else if (all.isEmpty)
           ListNote(
             icon: Ph.stack,
             title: 'No collections yet',
@@ -191,13 +194,15 @@ class _Sorted extends ConsumerWidget {
               YfRow(
                 icon: Ph.receipt,
                 title: 'Receipts',
-                detail: '${sayNumber(whole(n['receipts']))}, with totals',
+                detail: _many(whole(n['receipts']), 'with totals'),
                 onTap: () => context.push('/collections/receipts').ignore(),
               ),
               YfRow(
                 icon: Ph.ticket,
                 title: 'Tickets and bookings',
-                detail: coming > 0 || tickets == 0
+                detail: tickets == 0 && coming == 0
+                    ? 'None yet'
+                    : coming > 0
                     ? '${sayNumber(coming)} coming up'
                     : '${sayNumber(tickets)}, none coming up',
                 // What is over does not stand on that page any more.
@@ -215,7 +220,7 @@ class _Sorted extends ConsumerWidget {
               YfRow(
                 icon: Ph.mapPin,
                 title: 'Places',
-                detail: '${sayNumber(whole(n['places']))}, on a map',
+                detail: _many(whole(n['places']), 'on a map'),
                 onTap: () => context.push('/collections/places').ignore(),
               ),
             ],
@@ -232,3 +237,6 @@ String codesGo(Map<String, Object?> settings) => switch (whole(settings['codes_a
   60 => 'Removed after an hour',
   final m => 'Removed after ${sayLeft(Duration(minutes: m))}',
 };
+
+/// `86, with totals`, and before the first one that there is none.
+String _many(int n, String what) => n == 0 ? 'None yet' : '${sayNumber(n)}, $what';

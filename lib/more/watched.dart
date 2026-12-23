@@ -28,6 +28,16 @@ class WatchedCard extends ConsumerWidget {
       return const YfCard(child: Center(child: CircularProgressIndicator()));
     }
     bool isMine(Map<String, Object?> w) => str(w['device']).isEmpty || w['device'] == me.id;
+    final camera = !me.computer && (ref.watch(albumsProvider).can || all.any(isMine));
+    if (all.isEmpty && !me.computer && !camera && !answer.hasError) {
+      return const YfCard(
+        child: YfRow(
+          icon: Ph.folder,
+          title: 'No folders yet',
+          detail: 'Choose them in yfme on a computer',
+        ),
+      );
+    }
     return YfCard.rows([
       if (answer.hasError && !answer.hasValue)
         ButtonRow(
@@ -56,7 +66,7 @@ class WatchedCard extends ConsumerWidget {
           detail: 'What appears in it appears in the chat',
           onTap: () => _add(context, ref),
         )
-      else if (ref.watch(albumsProvider).can || all.any(isMine))
+      else if (camera)
         _Camera(sent: whole(all.where(isMine).firstOrNull?['sent'])),
     ], gap: YfSpace.m);
   }

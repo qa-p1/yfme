@@ -7,6 +7,7 @@ import '../core/live.dart';
 import '../ui/button_row.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
+import '../ui/waiting.dart';
 import 'versions.dart';
 
 /// What was removed, with the days it has left, and the older versions of what changed.
@@ -83,6 +84,7 @@ class _Removed extends ConsumerWidget {
         ),
       );
     }
+    if (!page.ready) return const Waiting();
     if (page.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: YfSpace.xxl),

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yfme/chat/box.dart';
@@ -6,16 +7,22 @@ import 'package:yfme/chat/drop.dart';
 import 'package:yfme/chat/hold.dart';
 import 'package:yfme/chat/kinds.dart';
 import 'package:yfme/chat/menu.dart';
+import 'package:yfme/chat/picked.dart';
 import 'package:yfme/chat/welcome.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake_core.dart';
+import 'package:yfme/desk/frame.dart';
 import 'package:yfme/system/camera_box.dart';
 import 'package:yfme/system/open_file.dart';
 import 'package:yfme/system/screen_recorder.dart';
 import 'package:yfme/system/share_out.dart';
 import 'package:yfme/system/sound.dart';
+import 'package:yfme/system/unlock.dart';
+import 'package:yfme/thing/thing_page.dart';
+import 'package:yfme/ui/thing_pages.dart';
 
 import '../support/checks.dart';
+import '../support/fake_lock.dart';
 import '../support/pump.dart';
 import '../support/shots.dart';
 import '../support/stand_ins.dart';
@@ -25,6 +32,8 @@ void main() {
   final stand = [
     soundProvider.overrideWithValue(FakeSound()),
     fileOpenerProvider.overrideWithValue(FakeOpener()),
+    // The phone of the pictures knows its owner's finger.
+    systemLockProvider.overrideWithValue(FakeLock(kept: 'key')),
     shareOutProvider.overrideWithValue(FakeShare()),
   ];
 
@@ -59,7 +68,7 @@ void main() {
   });
   testWidgets(
     'Menu',
-    (t) => shoot(t, 'Menu', const Pushed(MenuPage()), size: const Size(390, 940)),
+    (t) => shoot(t, 'Menu', const Pushed(MenuPage()), size: const Size(390, 940), overrides: stand),
   );
   testWidgets('Kinds', (t) async {
     final core = FakeCore.full();
@@ -90,14 +99,31 @@ void main() {
   testWidgets('Tablet', (t) async {
     final core = FakeCore.full(on: 'pc');
     core.become((s) => s.copyWith(me: s.me.copyWith(kind: DeviceKind.ipad)));
-    await shoot(t, 'Tablet', const ChatPage(), core: core, size: const Size(1180, 820));
+    await shoot(t, 'Tablet-empty', const ChatPage(), core: core, size: const Size(1180, 820));
+    await shoot(
+      t,
+      'Tablet',
+      ThingPages(
+        page: (id) => ThingPage(thing: id),
+        child: const ChatPage(),
+      ),
+      core: core,
+      size: const Size(1180, 820),
+      before: () async {
+        final at = t.element(find.byType(ChatPage));
+        ProviderScope.containerOf(at).read(besideProvider.notifier).open('cabinmap');
+        await settle(t);
+      },
+    );
   });
   testWidgets('PCChat', (t) async {
     await shoot(
       t,
       'PCChat',
-      // The frame's sidebar has its own shot.
-      const Padding(padding: EdgeInsets.only(left: 246), child: ChatPage()),
+      DeskFrame(
+        at: Uri(path: '/chat'),
+        child: const ChatPage(),
+      ),
       core: FakeCore.full(on: 'pc'),
       size: const Size(1280, 820),
       overrides: stand,
