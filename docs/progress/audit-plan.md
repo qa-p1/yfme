@@ -1,7 +1,8 @@
 # The plan and the architecture, bullet by bullet
 
-2026-12-23, on `partner2`. Read from the code, from the button to the core and back. "Built now" was a gap. What only a real machine can
-show stands in `device-tests.md`.
+2026-12-23, on `partner2`. "Built now" was a gap: found, tested and built in this round. "Whole" means that the code for the bullet was found, that a page or a
+service of the app leads to it, and that no open end showed. It does not mean that every line was read again, nor that it ran on a device: what
+only a real machine can show stands in `device-tests.md`.
 
 How gaps were looked for: every command of `commands.rs`, every question of `ask`, every event and every setting, and where in `lib/` it is used.
 
@@ -21,6 +22,7 @@ How gaps were looked for: every command of `commands.rs`, every question of `ask
 | **A2** groups, sizes, captions, sites, updates and going back | `lib/saver`, `rust/saver`, `python`, `updates.dart` | whole |
 | **A3** pages, 60 pictures of 10 MB, notes, live page | `page.rs`, `link.dart` | whole |
 | **A4** history, ignored apps, secrets, picker, shortcuts, order | `clip/`, `desk/picker.dart`, `settings_computer.dart` | whole |
+| A4 macOS permission to paste, with a button | `may_paste` in `clip/system.rs`, `settings_computer.dart` | **built now**: the picker only said "Press Command V", and nothing ever asked the Mac |
 | **A5** tile, bubble, keyboards, paste button, codes | `ClipActivity`, `Bubble`, `PasteTile`, `YfmeKeyboard`, `Codes.kt`, `PasteOffer.swift` | whole |
 | **A6** voice, scan, screen recording, screenshot, place, contact | `recorder.dart`, `scan.dart`, `screen_recorder.dart`, `shot.dart`, `drop_ways.dart` | whole |
 | A6 a photo of an iPhone among the pages of a scan | `plain_picture.dart` | **built now**: a HEIC could not be opened |

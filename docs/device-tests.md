@@ -151,6 +151,10 @@ Look at: `ios/Runner/Places.swift`, `lib/system/notify.dart`.
 
 1. Turn on "optimise storage" on the phone. Drop a photo that lies only in iCloud: it is fetched, and the card says so meanwhile.
 2. The camera roll with 10,000 photos opens at once and scrolls well.
+3. Drop a photo of a sign in Russian or Chinese, taken as HEIC and held sideways. After a minute its words are found, and "Words found" marks them at their places.
+4. Edit that photo, make a PDF of it, and send it to a friend: the file at the friend's names no place.
+
+Look at: `ios/Shared/Words.swift`, `lib/system/plain_picture.dart`.
 
 ## Every phone
 
@@ -245,7 +249,10 @@ Look at: `windows/installer.iss`.
 ### 32. Windows Hello and text recognition
 
 1. Lock with Windows Hello: right, wrong, cancelled.
-2. The text in a screenshot is found.
+2. The text in a screenshot is found. With Russian, Japanese or Chinese among the languages of Windows also text in it, and the marks stand at their places,
+   on a photo that was held a little crooked too.
+
+Look at: `windows/runner/words.cpp`.
 
 ## macOS
 
@@ -254,7 +261,10 @@ Look at: `windows/installer.iss`.
 1. Open the disk image, drag yfme to Applications, open it. macOS refuses. Settings, Privacy and Security, Open Anyway. Once on Apple silicon, once on
    Intel.
 2. Command Q, a click on the Dock, Touch ID.
-3. Choose text in Safari, then the menu Services, "Send to yfme": it is in the chat. If the entry is missing: System Settings, Keyboard, Services.
+3. Settings, "Paste into other apps", Allow: macOS asks and leads to Accessibility, where yfme is on the list. After that the picker pastes by itself, and
+   the row is gone.
+4. A picture with Russian or Chinese words is found by them, and "Words found" marks them at their places.
+5. Choose text in Safari, then the menu Services, "Send to yfme": it is in the chat. If the entry is missing: System Settings, Keyboard, Services.
 
 Look at: `macos/Runner/AppDelegate.swift`, `macos/Runner/Info.plist`.
 
