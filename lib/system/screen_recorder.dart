@@ -16,7 +16,7 @@ enum ScreenWay {
   /// yfme does it, with Stop.
   itself,
 
-  /// Only the system's own recorder may: iPhones, and Linux with Wayland.
+  /// Only the system's own recorder may: iPhones, and GNOME and KDE with Wayland.
   system,
 
   /// Not at all.
@@ -75,7 +75,7 @@ class ScreenRecording extends Notifier<DateTime?> {
   }
 }
 
-/// Windows and X11 with the ffmpeg beside the app, macOS with its own `screencapture`, Android with the part in Kotlin.
+/// Windows and X11 with the ffmpeg beside the app, Hyprland and Sway with the recorder that is installed there, macOS with its own `screencapture`, Android with the part in Kotlin.
 class SystemScreenRecorder implements ScreenRecorder {
   static const _android = MethodChannel('io.github.qap1.yfme/screen');
 
@@ -95,7 +95,10 @@ class SystemScreenRecorder implements ScreenRecorder {
 
   @override
   Future<ScreenWay> way() async {
-    if (Platform.isIOS || _wayland) return ScreenWay.system;
+    if (Platform.isIOS) return ScreenWay.system;
+    if (_wayland) {
+      return waylandRecorder(Platform.environment) == null ? ScreenWay.system : ScreenWay.itself;
+    }
     if (Platform.isMacOS) return ScreenWay.itself;
     if (Platform.isAndroid) {
       try {
@@ -115,7 +118,8 @@ class SystemScreenRecorder implements ScreenRecorder {
     String two(int n) => '$n'.padLeft(2, '0');
     final name =
         'Screen ${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}.${two(t.minute)}.${two(t.second)}';
-    if (_wayland) return _openRecorder();
+    final own = _wayland ? waylandRecorder(Platform.environment) : null;
+    if (_wayland && own == null) return _openRecorder();
     if (Platform.isIOS) throw const AppFailure('not_supported', why: 'screen');
     final ext = Platform.isMacOS ? 'mov' : 'mp4';
     final film = path.join((await passing()).path, '$name.$ext');
@@ -128,10 +132,14 @@ class SystemScreenRecorder implements ScreenRecorder {
     final (program, args) = Platform.isMacOS
         // -v a film, -k shows clicks.
         ? ('screencapture', ['-v', '-k', film])
+        : own != null
+        ? (own, [...waylandArguments(own), '-f', film])
         : (findFfmpeg() ?? '', filmArguments(film));
     if (program.isEmpty) throw const AppFailure('not_supported', why: 'ffmpeg');
     try {
       final run = _run = await Process.start(program, args);
+      // With several screens it asks which one. The first is the one people mean mostly, and it says nothing with one.
+      if (own != null) run.stdin.writeln('1');
       unawaited(run.stdout.drain<void>());
       unawaited(run.stderr.drain<void>());
       // It ends at once when it may not see the screen.
@@ -162,7 +170,7 @@ class SystemScreenRecorder implements ScreenRecorder {
       _run = null;
       if (run != null) {
         // Both write the end of the film when they are asked to stop, and lose it when they are killed.
-        if (Platform.isMacOS) {
+        if (Platform.isMacOS || _wayland) {
           run.kill(ProcessSignal.sigint);
         } else {
           run.stdin.write('q');
@@ -199,6 +207,26 @@ class SystemScreenRecorder implements ScreenRecorder {
     throw const AppFailure('not_supported', why: 'screen');
   }
 }
+
+/// A recorder that yfme can start and stop itself on Wayland: Hyprland, Sway and others like them let one see the screen.
+/// GNOME and KDE let only their own, so there it is null, as where none is installed.
+@visibleForTesting
+String? waylandRecorder(Map<String, String> env, {bool Function(String file)? isThere}) {
+  final desktop = (env['XDG_CURRENT_DESKTOP'] ?? '').toLowerCase();
+  if (desktop.isEmpty || desktop.contains('gnome') || desktop.contains('kde')) return null;
+  final there = isThere ?? FileSystemEntity.isFileSync;
+  for (final name in const ['wf-recorder', 'wl-screenrec']) {
+    for (final folder in (env['PATH'] ?? '').split(':')) {
+      if (folder.isNotEmpty && there(path.join(folder, name))) return path.join(folder, name);
+    }
+  }
+  return null;
+}
+
+/// Phones play only this order of colours. The other one takes it by itself.
+@visibleForTesting
+List<String> waylandArguments(String recorder) =>
+    recorder.endsWith('wf-recorder') ? const ['-x', 'yuv420p'] : const [];
 
 /// What ffmpeg is told to film the whole screen, on Windows and X11.
 @visibleForTesting

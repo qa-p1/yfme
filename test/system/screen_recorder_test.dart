@@ -26,6 +26,24 @@ void main() {
     );
   });
 
+  test(
+    'Hyprland and Sway are filmed by the recorder that is there, GNOME and KDE by their own',
+    () {
+      String? on(String desktop, Set<String> there) => waylandRecorder({
+        'XDG_CURRENT_DESKTOP': desktop,
+        'PATH': '/usr/local/bin:/usr/bin',
+      }, isThere: there.contains);
+      const both = {'/usr/bin/wf-recorder', '/usr/local/bin/wl-screenrec'};
+      expect(on('Hyprland', both), '/usr/bin/wf-recorder');
+      expect(on('sway', {'/usr/local/bin/wl-screenrec'}), '/usr/local/bin/wl-screenrec');
+      expect(on('Hyprland', {}), isNull);
+      expect(on('ubuntu:GNOME', both), isNull);
+      expect(on('KDE', both), isNull);
+      expect(waylandArguments('/usr/bin/wf-recorder'), ['-x', 'yuv420p']);
+      expect(waylandArguments('/usr/bin/wl-screenrec'), isEmpty);
+    },
+  );
+
   test('a real screen is filmed, and stopping keeps the film', () async {
     final ffmpeg = _ours();
     final screen = Platform.isLinux && File('/usr/bin/Xvfb').existsSync();

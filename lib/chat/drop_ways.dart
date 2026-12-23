@@ -441,7 +441,7 @@ class _SystemScreenState extends ConsumerState<_SystemScreen> {
                 Navigator.of(context).pop();
                 showYfToast(
                   context,
-                  'No recorder was found. The Print key opens the one of GNOME.',
+                  'No recorder was found. GNOME has one on the Print key. On Hyprland and Sway, install wf-recorder.',
                 );
               }
             },
