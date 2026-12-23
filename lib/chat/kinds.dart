@@ -65,8 +65,11 @@ class ChatThing extends ConsumerWidget {
       selected: picked.isEmpty ? null : picked.contains(t.id),
     );
     // What is picked goes along.
-    Widget out(Widget card) =>
-        DragOut(things: () => picked.contains(t.id) ? [...picked] : [t.id], child: card);
+    Widget out(Widget card) => DragOut(
+      things: () => picked.contains(t.id) ? [...picked] : [t.id],
+      onHold: actions.hold,
+      child: card,
+    );
     if (!voice) return out(card());
     return ValueListenableBuilder(
       valueListenable: ref.watch(soundProvider).now,

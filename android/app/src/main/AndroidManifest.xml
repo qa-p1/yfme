@@ -153,6 +153,10 @@
             android:foregroundServiceType="mediaProjection"
             android:exported="false"/>
         <service
+            android:name=".VoiceService"
+            android:foregroundServiceType="microphone"
+            android:exported="false"/>
+        <service
             android:name=".Busy"
             android:foregroundServiceType="dataSync"
             android:exported="false"/>

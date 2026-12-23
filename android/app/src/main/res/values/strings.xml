@@ -30,6 +30,10 @@
     <string name="film_title">Recording the screen</string>
     <string name="film_text">It lands in your chat when you stop</string>
 
+    <string name="voice_channel">Voice notes</string>
+    <string name="voice_title">yfme records your voice</string>
+    <string name="voice_text">Tap to go back to it</string>
+
     <string name="busy_channel">Taking in what you shared</string>
     <string name="busy_title">Taking in what you shared</string>
 

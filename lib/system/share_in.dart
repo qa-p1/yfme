@@ -107,7 +107,8 @@ String? linkIn(String text) {
 /// From the system to Dart:
 /// - `came {items: [{text?, uri?, path?, name?, mime?, size?, folder?, take?}], subject?}`: something was shared while yfme
 ///   runs. Android: `ShareActivity` for `SEND`, `SEND_MULTIPLE` and `PROCESS_TEXT`. `subject` is `EXTRA_SUBJECT` or
-///   `EXTRA_TITLE`.
+///   `EXTRA_TITLE`. Also what is dropped into yfme's window from an app beside it.
+/// - `look`: something came into the Inbox while yfme is open, as an iPad does with what is dropped into it.
 ///
 /// From Dart to the system:
 /// - `first` → the same map, or null: what yfme was started with. It is given once.
@@ -207,6 +208,7 @@ class ShareIn {
     if (!_phone) return;
     channel.setMethodCallHandler((c) async {
       if (c.method == 'came') offer(_read(object(c.arguments)));
+      if (c.method == 'look') await look();
     });
     try {
       final first = await channel.invokeMethod<Object?>('first');

@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yfme/chat/kinds.dart';
@@ -16,6 +17,9 @@ class Hand implements DragsOut {
 
   @override
   final ValueNotifier<bool> now = ValueNotifier(false);
+
+  @override
+  bool finger = false;
 
   @override
   Future<bool> start(List<String> paths, {String? text}) async {
@@ -162,5 +166,93 @@ void main() {
     expect(core.wanted, hasLength(1));
     expect(hand.took, isEmpty);
     await t.pump(const Duration(seconds: 5));
+  });
+
+  group('on a tablet', () {
+    Future<Thing> shown(WidgetTester t) async {
+      final photo = await thing(t, (x) => here(x, (x) => x.kind == 'photo' && x.mains.length == 1));
+      await show(t, SingleChildScrollView(child: ChatThing(photo, short: true)));
+      return photo;
+    }
+
+    testWidgets('a finger holds it, and then takes it along', (t) async {
+      hand.finger = true;
+      final photo = await shown(t);
+      final g = await t.startGesture(t.getCenter(find.byType(ChatThing)));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(hand.took, isEmpty);
+      await g.moveBy(const Offset(30, 0));
+      await settle(t);
+      expect(hand.took.single.$1.single, contains(photo.main!.root));
+      await g.up();
+      await settle(t);
+      expect(find.text('/hold/${photo.id}'), findsNothing, reason: 'it was taken along');
+    });
+
+    testWidgets('a finger that only holds it opens what can be done with it', (t) async {
+      hand.finger = true;
+      final photo = await shown(t);
+      final g = await t.startGesture(t.getCenter(find.byType(ChatThing)));
+      await t.pump(const Duration(milliseconds: 600));
+      await g.up();
+      await settle(t);
+      expect(find.text('/hold/${photo.id}'), findsOneWidget);
+      expect(hand.took, isEmpty);
+    });
+
+    testWidgets('a finger that moves at once scrolls', (t) async {
+      hand.finger = true;
+      await shown(t);
+      final g = await t.startGesture(t.getCenter(find.byType(ChatThing)));
+      await g.moveBy(const Offset(0, 40));
+      await t.pump(const Duration(milliseconds: 700));
+      await g.moveBy(const Offset(0, 40));
+      await t.pump();
+      expect(hand.took, isEmpty);
+      await g.up();
+    });
+
+    testWidgets('an iPad is told what lies under the finger, and holding stays holding', (t) async {
+      final told = <MethodCall>[];
+      final messages = t.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(dragChannel, (c) async {
+          told.add(c);
+          return null;
+        });
+      addTearDown(() => messages.setMockMethodCallHandler(dragChannel, null));
+      final photo = await thing(t, (x) => here(x, (x) => x.kind == 'photo' && x.mains.length == 1));
+      await pumpScreen(
+        t,
+        Scaffold(
+          body: Center(
+            child: SizedBox(width: 400, height: 500, child: ChatThing(photo, short: true)),
+          ),
+        ),
+        core: core,
+        size: const Size(1000, 800),
+        overrides: [
+          dragOutProvider.overrideWithValue(null),
+          liftProvider.overrideWithValue(Lift()),
+        ],
+      );
+      final g = await t.startGesture(t.getCenter(find.byType(ChatThing)));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(milliseconds: 100));
+      final about = told.single.arguments as Map;
+      expect(told.single.method, 'ready');
+      expect((about['files'] as List).single, contains(photo.main!.root));
+      expect(about['w'], greaterThan(100));
+      // iPadOS lifts it, takes the finger, and it is let go where it was.
+      await g.cancel();
+      await t.pump();
+      expect(told.last.method, 'ready');
+      await messages.handlePlatformMessage(
+        dragChannel.name,
+        dragChannel.codec.encodeMethodCall(const MethodCall('let')),
+        (_) {},
+      );
+      await settle(t);
+      expect(find.text('/hold/${photo.id}'), findsOneWidget);
+    });
   });
 }

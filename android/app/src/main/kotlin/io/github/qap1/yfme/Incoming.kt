@@ -1,5 +1,6 @@
 package io.github.qap1.yfme
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.res.AssetFileDescriptor
@@ -44,6 +45,21 @@ object Incoming {
         if (items.isEmpty()) return null
         val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: intent.getStringExtra(Intent.EXTRA_TITLE)
         return mapOf("items" to items, "subject" to subject)
+    }
+
+    /** What was dropped into yfme's window. Its files are opened before this returns. */
+    fun dropped(context: Context, clip: ClipData): Map<String, Any?>? {
+        val items = mutableListOf<Map<String, Any?>>()
+        for (i in 0 until clip.itemCount) {
+            val item = clip.getItemAt(i)
+            val uri = item.uri
+            val words = item.text ?: uri?.takeIf { it.scheme == "http" || it.scheme == "https" }?.toString()
+            when {
+                !words.isNullOrBlank() -> items.add(mapOf("text" to words.toString()))
+                uri != null -> look(context, uri, null)?.let(items::add)
+            }
+        }
+        return if (items.isEmpty()) null else mapOf("items" to items)
     }
 
     private fun addresses(intent: Intent): List<Uri> {

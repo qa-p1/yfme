@@ -145,15 +145,30 @@ pub struct Habits {
     pub lang: Lang,
     /// 3/12 is the 12th of March.
     pub month_first: bool,
+    /// The week starts on Sunday there.
+    pub sunday: bool,
 }
+
+/// Countries whose calendars start on Sunday, from the Unicode CLDR, as in `lib/find/days.dart`.
+const SUNDAY: &str =
+    "AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP \
+                      PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW";
 
 impl Habits {
     /// From a locale like `en_US`.
     pub fn of(locale: &str) -> Habits {
-        let region = locale.split(['_', '-']).next_back().unwrap_or("").to_uppercase();
+        // Linux adds the letters: `en_US.UTF-8`.
+        let plain = locale.split(['.', '@']).next().unwrap_or("");
+        let region = plain
+            .split(['_', '-'])
+            .skip(1)
+            .last()
+            .unwrap_or("")
+            .to_uppercase();
         Habits {
             lang: Lang::from_code(locale),
             month_first: region == "US" || region == "PH",
+            sunday: SUNDAY.split_whitespace().any(|c| c == region),
         }
     }
 }
@@ -1639,6 +1654,21 @@ mod tests {
     fn ask(locale: &str, s: &str) -> Option<(String, String, String)> {
         let z = berlin();
         when(s, now(), &z, &Habits::of(locale)).map(|w| (show(&z, w.at), w.every.unwrap_or_default(), w.text))
+    }
+
+    #[test]
+    fn a_week_starts_as_the_country_does() {
+        for (locale, sunday) in [
+            ("en_US.UTF-8", true),
+            ("en-IN", true),
+            ("de_DE", false),
+            ("en", false),
+            ("pt_BR", true),
+            ("", false),
+        ] {
+            assert_eq!(Habits::of(locale).sunday, sunday, "{locale}");
+        }
+        assert!(Habits::of("en_US.UTF-8").month_first);
     }
 
     #[test]

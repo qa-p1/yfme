@@ -69,6 +69,14 @@ object Notices {
 
     fun page(context: Context, route: String): PendingIntent = PendingIntent.getActivity(context, 0, MainActivity.at(context, route), FLAGS)
 
+    /** yfme as it was left. */
+    fun app(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        2,
+        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        FLAGS,
+    )
+
     fun send(context: Context): PendingIntent = PendingIntent.getActivity(context, 1, ClipActivity.intent(context), FLAGS)
 
     fun stop(context: Context, what: String): PendingIntent =

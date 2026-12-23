@@ -93,6 +93,7 @@ class PictureTile extends StatelessWidget {
         : null;
     return DragOut(
       things: () => [t.id],
+      onHold: () => holdThing(context, t),
       child: YfPress(
         onTap: () => openThing(context, t, ms: ms),
         onLongPress: () => holdThing(context, t),
@@ -175,6 +176,7 @@ class ThingRow extends StatelessWidget {
     final p = context.yf;
     return DragOut(
       things: () => [t.id],
+      onHold: () => holdThing(context, t),
       child: YfPress(
         onTap: () => openThing(context, t),
         onLongPress: () => holdThing(context, t),

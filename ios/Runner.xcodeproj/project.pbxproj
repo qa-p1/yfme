@@ -17,6 +17,7 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		59F3E000000000000000000A /* PasteOffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000006 /* PasteOffer.swift */; };
+		59F3E0000000000000000D01 /* Drags.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000D02 /* Drags.swift */; };
 		59F3E000000000000000000B /* Phone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000007 /* Phone.swift */; };
 		59F3E000000000000000000C /* Places.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000008 /* Places.swift */; };
 		59F3E000000000000000000D /* Group.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000002 /* Group.swift */; };
@@ -120,6 +121,7 @@
 		59F3E0000000000000000003 /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
 		59F3E0000000000000000005 /* Extension.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Extension.xcconfig; sourceTree = "<group>"; };
 		59F3E0000000000000000006 /* PasteOffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteOffer.swift; sourceTree = "<group>"; };
+		59F3E0000000000000000D02 /* Drags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drags.swift; sourceTree = "<group>"; };
 		59F3E0000000000000000007 /* Phone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phone.swift; sourceTree = "<group>"; };
 		59F3E0000000000000000008 /* Places.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Places.swift; sourceTree = "<group>"; };
 		59F3E0000000000000000009 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
@@ -232,6 +234,7 @@
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				59F3E0000000000000000006 /* PasteOffer.swift */,
+				59F3E0000000000000000D02 /* Drags.swift */,
 				59F3E0000000000000000007 /* Phone.swift */,
 				59F3E0000000000000000008 /* Places.swift */,
 				59F3E0000000000000000009 /* Runner.entitlements */,
@@ -527,6 +530,7 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				59F3E000000000000000000A /* PasteOffer.swift in Sources */,
+				59F3E0000000000000000D01 /* Drags.swift in Sources */,
 				59F3E000000000000000000B /* Phone.swift in Sources */,
 				59F3E000000000000000000C /* Places.swift in Sources */,
 				59F3E000000000000000000D /* Group.swift in Sources */,

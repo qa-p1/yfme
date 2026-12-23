@@ -56,7 +56,8 @@ object Clip {
         }
     }
 
-    private fun of(context: Context, paths: List<String>): ClipData? {
+    /** The files as something another app can be handed. Null when none of them is there. */
+    fun of(context: Context, paths: List<String>): ClipData? {
         val there = paths.map(::File).filter { it.isFile }
         if (there.isEmpty()) return null
         val uris = there.map { FileProvider.getUriForFile(context, "${context.packageName}.files", it) }

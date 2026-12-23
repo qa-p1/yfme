@@ -877,7 +877,11 @@ impl Engine {
             offset: h.1.offset(now) / 60_000,
             devices: named("device")?,
             collections: named("coll")?,
-            sunday: self.settings.get(&self.log, "week_start") == json!("sunday"),
+            sunday: match self.settings.get(&self.log, "week_start").as_str() {
+                Some("sunday") => true,
+                Some("monday") => false,
+                _ => h.0.sunday,
+            },
         })
     }
 

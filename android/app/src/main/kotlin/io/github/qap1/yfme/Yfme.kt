@@ -55,6 +55,8 @@ object Yfme {
         val messages = e.dartExecutor.binaryMessenger
         phone = MethodChannel(messages, "yfme/phone").also { it.setMethodCallHandler(Phone(app)) }
         Shares.attach(app, MethodChannel(messages, "io.github.qap1.yfme/share"))
+        Voice.attach(app, MethodChannel(messages, "io.github.qap1.yfme/microphone"))
+        Drags.attach(MethodChannel(messages, "io.github.qap1.yfme/drag"))
         Film.attach(app, MethodChannel(messages, "io.github.qap1.yfme/screen"))
         e.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
         FlutterEngineCache.getInstance().put(ENGINE, e)
@@ -103,6 +105,7 @@ object Yfme {
     fun shows(a: Activity) {
         host = a
         cover(a)
+        Drags.on(a)
     }
 
     fun leaves(a: Activity) {

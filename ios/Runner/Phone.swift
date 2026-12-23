@@ -37,6 +37,7 @@ final class Phone: NSObject {
         }
         share = s
         Words.attach(messenger)
+        Drags.shared.attach(messenger)
     }
 
     func start() {
@@ -53,6 +54,9 @@ final class Phone: NSObject {
         }
         channel.invokeMethod(what, arguments: about)
     }
+
+    /// Something lies in the Inbox while yfme is open.
+    func look() { share?.invokeMethod("look", arguments: nil) }
 
     private func asked(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
         let a = call.arguments as? [String: Any] ?? [:]
@@ -133,6 +137,7 @@ final class Phone: NSObject {
         shield.forEach { $0.removeFromSuperview() }
         shield = []
         PasteOffer.shared.look()
+        Drags.shared.listen()
     }
 }
 
