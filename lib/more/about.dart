@@ -31,6 +31,7 @@ const whereItConnects = [
   ),
   (Ph.mapPin, 'OpenStreetMap', 'When you open a map.'),
   (Ph.coins, 'The European Central Bank', 'Once a day, after you wrote a sum with two currencies.'),
+  (Ph.puzzlePiece, 'Hosts that a plugin names', 'Only plugins you added, and only what you allowed them.'),
 ];
 
 /// The version, where yfme connects, whose work is in it, and the log for when something goes wrong.

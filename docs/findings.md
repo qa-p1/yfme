@@ -62,6 +62,9 @@ the spec's platform tables.
 - `libmpv` is `.so.1` on Ubuntu 22.04 and `.so.2` on newer systems. The packages bring their own.
 - Android: the share sheet and the app take turns on one Flutter engine, so that one core runs.
 
+- 2026-12-23, "Where it connects" in the spec leaves out one thing the plan asks for: a plugin with the permission `net:<host>`, like the example for
+  Notion. It connects only to hosts that it names and the person allowed, over `https`. About shows it as a line of its own.
+
 ## To prove first
 
 - iroh between two real networks, and an iPhone coming back from the background (L6).
