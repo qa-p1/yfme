@@ -36,6 +36,7 @@ final class Phone: NSObject {
             }
         }
         share = s
+        Words.attach(messenger)
     }
 
     func start() {

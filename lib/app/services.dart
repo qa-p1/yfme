@@ -22,6 +22,8 @@ import '../system/save_again.dart';
 import '../system/site_keeper.dart';
 import '../system/small_pictures.dart';
 import '../system/video_tools.dart';
+import '../system/words_asked.dart';
+import '../system/words_reader.dart';
 import 'boot.dart';
 import 'in_background.dart';
 
@@ -92,6 +94,12 @@ class AppServices {
     final saver = Saver.app(core, folder, inside: tools.inside);
     final small = SmallPictures(path.join(passed, 'small'));
     final films = FilmPictures(core, tools, others: small.call);
+    final words = WordsAsked(
+      core,
+      const SystemWords(),
+      folder: path.join(passed, 'words'),
+      quiet: () => phone && WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused,
+    );
     final watching = Watching(core, SystemSenses(), onBack: saver.tryAgain);
     final activity = Activity(core);
     final notify = await systemNotify(core);
@@ -124,6 +132,7 @@ class AppServices {
         ),
         Service('plugin keys', start: () => const SafeKeys().giveAll(core)),
         Service('saver', start: saver.start, stop: saver.dispose),
+        Service('words', start: words.start, stop: words.dispose),
       ],
       overrides: [
         siteKeeperProvider.overrideWithValue(SaverSites(saver)),

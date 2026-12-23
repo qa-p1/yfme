@@ -20,6 +20,7 @@
 		59F3E000000000000000000B /* Phone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000007 /* Phone.swift */; };
 		59F3E000000000000000000C /* Places.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000008 /* Places.swift */; };
 		59F3E000000000000000000D /* Group.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000002 /* Group.swift */; };
+		59F3E00000000000000000A2 /* Words.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E00000000000000000A1 /* Words.swift */; };
 		59F3E000000000000000000E /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000003 /* Look.swift */; };
 		59F3E0000000000000000016 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 59F3E0000000000000000015 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		59F3E0000000000000000017 /* Share.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3E000000000000000000F /* Share.swift */; };
@@ -115,6 +116,7 @@
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		59F3E0000000000000000001 /* Copies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Copies.swift; sourceTree = "<group>"; };
 		59F3E0000000000000000002 /* Group.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Group.swift; sourceTree = "<group>"; };
+		59F3E00000000000000000A1 /* Words.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Words.swift; sourceTree = "<group>"; };
 		59F3E0000000000000000003 /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
 		59F3E0000000000000000005 /* Extension.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Extension.xcconfig; sourceTree = "<group>"; };
 		59F3E0000000000000000006 /* PasteOffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteOffer.swift; sourceTree = "<group>"; };
@@ -243,6 +245,7 @@
 				59F3E0000000000000000001 /* Copies.swift */,
 				59F3E0000000000000000002 /* Group.swift */,
 				59F3E0000000000000000003 /* Look.swift */,
+				59F3E00000000000000000A1 /* Words.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -528,6 +531,7 @@
 				59F3E000000000000000000C /* Places.swift in Sources */,
 				59F3E000000000000000000D /* Group.swift in Sources */,
 				59F3E000000000000000000E /* Look.swift in Sources */,
+				59F3E00000000000000000A2 /* Words.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
