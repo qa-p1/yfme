@@ -15,6 +15,7 @@ import '../desk/drop_target.dart';
 import '../system/disk_lock.dart';
 import '../system/unlock.dart';
 import '../thing/thing_page.dart';
+import '../ui/keyboard_away.dart';
 import '../ui/pictures.dart';
 import '../ui/thing_pages.dart';
 import 'binding.dart';
@@ -215,20 +216,22 @@ class _YfmeState extends ConsumerState<_Yfme> {
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context)
             .copyWith(textScaler: OwnTextSize(MediaQuery.textScalerOf(context), size)),
-        child: Pictures(
-          source: CorePictures(_core),
-          child: ThingPages(
-            page: _page,
-            child: CoreEvents(
-              router: _router,
-              child: WaysIn(
+        child: KeyboardAway(
+          child: Pictures(
+            source: CorePictures(_core),
+            child: ThingPages(
+              page: _page,
+              child: CoreEvents(
                 router: _router,
-                child: DeskShell(
+                child: WaysIn(
                   router: _router,
-                  // Outside the lock, so that dropping works while yfme is locked.
-                  child: DropArea(
-                    beside: _beside,
-                    child: AppLock(router: _router, child: child!),
+                  child: DeskShell(
+                    router: _router,
+                    // Outside the lock, so that dropping works while yfme is locked.
+                    child: DropArea(
+                      beside: _beside,
+                      child: AppLock(router: _router, child: child!),
+                    ),
                   ),
                 ),
               ),

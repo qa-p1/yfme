@@ -10,6 +10,7 @@ import 'package:yf_kit/yf_kit.dart';
 import 'package:yfme/app/pictures.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake_core.dart';
+import 'package:yfme/ui/keyboard_away.dart';
 import 'package:yfme/ui/pictures.dart';
 
 const _kit = 'packages/yf_kit/fonts';
@@ -79,7 +80,9 @@ Future<void> pumpScreen(
         routerConfig: router,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text)),
-          child: Pictures(source: CorePictures(used), child: child!),
+          child: KeyboardAway(
+            child: Pictures(source: CorePictures(used), child: child!),
+          ),
         ),
       ),
     ),

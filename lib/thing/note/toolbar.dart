@@ -69,6 +69,16 @@ class NoteToolbar extends StatelessWidget {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
+                        // A long note leaves nothing beside the text to tap on.
+                        if (const {
+                          TargetPlatform.android,
+                          TargetPlatform.iOS,
+                        }.contains(Theme.of(context).platform))
+                          button(
+                            Ph.caretDown,
+                            'Hide the keyboard',
+                            () => FocusManager.instance.primaryFocus?.unfocus(),
+                          ),
                         for (final (make, icon, label) in const [
                           ('h', Ph.textH, 'Heading'),
                           ('bullet', Ph.listBullets, 'List'),

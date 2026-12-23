@@ -104,7 +104,10 @@ class _CopySheetState extends ConsumerState<CopySheet> {
           textCapitalization: TextCapitalization.sentences,
           decoration: const InputDecoration(hintText: 'What is it for?'),
           onSubmitted: (v) => _say(t, v),
-          onTapOutside: (_) => _say(t, note.text),
+          onTapOutside: (_) {
+            _say(t, note.text);
+            FocusManager.instance.primaryFocus?.unfocus();
+          },
         ),
         YfPrimaryButton(label: 'Copy', icon: Ph.copy, onTap: () => copyAgain(context, ref, t.id)),
         if (styled)
