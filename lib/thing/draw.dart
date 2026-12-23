@@ -9,6 +9,7 @@ import '../core/core_api.dart';
 import '../core/live.dart';
 import '../system/next_drop.dart';
 import '../system/passing.dart';
+import '../system/plain_picture.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
 import 'draw/board.dart';
@@ -148,9 +149,14 @@ class _DrawPageState extends ConsumerState<DrawPage> {
       if (id != null && under != null) {
         // The new lines become a part of the picture, which is a new version of it.
         final over = await passing.write(await ref.read(overPictureProvider)(sheet), 'over.png');
+        final plain = await ref.read(plainPictureProvider)(
+          core.file(under.root, under.name),
+          under,
+        );
         final made = await core.ask(
           Ask('edit_picture', {
             'thing': id,
+            'path': ?plain,
             'steps': [
               {'do': 'stamp', 'path': over, 'x': 0, 'y': 0, 'w': 1},
             ],

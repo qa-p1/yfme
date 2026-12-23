@@ -58,12 +58,16 @@ class _CoreEventsState extends ConsumerState<CoreEvents> {
         );
       case RingRequest(:final from):
         _ring(page, from).ignore();
-      // Both were not watched by anybody when they failed: at night, or because another device asked.
-      case Printed(:final problem?):
-        final what = problem == 'not_supported'
-            ? 'This computer found no printer that takes it.'
-            : AppFailure(problem).text;
-        showYfToast(context, 'It could not be printed. $what');
+      // None of these was watched by anybody: at night, or because another device asked.
+      case Printed(:final from, :final problem):
+        showYfToast(
+          context,
+          problem == null
+              ? 'Printed for $from'
+              : problem == 'not_supported'
+              ? 'It could not be printed for $from. This computer found no printer that takes it.'
+              : 'It could not be printed for $from. ${AppFailure(problem).text}',
+        );
       case BackedUp(:final problem?) when problem != 'stopped':
         showYfToast(
           context,

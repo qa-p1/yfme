@@ -389,7 +389,7 @@ async fn a_change_from_a_device_that_did_not_know_is_hidden_too() {
         .unwrap();
     assert_eq!(
         yfme_core::hidden::tuck_all(&a.core.files, &a.core.seal).unwrap(),
-        [id.clone()]
+        std::slice::from_ref(&id)
     );
     keep::sweep(&a.core.files).unwrap();
     assert_eq!(

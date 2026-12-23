@@ -46,6 +46,19 @@ void main() {
     expect(find.text('A device joined'), findsNothing);
   });
 
+  testWidgets('what was printed for another device is said, also when it did not work', (t) async {
+    final core = await open(t);
+    core.raise(const Printed('wifi', from: 'My phone'));
+    await settle(t);
+    expect(find.text('Printed for My phone'), findsOneWidget);
+    await t.pump(const Duration(seconds: 10));
+    core.raise(const Printed('wifi', from: 'My phone', problem: 'not_supported'));
+    await settle(t);
+    expect(find.textContaining('could not be printed for My phone'), findsOneWidget);
+    await t.pump(const Duration(seconds: 10));
+    await settle(t);
+  });
+
   testWidgets('what another device opens here opens at its second', (t) async {
     final core = await open(t);
     core.raise(const OpenThing('pasta', ms: 6000, from: 'pc'));

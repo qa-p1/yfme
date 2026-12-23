@@ -741,6 +741,84 @@ pub fn save(b: &[u8], to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Writes zeros over the place in every Exif part and in every XMP part. Whether there was one.
+fn blank_places(b: &mut [u8]) -> bool {
+    let find = |b: &[u8], what: &[u8], from: usize| {
+        b.get(from..)
+            .and_then(|s| s.windows(what.len()).position(|w| w == what))
+            .map(|p| p + from)
+    };
+    let (mut any, mut at) = (false, 0);
+    while let Some(p) = find(b, b"Exif\0\0", at) {
+        at = p + 6;
+        any |= blank_place(&mut b[p + 6..]).unwrap_or(false);
+    }
+    at = 0;
+    while let Some(p) = find(b, b"<x:xmpmeta", at) {
+        let end = find(b, b"</x:xmpmeta>", p).unwrap_or(p + 10);
+        if find(&b[..end], b"GPS", p).is_some() {
+            // Spaces, so that what reads it finds an empty part.
+            let to = (end + 12).min(b.len());
+            b[p..to].fill(b' ');
+            any = true;
+        }
+        at = end;
+    }
+    any
+}
+
+/// One Exif part, from its first sign on. `None` when it is none.
+fn blank_place(t: &mut [u8]) -> Option<bool> {
+    let little = match t.get(..4)? {
+        b"II*\0" => true,
+        b"MM\0*" => false,
+        _ => return None,
+    };
+    let two = |t: &[u8], at: usize| {
+        let v: [u8; 2] = t.get(at..at.checked_add(2)?)?.try_into().ok()?;
+        Some(usize::from(if little {
+            u16::from_le_bytes(v)
+        } else {
+            u16::from_be_bytes(v)
+        }))
+    };
+    let four = |t: &[u8], at: usize| {
+        let v: [u8; 4] = t.get(at..at.checked_add(4)?)?.try_into().ok()?;
+        Some(if little {
+            u32::from_le_bytes(v)
+        } else {
+            u32::from_be_bytes(v)
+        } as usize)
+    };
+    let first = four(t, 4)?;
+    let mut any = false;
+    for n in 0..two(t, first)? {
+        let entry = first + 2 + n * 12;
+        if two(t, entry)? != 0x8825 {
+            continue;
+        }
+        let gps = four(t, entry + 8)?;
+        for m in 0..two(t, gps)? {
+            let e = gps + 2 + m * 12;
+            let size = match two(t, e + 2)? {
+                3 | 8 => 2,
+                4 | 9 | 11 => 4,
+                5 | 10 | 12 => 8,
+                _ => 1,
+            };
+            let long = four(t, e + 4)?.saturating_mul(size);
+            let to = if long > 4 { four(t, e + 8)? } else { e + 8 };
+            // The numbers themselves. Its table stays, so that the part can still be read.
+            let end = to.saturating_add(long).min(t.len());
+            if let Some(x) = t.get_mut(to..end) {
+                any |= x.iter().any(|v| *v != 0);
+                x.fill(0);
+            }
+        }
+    }
+    Some(any)
+}
+
 /// The picture without what the camera wrote about it, the place above all. The way it is turned stays.
 /// `None` when there was nothing to take out.
 pub fn without_place(path: &Path) -> Result<Option<Vec<u8>>> {
@@ -787,6 +865,11 @@ pub fn without_place(path: &Path) -> Result<Option<Vec<u8>>> {
             at = end;
         }
         return Ok(cut.then_some(out));
+    }
+    if b.len() > 12 && &b[4..8] == b"ftyp" {
+        // HEIC and AVIF point into themselves by numbers, so nothing may move: the place is written over where it stands.
+        let mut out = b;
+        return Ok(blank_places(&mut out).then_some(out));
     }
     if b.len() > 12 && b.starts_with(b"RIFF") && &b[8..12] == b"WEBP" {
         let (mut out, mut at, mut cut) = (b[..12].to_vec(), 12, false);
@@ -1025,5 +1108,46 @@ mod tests {
             "no notes in what comes out"
         );
         assert_eq!(load_bytes(&out).unwrap().height(), 40);
+    }
+
+    /// A photo of an iPhone is sent to a friend without where it was taken, and stays as long as it was: a HEIC points into
+    /// itself by numbers.
+    #[test]
+    fn a_heic_goes_without_its_place() {
+        let mut tiff = b"MM\0*\0\0\0\x08".to_vec();
+        // One entry for the turn mark, one that leads to the place.
+        tiff.extend([0, 2, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0]);
+        tiff.extend([0x88, 0x25, 0, 4, 0, 0, 0, 1, 0, 0, 0, 38, 0, 0, 0, 0]);
+        // The side of the equator, and the latitude in three parts.
+        tiff.extend([0, 2, 0, 1, 0, 2, 0, 0, 0, 2, b'N', 0, 0, 0]);
+        tiff.extend([0, 2, 0, 5, 0, 0, 0, 3, 0, 0, 0, 68, 0, 0, 0, 0]);
+        assert_eq!(tiff.len(), 68);
+        let place = [
+            0u8, 0, 0, 47, 0, 0, 0, 1, 0, 0, 0, 22, 0, 0, 0, 1, 0, 0, 0, 9, 0, 0, 0, 1,
+        ];
+        tiff.extend(place);
+        let mut b = b"\0\0\0\x18ftypheic\0\0\0\0mif1heic".to_vec();
+        b.extend(b"\0\0\0\x06Exif\0\0");
+        b.extend(&tiff);
+        b.extend(b"the picture itself <x:xmpmeta> exif:GPSLatitude=47 </x:xmpmeta> goes on");
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("a.heic");
+        std::fs::write(&p, &b).unwrap();
+        let out = without_place(&p).unwrap().unwrap();
+        assert_eq!(out.len(), b.len());
+        assert!(!out.windows(24).any(|w| w == place) && !out.windows(3).any(|w| w == b"GPS"));
+        assert!(!out.windows(2).any(|w| w == b"N\0"));
+        assert!(out.windows(4).any(|w| w == [0, 1, 0, 6]), "the turn mark stays");
+        assert!(out.ends_with(b" goes on") && out.windows(18).any(|w| w == b"the picture itself"));
+        std::fs::write(&p, &out).unwrap();
+        assert!(
+            without_place(&p).unwrap().is_none(),
+            "nothing is left to take out"
+        );
+        // Cut anywhere, it is no reason to fall over.
+        for n in 0..b.len() {
+            std::fs::write(&p, &b[..n]).unwrap();
+            without_place(&p).unwrap();
+        }
     }
 }

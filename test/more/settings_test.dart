@@ -36,6 +36,19 @@ class FakeComputer implements ComputerWays {
   Future<void> setRightClick({required bool on}) async => fails == null ? menu = on : throw fails!;
 }
 
+/// A Mac that says yes when it is asked.
+class MacCore extends ToldCore {
+  MacCore() : super(on: 'pc');
+  bool asked = false;
+
+  @override
+  Future<Map<String, Object?>> ask(Ask a) async {
+    if (a.name != 'may_paste') return super.ask(a);
+    asked = asked || a.args['ask'] == true;
+    return {'may': asked};
+  }
+}
+
 /// A core whose system says no to one shortcut.
 class KeysCore extends ToldCore {
   KeysCore() : super(on: 'pc');
@@ -144,6 +157,18 @@ void main() {
     expect(t.takeException(), isNull);
     checkButtons(t);
     names.dispose();
+  });
+
+  testWidgets('a Mac is asked whether yfme may paste into other apps', (t) async {
+    final mac = MacCore();
+    mac.become((s) => s.copyWith(me: s.me.copyWith(kind: DeviceKind.macos)));
+    core = mac;
+    await wide(t);
+    await t.ensureVisible(find.text('Paste into other apps'));
+    await t.tap(find.text('Allow'));
+    await settle(t);
+    expect(mac.asked, true);
+    expect(find.text('Paste into other apps'), findsNothing);
   });
 
   group('phone', () {

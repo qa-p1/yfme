@@ -11,6 +11,7 @@ import '../core/live.dart';
 import '../system/next_drop.dart';
 import '../system/paper_camera.dart';
 import '../system/pick.dart';
+import '../system/plain_picture.dart';
 import '../ui/explain.dart';
 import '../ui/say.dart';
 import 'draw/board.dart' show askLeave;
@@ -272,7 +273,10 @@ class _ScanPageState extends ConsumerState<ScanPage> with WidgetsBindingObserver
       if (!mounted || got.isEmpty) return;
       setState(() => _taking = true);
       for (final f in got) {
-        if (f.path case final path?) await _add(path);
+        if (f.path case final path?) {
+          final file = FileRef(name: f.name ?? path);
+          await _add(await ref.read(plainPictureProvider)(Uri.file(path), file) ?? path);
+        }
         if (!mounted) return;
       }
       if (_pages.isNotEmpty) _show(_pages.length - 1);

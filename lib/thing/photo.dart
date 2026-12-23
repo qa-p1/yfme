@@ -6,7 +6,9 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/passing.dart';
 import '../system/paste.dart';
+import '../system/plain_picture.dart';
 import '../ui/say.dart';
 import '../ui/thing_words.dart';
 import '../ui/tool_tiles.dart';
@@ -109,17 +111,30 @@ class _PhotoPageState extends ConsumerState<PhotoPage> {
     }
   }
 
+  /// The photos as files that the core reads, in their order.
+  Future<List<String>> _plain(CoreApi core, Thing t) async {
+    final passing = ref.read(passingProvider);
+    final all = <String>[];
+    for (final f in t.mains) {
+      final at = core.file(f.root, f.name);
+      all.add(
+        await ref.read(plainPictureProvider)(at, f) ??
+            await passing.write(await passing.read(at), f.name),
+      );
+    }
+    return all;
+  }
+
   Future<void> _pdf(Thing t) async {
     setState(() => _making = true);
     try {
-      final made = await ref
-          .read(coreProvider)
-          .ask(
-            Ask('pdf', {
-              'do': 'from_pictures',
-              'things': [t.id],
-            }),
-          );
+      final core = ref.read(coreProvider);
+      final made = await core.ask(
+        Ask('pdf', {
+          'do': 'from_pictures',
+          if (t.mains.any(PlainPicture.needs)) 'paths': await _plain(core, t) else 'things': [t.id],
+        }),
+      );
       if (!mounted) return;
       final name = t.title.isEmpty ? t.name.replaceFirst(RegExp(r'\.\w+$'), '') : t.title;
       final id = await ref.drop(

@@ -170,6 +170,21 @@ void main() {
       expect((await one('recipes'))['keep_here/${core.now.me.id}'], isNull);
     });
 
+    testWidgets('new things that suit it wait for a yes or a no', (t) async {
+      await show(t, page, size: tall);
+      expect(find.text('Do these belong here?'), findsNothing);
+      await core.run(const SetField('wifi', 'fits', 'recipes'));
+      await core.run(const SetField('contract', 'fits', 'recipes'));
+      await settle(t);
+      expect(find.text('Do these belong here?'), findsOneWidget);
+      final (a, b) = (core.story.things['wifi']!.name, core.story.things['contract']!.name);
+      await tap(t, find.bySemanticsLabel('Put $a in'));
+      expect(core.story.things['wifi']!.collections, contains('recipes'));
+      await tap(t, find.bySemanticsLabel('Leave $b out'));
+      expect(core.story.things['contract']!.collections, isNot(contains('recipes')));
+      expect(find.text('Do these belong here?'), findsNothing);
+    });
+
     testWidgets('one that is empty, and one that is gone', (t) async {
       final id = str((await core.run(const SaveCollection({'name': 'Cabin 2'})))['value']);
       await show(t, CollectionPage(collection: id));

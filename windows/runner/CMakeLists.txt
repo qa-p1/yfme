@@ -11,10 +11,20 @@ add_executable(${BINARY_NAME} WIN32
   "main.cpp"
   "utils.cpp"
   "win32_window.cpp"
+  "words_channel.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
   "runner.exe.manifest"
 )
+
+# Windows' own reader of words in pictures. Apart from the rest, because the
+# headers of the system want newer C++, and their warnings are not ours.
+add_library(yfme_words STATIC "words.cpp")
+apply_standard_settings(yfme_words)
+target_compile_features(yfme_words PRIVATE cxx_std_20)
+target_compile_options(yfme_words PRIVATE /WX-)
+target_compile_definitions(yfme_words PRIVATE "NOMINMAX")
+target_link_libraries(yfme_words PUBLIC "WindowsApp.lib")
 
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
@@ -34,6 +44,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE yfme_words)
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

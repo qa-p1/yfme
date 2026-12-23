@@ -187,10 +187,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Smoke test
         run: python tool/smoke.py build/windows/x64/runner/Release/yfme.exe build/windows/x64/runner/Release/bin/yfme.exe --picture smoke-windows.png
-      - name: What Windows says about it
+      - name: Where it ended
         if: failure()
         shell: pwsh
-        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1001, 1026 } -MaxEvents 6 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+        run: |
+          $env:YFME_DIR = "$env:RUNNER_TEMP\where"; $env:YFME_OFFLINE = '1'
+          New-Item -ItemType Directory $env:YFME_DIR | Out-Null
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          if (-not (Test-Path $cdb)) { Write-Output 'No debugger here'; exit 0 }
+          $p = Start-Process -PassThru -NoNewWindow $cdb -ArgumentList '-g','-G','-o','-c','".lastevent; kP 60; lm m yf*; q"','build\windows\x64\runner\Release\yfme.exe'
+          if (-not $p.WaitForExit(90000)) { $p.Kill($true) }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: smoke-windows, path: smoke-windows.png, if-no-files-found: ignore }

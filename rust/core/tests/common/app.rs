@@ -26,8 +26,14 @@ pub fn config(dir: &Path, name: &str) -> Config {
 }
 
 pub async fn app(name: &str) -> App {
+    app_on(name, "linux").await
+}
+
+pub async fn app_on(name: &str, kind: &str) -> App {
     let dir = tempfile::tempdir().unwrap();
-    let core = Engine::start(config(dir.path(), name)).await.unwrap();
+    let mut c = config(dir.path(), name);
+    c.kind = kind.into();
+    let core = Engine::start(c).await.unwrap();
     core.run(Command::Setting {
         name: "away".into(),
         value: json!(false),

@@ -164,7 +164,12 @@
     "pause_low_battery": true,
     "picture": false,
     "places": [],
-    "plugins": {},
+    "plugins": {
+      "print": {
+        "allowed": [],
+        "on": true
+      }
+    },
     "rates": null,
     "relay": "",
     "save_captions": true,

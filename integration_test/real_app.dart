@@ -84,7 +84,9 @@ class RealApp {
     await until(() => what.evaluate().isNotEmpty, 'find $what');
     await t.ensureVisible(what.first);
     await t.pump();
-    await t.tap(what.first);
+    // A message may lie over it for a moment.
+    await until(() => what.hitTestable().evaluate().isNotEmpty, 'reach $what');
+    await t.tap(what.hitTestable().first);
     await rest();
   }
 

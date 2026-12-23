@@ -548,6 +548,43 @@ impl Engine {
         write_private(&self.dir.join("backup.json"), &serde_json::to_vec_pretty(o)?)
     }
 
+    /// Says two things about copies, each until the person took note of it (the setting `note`): that the last backup is more
+    /// than 14 days old, and once, after a week with one device and no backup, that there is one copy of everything.
+    pub fn backup_note(&self, now: u64) -> Result<()> {
+        let number = |k: &str| self.settings.get(&self.log, k).as_u64().unwrap_or(0);
+        let (seen, told) = (number("backup_seen"), number("note_at"));
+        let alone = self.log.others()?.is_empty();
+        let says = self.settings.get(&self.log, "note");
+        let still = match says.as_str() {
+            Some("old_backup") => now.saturating_sub(seen) > 14 * DAY,
+            Some("one_copy") => alone && seen == 0,
+            _ => false,
+        };
+        if still {
+            return Ok(());
+        }
+        let first: u64 = self
+            .log
+            .lock()
+            .query_row("SELECT COALESCE(MIN(hlc),0)>>16 FROM ops WHERE item IN (SELECT id FROM things WHERE kind<>'clip' AND removed=0)", [], |r| r.get(0))?;
+        let new = if seen > 0 && now.saturating_sub(seen.max(told)) > 14 * DAY {
+            Some("old_backup")
+        } else if seen == 0 && told == 0 && alone && first > 0 && now.saturating_sub(first) > 7 * DAY {
+            Some("one_copy")
+        } else {
+            None
+        };
+        if new.is_none() && says.is_null() {
+            return Ok(());
+        }
+        self.settings.set(&self.log, "note", json!(new))?;
+        if new.is_some() {
+            self.settings.set(&self.log, "note_at", json!(now))?;
+        }
+        self.refresh();
+        Ok(())
+    }
+
     /// For the page Backup.
     pub fn backup_state(&self) -> Result<Value> {
         let o = self.own_backup();

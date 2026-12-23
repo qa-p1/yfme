@@ -206,6 +206,12 @@ pub fn idle() -> Option<u64> {
     here::idle()
 }
 
+/// Whether yfme may press the paste keys in other apps. A Mac asks its person first: `ask` shows that question, with the way to
+/// the page of its settings, and puts yfme on the list there.
+pub fn may_paste(ask: bool) -> bool {
+    here::may_type() || (ask && here::ask_to_type())
+}
+
 /// Gives the keys back to the app from before and pastes there.
 pub fn paste_in_front() -> Result<()> {
     if !here::may_type() {
@@ -495,6 +501,10 @@ mod here {
         true
     }
 
+    pub fn ask_to_type() -> bool {
+        true
+    }
+
     pub fn press_v(e: &mut Enigo) -> InputResult<()> {
         e.key(Key::Other(0x56), Direction::Click)
     }
@@ -527,6 +537,7 @@ mod here {
     #[link(name = "ApplicationServices", kind = "framework")]
     extern "C" {
         fn AXIsProcessTrusted() -> bool;
+        fn CGRequestPostEventAccess() -> bool;
         fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64;
     }
     extern "C" {
@@ -612,6 +623,11 @@ mod here {
     pub fn may_type() -> bool {
         // SAFETY: takes nothing.
         unsafe { AXIsProcessTrusted() }
+    }
+
+    pub fn ask_to_type() -> bool {
+        // SAFETY: takes nothing. It is there since macOS 10.15.
+        unsafe { CGRequestPostEventAccess() }
     }
 
     pub fn press_v(e: &mut Enigo) -> InputResult<()> {
@@ -711,6 +727,11 @@ mod here {
 
     pub fn may_type() -> bool {
         std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_some()
+    }
+
+    /// Nobody to ask: without X11 no program may.
+    pub fn ask_to_type() -> bool {
+        false
     }
 
     pub fn press_v(e: &mut Enigo) -> InputResult<()> {

@@ -262,6 +262,10 @@ impl Jobs {
                 }))
                 .await;
             }
+            let c = core.clone();
+            if let Ok(Ok(Some(_))) = tokio::task::spawn_blocking(move || c.jobs.to_read(&c)).await {
+                core.event(json!({ "t": "words_wanted" }));
+            }
             let mut k = held(&core.jobs.kept);
             if k.used.is_some_and(|t| t.elapsed() > Duration::from_secs(120)) {
                 *k = Kept::default();
@@ -361,7 +365,10 @@ impl Jobs {
             ("speech", _) => pick("sound")
                 .or_else(|| pick("main"))
                 .filter(|f| !matches!(ext_of(&f.name).as_str(), "webm" | "avi")),
-            ("picture", "photo") => pick("main"),
+            // What the core cannot read itself has a small picture that the app made.
+            ("picture", "photo") => pick("main")
+                .filter(|f| !matches!(ext_of(&f.name).as_str(), "heic" | "heif" | "avif"))
+                .or_else(|| pick("thumb")),
             ("picture", _) => pick("thumb"),
             _ => None,
         }?;
@@ -539,6 +546,9 @@ impl Jobs {
                 }
                 drop(db);
                 self.stale("meaning");
+                if let Err(e) = self.sort_in(core, id) {
+                    log::warn!("jobs: into a collection: {}", e.code());
+                }
                 Ok(true)
             }
             _ => Ok(false),
@@ -582,15 +592,70 @@ impl Jobs {
         Ok(set)
     }
 
+    /// The next picture that the system's own reader should look at too, because it knows more alphabets: a picture that
+    /// the reader of the core is done with, once for each. Nothing while something plays or the battery is low.
+    pub fn to_read(&self, core: &Engine) -> Result<Option<Value>> {
+        let kind = core.node.kind();
+        let a = core.mover.around();
+        if !matches!(kind, "iphone" | "ipad" | "macos" | "windows")
+            || !self.is_on(core, "words")
+            || self.playing.load(Ordering::Relaxed)
+            || !a.charging && a.battery < 20
+        {
+            return Ok(None);
+        }
+        let ids: Vec<(String, u64)> = {
+            let db = core.log.lock();
+            // A phone looks only at its own. A computer has the time for those of the others too.
+            let mut q = db.prepare_cached(
+                "SELECT t.id, json_extract(f.value,'$.done') FROM things t JOIN fields f ON f.item=t.id AND f.field='job/words'
+                   LEFT JOIN local l ON l.k='eyes/'||t.id
+                   WHERE t.kind IN ('photo','scan','file','drawing','reel','video') AND t.files>0 AND t.removed=0 AND t.hidden=0
+                     AND (?1='' OR t.\"by\"=?1) AND json_extract(f.value,'$.done') IS NOT NULL
+                     AND (l.v IS NULL OR CAST(l.v AS INTEGER)<>json_extract(f.value,'$.done'))
+                   ORDER BY t.at DESC LIMIT 2000",
+            )?;
+            let mine = if phone(kind) { core.log.me.as_str() } else { "" };
+            let rows = q.query_map([mine], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        for (id, done) in ids {
+            let Some(t) = core.log.thing(&id)? else { continue };
+            let Some(f) = self.file_for(core, "words", &t) else {
+                continue;
+            };
+            let Some(k) = core.files.known(&f.root)? else {
+                continue;
+            };
+            let pdf = match ext_of(&f.name).as_str() {
+                "txt" | "md" | "csv" => None,
+                // One that has text needs nobody to read it.
+                "pdf" => match pdf_tools::text(&k.path, 3) {
+                    Ok(p) if p.iter().all(|p| p.len() < 20) => Some(true),
+                    _ => None,
+                },
+                _ => Some(false),
+            };
+            match pdf {
+                Some(pdf) => return Ok(Some(json!({ "thing": id, "path": k.path, "pdf": pdf }))),
+                None => core.log.set_local(&format!("eyes/{id}"), &json!(done))?,
+            }
+        }
+        Ok(None)
+    }
+
     /// The system's own reader found this. It is kept when it is more than what stands there.
     pub fn read_by_system(&self, core: &Engine, id: &str, lines: &[Words]) -> Result<()> {
         let Some(t) = core.log.thing(id)? else {
             return Err(CoreError::Missing);
         };
+        if let Some(done) = t.f.get("job/words").and_then(|j| j["done"].as_u64()) {
+            core.log.set_local(&format!("eyes/{id}"), &json!(done))?;
+        }
         let lines = &words::in_rows(lines.to_vec(), 0.0)[..];
         let text = words::text_of(lines);
         let count = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).count();
-        if t.yes("sealed") || count(&text) <= count(t.text("read")) {
+        if t.yes("sealed") || t.yes("removed") || count(&text) <= count(t.text("read")) {
             return Ok(());
         }
         let month_first = core
@@ -599,7 +664,11 @@ impl Jobs {
             .unwrap_or_else(|e| e.into_inner())
             .0
             .month_first;
-        let set = self.found(core, &t, &text, lines, month_first)?;
+        // The places on the pages of a PDF are not on one picture.
+        let pdf = self
+            .file_for(core, "words", &t)
+            .is_some_and(|f| ext_of(&f.name) == "pdf");
+        let set = self.found(core, &t, &text, if pdf { &[] } else { lines }, month_first)?;
         core.log.set_all(
             &set.into_iter()
                 .map(|(k, v)| (id.to_string(), k, v))
@@ -741,6 +810,75 @@ impl Jobs {
         if !self.is_on(core, "meaning") {
             return Ok(vec![]);
         }
+        self.nearest(core, id)
+    }
+
+    /// "Put new recipes here": a thing that came after the switch was turned on and is in no collection yet goes into the
+    /// one it suits. The person is asked (`fits`) until they said yes three times there. Each thing is looked at once.
+    pub fn sort_in(&self, core: &Engine, id: &str) -> Result<()> {
+        let Some(t) = core.log.thing(id)? else {
+            return Ok(());
+        };
+        let placed =
+            t.f.iter()
+                .any(|(k, v)| k == "fits" || k.starts_with("in/") && *v == json!(true));
+        if placed || t.kind == "clip" || t.yes("sealed") || t.yes("removed") {
+            return Ok(());
+        }
+        let Some((c, _)) = self.nearest(core, id)?.into_iter().next() else {
+            return Ok(());
+        };
+        let (since, taken): (u64, u32) = {
+            let db = core.log.lock();
+            (
+                db.query_row(
+                    "SELECT hlc>>16 FROM fields WHERE item=?1 AND field='auto'",
+                    [format!("coll:{c}")],
+                    |r| r.get(0),
+                )?,
+                db.query_row(
+                    "SELECT COUNT(*) FROM fields f JOIN fields i ON i.item=f.item AND i.field='in/'||?1 AND i.value='true'
+                       WHERE f.field='fits' AND f.value=?2",
+                    params![c, json!(c).to_string()],
+                    |r| r.get(0),
+                )?,
+            )
+        };
+        if t.at < since {
+            return Ok(());
+        }
+        let mut set = vec![(id.to_string(), "fits".to_string(), json!(c))];
+        if taken >= 3 {
+            set.push((id.into(), format!("in/{c}"), json!(true)));
+        }
+        core.log.set_all(&set)?;
+        core.told(id);
+        Ok(())
+    }
+
+    /// The things that wait for a yes to go into a collection, newest first.
+    pub fn fits(&self, core: &Engine, collection: &str) -> Result<Vec<Thing>> {
+        let ids: Vec<String> = {
+            let db = core.log.lock();
+            let mut q = db.prepare_cached(
+                "SELECT t.id FROM fields f JOIN things t ON t.id=f.item
+                   WHERE f.field='fits' AND f.value=?1 AND t.removed=0 AND t.hidden=0
+                     AND NOT EXISTS(SELECT 1 FROM fields i WHERE i.item=f.item AND i.field='in/'||?2 AND i.value='true')
+                   ORDER BY t.at DESC LIMIT 20",
+            )?;
+            let rows = q.query_map([json!(collection).to_string(), collection.to_string()], |r| {
+                r.get(0)
+            })?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let mut out = vec![];
+        for id in ids {
+            out.extend(core.log.thing(&id)?);
+        }
+        Ok(out)
+    }
+
+    fn nearest(&self, core: &Engine, id: &str) -> Result<Vec<(String, f32)>> {
         let own = self.vectors(core, &[id.to_string()])?;
         let Some(own) = middle(&own) else {
             return Ok(vec![]);

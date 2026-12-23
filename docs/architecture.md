@@ -86,7 +86,8 @@ lib/
   system/      what only the system can do, one file for each: share_in, share_out, camera_roll, albums, notify, bell, places, around
                (battery and network), background, nearby (Bonjour on phones), unlock, paste, scanner, paper_camera, camera_box,
                recorder, screen_recorder, screenshot, sound, film and films_* (players and editors of video), gif, pdf_book,
-               small_pictures, look_at (the saver's look at a link), site_keeper, links, open_file, pick, folders, computer, windows …
+               small_pictures, plain_picture (HEIC and AVIF for the core), words_reader and
+               words_asked (the system's own reader of words), look_at (the saver's look at a link), site_keeper, links, open_file, pick, folders, computer, windows …
   ui/          parts shared by screens, listed in design.md
   chat/        Main, First, Chat, Kinds, Drop, Hold, Menu
   thing/       Share, Reel, Photo, Link, Voice, Note, File, Edit, Scan, and the drawing beside Tablet
@@ -175,6 +176,7 @@ themselves), `rings` (reminders ring there).
 | `sealed` | a hidden thing: all other fields, sealed |
 | `job/<name>` | who does that job, or that it is done. See Jobs. |
 | `in/<collection>`, `tag/<tag>` | `true` or `null`. One field each, so two devices never undo each other. |
+| `fits` | the collection that the thing would go into ("Put new recipes here"), or `false` once the person said no. With `in/<collection>` beside it, it was taken |
 | `pinned`, `starred`, `hidden`, `opened`, `to`, `until` | as named; `to` is a device; `until` is when it goes by itself |
 | `removed` | when, or `null` |
 | `tick/<line>` | for lists |
@@ -302,7 +304,7 @@ abstract interface class CoreApi {
   CoreState get now;
   Stream<CoreState> get states;                 // latest first on listen, then on every change
   Stream<Set<String>> get changed;              // ids of things that changed; lists read those again
-  Stream<CoreEvent> get events;                 // Toast, RingRequest, OpenThing, ReminderDue, PairAsk, SaveWanted
+  Stream<CoreEvent> get events;                 // Toast, RingRequest, OpenThing, PairAsk, SaveWanted, WordsWanted …
   Future<Page> things(Query q, {String? before, int limit = 60});
   Future<Thing?> thing(String id);
   Future<Found> find(String text, {Query q, int limit = 60});
@@ -353,6 +355,7 @@ All are immutable, with `copyWith`, `==`, `toJson`, `fromJson`. JSON names are t
   what goes there, and `save/<thing>` for a link being saved. One line for each thing; `files` says how many are on their way. Pause, retry and
   "send it anyway" take these ids. A saving has no pause. `why` (`problem` in JSON) is a failure code, or why it waits: `asleep`, `relay`
   (too large for this way), `wifi`, `battery`, `held` (paused on the other device).
+- `Device.clock` is how many milliseconds that device's clock is ahead of this one's, as it said last. From 5 minutes on Devices says which one looks wrong.
 - `Query.words`: only things that have words. `clips`: copies too.
 - **Rule**, `when` (all must fit): `kind` (one or several), `ext`, `device`, `name`, `larger`, `collection`, `site`, `fact`, `shot`. `then`, by
   `do`: `folder {device, path}`, `collection {id}`, `tag {tag}`, `pin`, `remove {ms}`, `remind {ms, text}`, `smaller {most, device}`,
@@ -389,17 +392,18 @@ All are immutable, with `copyWith`, `==`, `toJson`, `fromJson`. JSON names are t
 | About | Questions |
 |---|---|
 | the chat | `state`; `days {since, until}`: `{days: {day: n}}`; `collections`: `{collections: [{id, name, color, icon, order, auto, count, kinds, bytes, newest}], sorted}`; `tags`; `old`; `twice`; `id {start}`: a whole id from its first letters |
-| one thing | `versions {thing}`; `versioned`: `{things: [{thing, count, last}]}`, all that have older ones; `compare {a, b}`; `where {thing}`; `blocks {thing}`: a saved page; `boxes {thing}`; `folder {thing, at, limit}`; `file {thing, path}`: where one file of a folder lies here; `copy {thing, plain}`; `wave {thing, bars}`; `suits {thing}`: a collection that fits; `days_left {removed}` |
+| one thing | `versions {thing}`; `versioned`: `{things: [{thing, count, last}]}`, all that have older ones; `compare {a, b}`; `where {thing}`; `blocks {thing}`: a saved page; `boxes {thing}`; `folder {thing, at, limit}`; `file {thing, path}`: where one file of a folder lies here; `copy {thing, plain}`; `wave {thing, bars}`; `suits {thing}`: a collection that fits; `fits {collection}`: `{things}` that wait for a yes to go into it; `days_left {removed}` |
 | room | `storage`: `{used, files, chat, kinds, could_go, twice, disk_free, keep, all, all_kinds}`, the last two for all devices together; `free`: what "Free up" would remove |
 | text | `when {text, now}`, `facts {text}`, `code {text}`, `sum {text}`, `warranty {bought, months}`, `languages`, `translate {text, from, to}` |
 | reminders | `reminders`: `{coming, later, todo}`; `plan`: `{rings, places, on}`, what this device rings by itself |
 | rules, folders, plugins | `rules`, `rules_try {rule}`, `watched`: also those of the other devices, with `device`; `may_watch {path}`, `plugins` |
 | coming and going | `backup`, `restore_look {folder, password, words}`, `check_words {words}`, `bring_look {path}`: `{from, things, left_out}`; `near`: `{port, words}`, what a phone announces; `key`: the chat's key for the system's safe, while open |
-| tools | `edit_picture {thing or path, steps, type, quality}`, `picture_size {path}`, `pdf {do, things or paths, …}`, where `do` is `count`, `order`, `join`, `stamp` or `from_pictures`, `paper {path}`, `scan_page {path, corners, look}` (`clean` when none is given), `scan_pdf {pages}`, `hear {path, from}`: `{said}`, the words in a sound that is still being recorded, empty without the model |
+| tools | `may_paste {ask}`: `{may}`, whether the picker may press the paste keys in other apps; `ask` lets a Mac ask its person; `to_read`: `{thing, path, pdf}`, the next picture for the system's own reader, `thing` null when there is none; `edit_picture {thing or path, steps, type, quality}`, `picture_size {path}`, `pdf {do, things or paths, …}`, where `do` is `count`, `order`, `join`, `stamp` or `from_pictures`, `paper {path}`, `scan_page {path, corners, look}` (`clean` when none is given), `scan_pdf {pages}`, `hear {path, from}`: `{said}`, the words in a sound that is still being recorded, empty without the model |
 
 **Events:** `do_open {thing, ms, from}`, `do_ring {from}`, `do_done {thing}`, `do_print {thing, from, problem}`, `pair_ask {name, theirs, ours}`, `paired {device}`,
-`offer`, `save_wanted {thing, url}`, `thumb_wanted {thing}`, `frames_wanted {thing}`, `open_window {window}` (`chat`, `picker`, `popup`, `shot`),
-`open_link {link}` and `open_files {paths}` (a second start handed them over), `sat_down`, `reminder_due {thing}`, `rates`,
+`offer`, `save_wanted {thing, url}`, `thumb_wanted {thing}`, `frames_wanted {thing}`,
+`words_wanted` (pictures wait for the system's own reader), `open_window {window}` (`chat`, `picker`, `popup`, `shot`),
+`open_link {link}` and `open_files {paths}` (a second start handed them over), `sat_down`, `rates`,
 `backed_up {problem}`, `toast {text}`; and the steps of long work, `{done, of}`: `bringing`, `taking_out`, `restoring`, `gift_coming`,
 `moving_files`, `translating {part}`.
 
@@ -448,7 +452,7 @@ one listed, unpack it to `saver/<version>`, start the extractor with it, and go 
 
 | Job | How | Model |
 |---|---|---|
-| `words` | `ocrs` on all systems. It reads Latin letters. iOS and macOS (Vision) and Windows (`Windows.Media.Ocr`) also ask the system, which reads more alphabets; the longer result is kept. PDFs that have text give it directly. | 12 MB, in the app |
+| `words` | `ocrs` on all systems. It reads Latin letters. iOS and macOS (Vision) and Windows (`Windows.Media.Ocr`) also ask the system, which reads more alphabets; the longer result is kept. PDFs that have text give it directly; the pages of others go to the system as pictures. | 12 MB, in the app |
 | `speech` | `symphonia` gives 16 kHz mono, `whisper-rs` the words with times | `ggml-base-q5_1.bin`, 57 MB |
 | `meaning` | `rten`, one vector for each thing and each 300 words | `multilingual-e5-small`, int8, 118 MB |
 | `picture` | `rten`, one vector for a photo, one every 5 seconds for a video, at most 24 | `clip-vit-base-patch32`, int8, 153 MB for both halves |
@@ -457,6 +461,11 @@ one listed, unpack it to `saver/<version>`, start the extractor with it, and go 
 - Models download from Hugging Face at a fixed revision with a fixed SHA-256 in `jobs/models.rs`, resumable, only when switched on.
 - When a thing's main file changes, by an edit or an older version, `job/words`, `job/speech`, `job/picture`, `read`, `boxes` and `said`
   are set back and made anew.
+- **The system's reader.** When the core is done with a picture (also when it could not read it, like a HEIC), it raises `words_wanted`. `words_asked.dart` asks
+  `to_read` until nothing is left, hands each picture to the channel `yfme/words` (`read {path}` gives `[{text, box}]`), and answers with `read`. `eyes/<thing>` in
+  `local` says which were looked at. A phone looks at its own things, a computer at all. Nothing while something plays, under 20% battery, or for hidden things.
+- **Into a collection by itself.** A thing that came after the switch `auto` was turned on, is in no collection, and lies as near to the middle of one as most of
+  what is in it, gets `fits`. The collection's page asks for the first three. After three were taken, `in/<collection>` is set with it.
 - A job runs once per thing. `job/<name>` = `{dev, until}` is set first; another device takes it over when `until` has passed.
 - A phone does it itself when the file is under 3 minutes or it is charging. Else it asks a connected computer or the Home device with `job_ask`.
 - One job at a time, at low priority, paused while something plays or the battery is under 20%.
@@ -489,3 +498,6 @@ fingerprint, face, Windows Hello or a PIN (Argon2id, 5 tries, then waiting that 
 the disk shows nothing. Pieces already there are skipped. After writing, 1 in 50 pieces and the whole log are read back. A backup
 stopped halfway leaves the last good one usable: `head.json` is replaced last. A file stays in it as long as a thing speaks of it, also when this device
 has it no more, and as long as this device does not know every change that is in there. So several devices can use one disk.
+
+The setting `note` of a device is `old_backup` when the last one, by any device (`backup_seen`), is over 14 days old, and once `one_copy`: a week with one device and
+no backup. The chat shows it until the person took note, which sets it to `null`.

@@ -342,8 +342,14 @@ async fn what_the_pages_get() {
         .await
         .unwrap();
 
-    n.keep("state", a.core.state());
-    n.keep("state_phone", b.core.state());
+    // Whether this machine has a clipboard at all is not what this is about.
+    let state = |x: &App| {
+        let mut s = x.core.state();
+        s["clip"]["problem"] = Value::Null;
+        s
+    };
+    n.keep("state", state(&a));
+    n.keep("state_phone", state(&b));
     a.run(json!({ "t": "gift.stop" })).await.unwrap();
     n.keep(
         "things",

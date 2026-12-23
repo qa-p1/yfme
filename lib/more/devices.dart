@@ -10,6 +10,7 @@ import '../ui/say.dart';
 import '../ui/device_card.dart';
 import '../ui/wide_page.dart';
 import 'away.dart';
+import 'clock_note.dart';
 
 /// Every device, its state and what it keeps.
 class DevicesPage extends ConsumerWidget {
@@ -30,6 +31,8 @@ class DevicesPage extends ConsumerWidget {
       wide: wide,
       onTap: () => context.push('/devices/${d.id}'),
     );
+    final off = sayClocks(s.devices);
+    final clocks = off == null ? null : ClockNote(off);
     void add() => context.push('/pair');
     if (!context.yfWide) {
       return YfPage(
@@ -37,6 +40,7 @@ class DevicesPage extends ConsumerWidget {
         actions: [YfIconButton(icon: Ph.plus, label: 'Add a device', filled: true, onTap: add)],
         children: [
           s.devices.isEmpty ? _Alone(add: add) : _State(state: s),
+          ?clocks,
           for (final d in s.all) card(d),
           YfCard(child: _Away(text: awayText(s))),
         ],
@@ -47,6 +51,7 @@ class DevicesPage extends ConsumerWidget {
       title: 'My devices',
       actions: [LoudButton(label: 'Add a device', icon: Ph.plus, onTap: add)],
       children: [
+        ?clocks,
         CardGrid(children: [for (final d in order) card(d, wide: true)]),
         _HomeCard(me: s.me, others: s.devices.any((d) => d.home)),
         const YfCard(

@@ -7,6 +7,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../../core/core_api.dart';
 import '../../core/live.dart';
+import '../../system/plain_picture.dart';
 import '../../ui/amounts.dart';
 import '../../ui/pen.dart';
 import '../../ui/pen_canvas.dart';
@@ -113,12 +114,20 @@ class _PictureEditState extends ConsumerState<PictureEdit> {
   };
   String get _as => _type ?? _own;
 
+  /// The photo of an iPhone in a kind that the core reads. Made once.
+  late final Future<String?> _plain = ref.read(plainPictureProvider)(
+    ref.read(coreProvider).file(widget.file.root, widget.file.name),
+    widget.file,
+  );
+
   Future<_Shown> _make({List<Map<String, Object?>> more = const [], int quality = 88}) async {
+    final plain = await _plain;
     final m = await ref
         .read(coreProvider)
         .ask(
           Ask('edit_picture', {
             'thing': widget.thing.id,
+            'path': ?plain,
             'file': widget.index,
             'steps': [..._steps, ...more],
             'type': _as,

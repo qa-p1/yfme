@@ -28,7 +28,9 @@ async fn each_drop_becomes_the_right_thing() {
     }
     let t = a.call(json!({ "q": "things" })).await.unwrap();
     assert_eq!(t["things"].as_array().unwrap().len(), 5);
-    let l = &t["things"][2]["f"];
+    // Two that came in the same millisecond may stand either way.
+    let all = t["things"].as_array().unwrap();
+    let l = &all.iter().find(|t| t["kind"] == "link").unwrap()["f"];
     assert_eq!(
         (l["link"]["url"].as_str(), l["link"]["host"].as_str()),
         (Some("https://example.org/a?b=1"), Some("example.org"))

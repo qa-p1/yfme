@@ -740,6 +740,7 @@ impl Engine {
         }
         if n % 10 == 3 {
             self.backup_nightly()?;
+            self.backup_note(now)?;
         }
         if n % 10 == 7 {
             self.check_files(Duration::from_secs(60))?;

@@ -8,6 +8,7 @@ import '../core/live.dart';
 import '../ui/amounts.dart';
 import '../ui/kind.dart';
 import '../ui/wide_page.dart';
+import 'clock_note.dart';
 import 'pick_thing.dart';
 import 'space.dart';
 
@@ -45,6 +46,8 @@ class DevicePage extends ConsumerWidget {
       title: d.name,
       first: [
         _Head(device: d, mine: mine),
+        if (ref.now((s) => sayClocks(s.devices, only: mine ? null : d.id)) case final text?)
+          ClockNote(text),
         YfSection(what),
         YfCard.rows([
           for (final (icon, title, detail, name) in [
