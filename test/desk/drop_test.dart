@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -124,6 +125,29 @@ void main() {
     expect(find.textContaining('and 1 more, 3 files'), findsOneWidget);
     await after(t);
     expect(find.byType(DropView), findsNothing);
+  });
+
+  testWidgets('in a small window of Windows the frame tells what is dragged', (t) async {
+    final drags = StreamController<Dragged>.broadcast();
+    addTearDown(drags.close);
+    await open(t, overrides: [draggedProvider.overrideWithValue(drags.stream)]);
+    Future<void> say(Dragged d) async {
+      await t.runAsync(() async {
+        drags.add(d);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await t.pump();
+    }
+
+    await say(const DraggedOver(Offset(300, 200)));
+    expect(find.text('Let go to keep it'), findsOneWidget);
+    await say(const DraggedAway());
+    expect(find.text('Let go to keep it'), findsNothing);
+    await say(const DraggedOver(Offset(300, 200)));
+    await say(DraggedIn(['${dir.path}/note 1.txt', 'some words']));
+    expect(core.got.first.files.single.path, '${dir.path}/note 1.txt');
+    expect(core.got.last.text, 'some words');
+    await after(t);
   });
 
   testWidgets('over a device it goes only there', (t) async {

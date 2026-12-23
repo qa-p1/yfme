@@ -1,22 +1,25 @@
 import 'dart:async';
 import 'dart:ffi' show DynamicLibrary, DynamicLibraryExtension, Void;
 import 'dart:io';
-import 'dart:ui' show AppExitType, PlatformDispatcher;
+import 'dart:ui' show AppExitType, FlutterView, PlatformDispatcher;
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nativeapi/nativeapi.dart' as native;
 import 'package:window_manager/legacy.dart' show calcWindowPosition;
 import 'package:window_manager/window_manager.dart';
 
 import '../core/log.dart';
+import '../desk/drop_target.dart';
 import '../system/windows.dart';
 
 const _toMain = WindowMethodChannel('yfme/windows', mode: ChannelMode.unidirectional);
 
 /// Which small window this engine is for, or null in yfme's own.
 Future<SystemSmall?> smallWindowHere() async {
-  if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) return null;
+  // Windows has one engine for all of them, see [ViewsInOne].
+  if (!(Platform.isMacOS || Platform.isLinux)) return null;
   try {
     final own = await WindowController.fromCurrentEngine();
     final which = Small.values.where((s) => s.name == own.arguments).firstOrNull;
@@ -91,16 +94,87 @@ void _freeThread() {
   }
 }
 
+/// Says to a page in a small window what it is for now. It fails as long as nobody listens there.
+typedef _Tell = Future<void> Function(String what);
+
 class _Made {
-  _Made(this.engine, this.window);
-  final WindowController engine;
+  _Made(this.tell, this.window);
+  final _Tell tell;
   final Window window;
 }
 
-/// The windows of Windows, macOS and Linux. Each small one has an engine of its own; its frame is handled from here.
+/// A small window of Windows, from inside. Its page runs beside all others, so nothing has to be sent anywhere.
+class SmallInOne implements SmallWindow {
+  SmallInOne(this.which, this._windows);
+  final Small which;
+  final SystemDeskWindows _windows;
+  late final _inside = SystemSmall(which);
+
+  /// What is dragged over it: the system tells it to the frame.
+  final drags = StreamController<Dragged>.broadcast();
+
+  @override
+  Stream<String> get shown => _inside.shown;
+  void came(String what) => _inside.came(what);
+
+  @override
+  Future<void> hide() async {
+    _inside._now = null;
+    await _windows.hide(which);
+  }
+
+  @override
+  Future<void> peek() => _windows._peek(which);
+  @override
+  Future<void> open(String address) => _windows._open(which, address);
+}
+
+/// The views of Windows. Two engines in one program that draw at the same time end it there (Flutter 3.50, issue 197347), so the
+/// small windows are more views of yfme's one engine. `windows/runner/small_windows.cpp` makes them.
+class ViewsInOne extends ChangeNotifier {
+  static const _channel = MethodChannel('yfme/small');
+  final all = <(FlutterView, SmallInOne)>[];
+
+  Future<SmallInOne> make(Small w, SystemDeskWindows windows) async {
+    final id = await _channel.invokeMethod<int>('make');
+    FlutterView? view;
+    // The engine tells of it a moment later.
+    for (var i = 0; i < 100 && view == null; i++) {
+      view = id == null ? null : PlatformDispatcher.instance.view(id: id);
+      if (view == null) await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    if (view == null) throw StateError('no view');
+    final small = SmallInOne(w, windows);
+    all.add((view, small));
+    notifyListeners();
+    return small;
+  }
+}
+
+/// yfme's own window and the small ones beside it, for `runWidget`.
+class AllViews extends StatelessWidget {
+  const AllViews({super.key, required this.views, required this.main, required this.small});
+  final ViewsInOne views;
+  final Widget main;
+  final Widget Function(SmallInOne w) small;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: views,
+    builder: (_, _) => ViewCollection(
+      views: [
+        View(view: PlatformDispatcher.instance.implicitView!, child: main),
+        for (final (view, w) in views.all)
+          View(key: ValueKey(w.which), view: view, child: small(w)),
+      ],
+    ),
+  );
+}
+
+/// The windows of Windows, macOS and Linux. On the last two each small one has an engine of its own. The frame is handled from here.
 class SystemDeskWindows implements DeskWindows {
   /// Must be made before there is a second window, so that it finds yfme's own.
-  SystemDeskWindows() {
+  SystemDeskWindows({this.views}) {
     _main?.addListener((e) {
       if (e is WindowCloseRequestedEvent) {
         e.request.cancel();
@@ -109,6 +183,9 @@ class SystemDeskWindows implements DeskWindows {
     });
     _toMain.setMethodCallHandler(_asked).ignore();
   }
+
+  /// Only on Windows.
+  final ViewsInOne? views;
 
   final Window? _main =
       WindowManager.instance.getCurrent() ?? WindowManager.instance.getAll().firstOrNull;
@@ -134,12 +211,18 @@ class SystemDeskWindows implements DeskWindows {
       case 'hide':
         await hide(w);
       case 'peek':
-        (await _made[w])?.window.showInactive();
+        await _peek(w);
       case 'open':
-        await hide(w);
-        _wanted.add(args[1]);
+        await _open(w, args[1]);
     }
     return null;
+  }
+
+  Future<void> _peek(Small w) async => (await _made[w])?.window.showInactive();
+
+  Future<void> _open(Small w, String address) async {
+    await hide(w);
+    _wanted.add(address);
   }
 
   @override
@@ -154,10 +237,7 @@ class SystemDeskWindows implements DeskWindows {
     ]);
     try {
       final before = {for (final x in WindowManager.instance.getAll()) x.id};
-      _freeThread();
-      final engine = await WindowController.create(
-        WindowConfiguration(hiddenAtLaunch: true, arguments: w.name),
-      );
+      final (tell, inside) = await _page(w);
       Window? found;
       for (var i = 0; i < 40 && found == null; i++) {
         found = WindowManager.instance.getAll().where((x) => !before.contains(x.id)).firstOrNull;
@@ -187,11 +267,46 @@ class SystemDeskWindows implements DeskWindows {
           hide(w).ignore();
         }
       });
-      return _Made(engine, frame);
+      if (inside != null) _takeDrops(frame, inside);
+      return _Made(tell, frame);
     } on Object catch (e) {
       Log.error('windows: ${w.name}', e);
       return null;
     }
+  }
+
+  /// The page and the frame of it, hidden.
+  Future<(_Tell, SmallInOne?)> _page(Small w) async {
+    if (views case final views?) {
+      final small = await views.make(w, this);
+      return ((String what) async => small.came(what), small);
+    }
+    _freeThread();
+    final engine = await WindowController.create(
+      WindowConfiguration(hiddenAtLaunch: true, arguments: w.name),
+    );
+    return ((String what) => engine.invokeMethod<void>('shown', what), null);
+  }
+
+  final _drops = <native.DropTarget>[];
+
+  /// The plugin that takes drops knows only yfme's own window.
+  void _takeDrops(Window frame, SmallInOne inside) {
+    if (!native.DropTarget.isSupported()) return;
+    final target = native.DropTarget.create(frame);
+    if (target == null) return;
+    _drops.add(target..dropOperation = native.DragOperation.copy);
+    target.addListener((e) {
+      final at = Offset(e.position.x, e.position.y);
+      inside.drags.add(switch (e) {
+        native.DropTargetExitedEvent() => const DraggedAway(),
+        native.DropTargetDroppedEvent(:final filePaths, :final text) => DraggedIn([
+          ...filePaths,
+          if (filePaths.isEmpty && text != null && text.trim().isNotEmpty) text.trim(),
+        ]),
+        _ => DraggedOver(at),
+      });
+    });
   }
 
   @override
@@ -229,7 +344,7 @@ class SystemDeskWindows implements DeskWindows {
     // The first time its engine may need a moment before it listens.
     for (var i = 0; i < 40; i++) {
       try {
-        await m.engine.invokeMethod<void>('shown', what);
+        await m.tell(what);
         return;
       } on Object {
         if (what.isEmpty) return;

@@ -56,6 +56,12 @@ the spec's platform tables.
 - **Linux, several windows on X11:** the GDK GLX context of the window that was drawn last stays current on the thread, and `eglMakeCurrent` of the next
   Flutter engine is refused: "Failed to setup compositor shaders", and that window stays empty for good. `gdk_gl_context_clear_current()` right before
   `WindowController.create` is enough.
+- **Windows, serious:** Flutter 3.50 draws all engines of a program through one graphics state (ANGLE), and one engine that starts to draw takes it away
+  from another in the middle of its frame. With an engine for each small window yfme ended a few seconds after its start, on every machine tried
+  (`rx::StateManager11::updateState`, flutter/flutter issue 197347, open on 2026-12-23). So on Windows the small windows are more **views of one engine**:
+  `windows/runner/small_windows.cpp` makes them with `FlutterDesktopEngineCreateViewController`, which `flutter_windows.dll` exports but no public header names, and
+  `lib/app/run.dart` starts with `runWidget`. `desktop_drop` knows only the first view, so drops on a small window come from `nativeapi`. When Flutter is
+  updated: look first whether the function is still there; the build fails if not.
 - `media_kit` sends mpv's complaints as `error`, also ones that stop nothing (no sound device).
 - `connectivity_plus` on Linux throws where nobody can catch it when there is no system bus.
 - `Future<Map>.timeout(onTimeout: () {})` behind a `FutureOr<void>` throws a `TypeError` at run time only.

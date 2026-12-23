@@ -154,7 +154,7 @@ jobs:
           python3 tool/smoke.py $APP/MacOS/yfme $APP/Resources/bin/yfme --film $FILM --picture smoke-macos.png
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: smoke-macos, path: smoke-macos.png, if-no-files-found: ignore }
+        with: { name: smoke-macos, path: 'smoke-macos*.png', if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: yfme-macos.dmg }
 
@@ -165,7 +165,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge }
+        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - name: Package the saver
@@ -205,7 +205,7 @@ jobs:
           if (-not $p.WaitForExit(90000)) { $p.Kill($true) }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: smoke-windows, path: smoke-windows.png, if-no-files-found: ignore }
+        with: { name: smoke-windows, path: 'smoke-windows*.png', if-no-files-found: ignore }
       - name: Install and uninstall
         shell: pwsh
         run: |
@@ -266,7 +266,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN=1 out/yfme-linux-x86_64.AppImage --version
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: smoke-linux, path: smoke-linux.png, if-no-files-found: ignore }
+        with: { name: smoke-linux, path: 'smoke-linux*.png', if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: 'out/yfme-linux-*' }
 

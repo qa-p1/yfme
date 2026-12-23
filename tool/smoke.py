@@ -124,6 +124,21 @@ def smoke(app, cli, seconds, shot, film):
         json.loads(r.stdout)
         alive()
 
+        # The small windows, first alone and then over yfme's own, which goes on drawing below them.
+        for window in ("picker", "popup"):
+            if (r := ask("open", window)).returncode != 0:
+                raise Failed(f"The {window} did not open: {r.stderr.strip() or r.stdout.strip()}")
+            time.sleep(4)
+            alive()
+            if shot:
+                root, end_ = os.path.splitext(shot)
+                picture(f"{root}-{window}{end_}")
+            if (r := ask("send", f"{window} {TEXT}")).returncode != 0:
+                raise Failed(f"With the {window} open nothing goes in: {r.stderr.strip()}")
+            time.sleep(1)
+            alive()
+        print("The small windows open.")
+
         if film:
             save(film, ask, alive)
             print("A public video is saved.")

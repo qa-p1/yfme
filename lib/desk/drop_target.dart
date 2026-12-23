@@ -83,6 +83,29 @@ class DropArea extends ConsumerStatefulWidget {
   ConsumerState<DropArea> createState() => _DropAreaState();
 }
 
+/// What the system says about a drag over a window that `desktop_drop` does not know.
+sealed class Dragged {
+  const Dragged();
+}
+
+class DraggedOver extends Dragged {
+  const DraggedOver(this.at);
+  final Offset at;
+}
+
+class DraggedAway extends Dragged {
+  const DraggedAway();
+}
+
+/// It was let go. Files by their paths, or an address, or words.
+class DraggedIn extends Dragged {
+  const DraggedIn(this.what);
+  final List<String> what;
+}
+
+/// Null where `desktop_drop` tells it, which is in every window but the small ones of Windows.
+final draggedProvider = Provider<Stream<Dragged>?>((ref) => null);
+
 enum _Step { none, over, kept }
 
 class _DropAreaState extends ConsumerState<DropArea> {
@@ -101,11 +124,28 @@ class _DropAreaState extends ConsumerState<DropArea> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_key);
+    _drags = ref
+        .read(draggedProvider)
+        ?.listen(
+          (d) => switch (d) {
+            DraggedOver(:final at) => _over(at),
+            DraggedAway() => _exited(),
+            DraggedIn(:final what) => _done(what).ignore(),
+          },
+        );
+  }
+
+  StreamSubscription<Dragged>? _drags;
+
+  void _exited() {
+    _left = false;
+    if (_step == _Step.over) _hide();
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_key);
+    _drags?.cancel().ignore();
     _away?.cancel();
     super.dispose();
   }
@@ -138,7 +178,7 @@ class _DropAreaState extends ConsumerState<DropArea> {
     });
   }
 
-  Future<void> _done(DropDoneDetails d) async {
+  Future<void> _done(List<String> what) async {
     if (_own) return;
     if (_left) {
       _left = false;
@@ -146,12 +186,12 @@ class _DropAreaState extends ConsumerState<DropArea> {
     }
     final to = _to;
     final words = [
-      for (final f in d.files)
-        if (_address(f.path)) f.path,
+      for (final f in what)
+        if (_address(f) || !p.isAbsolute(f)) f,
     ];
     final paths = [
-      for (final f in d.files)
-        if (!_address(f.path) && f.path.isNotEmpty) f.path,
+      for (final f in what)
+        if (!_address(f) && p.isAbsolute(f)) f,
     ];
     if (words.isEmpty && paths.isEmpty) {
       showYfToast(context, 'yfme got nothing from that app. Copy it and paste it here.');
@@ -203,8 +243,9 @@ class _DropAreaState extends ConsumerState<DropArea> {
   @override
   Widget build(BuildContext context) {
     final can = ref.now((s) => s.me.computer && s.setUp);
+    final own = ref.watch(draggedProvider) != null;
     return DropTarget(
-      enable: can,
+      enable: can && !own,
       onDragEntered: (d) {
         _left = false;
         _over(d.globalPosition);
@@ -214,7 +255,10 @@ class _DropAreaState extends ConsumerState<DropArea> {
       onDragExited: (_) {
         if (_step == _Step.over) _hide();
       },
-      onDragDone: (d) => _done(d).ignore(),
+      onDragDone: (d) => _done([
+        for (final f in d.files)
+          if (f.path.isNotEmpty) f.path,
+      ]).ignore(),
       child: Stack(
         children: [
           widget.child,
