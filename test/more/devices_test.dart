@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 import 'package:yfme/app/app.dart';
 import 'package:yfme/core/core_api.dart';
+import 'package:yfme/more/clock_note.dart';
 import 'package:yfme/more/device.dart';
 import 'package:yfme/more/devices.dart';
 import 'package:yfme/ui/device_card.dart';
@@ -42,6 +43,38 @@ void main() {
       );
       await settle(t);
       await save(t, key, 'PCDevices-light');
+    });
+
+    test('which clock looks wrong', () {
+      Device d(String id, int minutes, {LinkWay way = LinkWay.nearby}) =>
+          Device(id: id, name: id.toUpperCase(), way: way, clock: minutes * 60000);
+      expect(sayClocks([d('a', 4), d('b', -5)]), isNull);
+      expect(sayClocks([d('a', 700, way: LinkWay.none)]), isNull, reason: 'nobody asked it now');
+      expect(
+        sayClocks([d('a', 12)]),
+        'The clock of A is 12 minutes ahead of this one. Look which of them is right.',
+      );
+      expect(
+        sayClocks([d('a', -180), d('b', 0)]),
+        'The clock of A looks wrong. It is 3 hours behind.',
+      );
+      expect(sayClocks([d('a', -180), d('b', 0)], only: 'b'), isNull);
+      expect(
+        sayClocks([d('a', 1440 * 365), d('b', 1440 * 365 + 1)]),
+        contains('this device looks wrong'),
+      );
+    });
+
+    testWidgets('a clock that is wrong is said on both pages', (t) async {
+      core.become(
+        (s) => s.copyWith(
+          devices: [for (final d in s.devices) d.id == 'pc' ? d.copyWith(clock: 20 * 60000) : d],
+        ),
+      );
+      await pumpScreen(t, const DevicesPage(), core: core);
+      expect(find.textContaining('looks wrong'), findsOneWidget);
+      await pumpScreen(t, const DevicePage(device: 'pc'), core: core);
+      expect(find.textContaining('20 minutes ahead'), findsOneWidget);
     });
 
     testWidgets('small and large', (t) async {
