@@ -7,6 +7,7 @@ import '../core/live.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
 import '../ui/when_field.dart';
+import '../ui/when_text.dart';
 import 'at.dart';
 import 'at_do.dart';
 
@@ -60,10 +61,15 @@ class _AtStripState extends ConsumerState<AtStrip> {
         final u = _when;
         if (rest.isEmpty) return 'Write what and when, or drop it to be asked';
         if (u == null) return ' ';
-        if (u.at == null) return 'Asks you when';
+        if (u.at == null) {
+          final there = readPlace(rest, sure: true);
+          return there == null
+              ? 'Asks you when'
+              : placeText(Place(lat: 0, lon: 0, name: there.name, leaving: there.leaving));
+        }
         return u.text.trim().isEmpty
-            ? '${sayWhen(u.at!)}. Write what, too'
-            : '${sayWhen(u.at!)}${u.every == null ? '' : ', again and again'}';
+            ? '${whenText(u.at!)}. Write what, too'
+            : '${whenText(u.at!)}${u.every == null ? '' : '. ${everyText(u.every)}'}';
       case At.place:
         return rest.isEmpty
             ? 'Write a name, or drop it to be asked'

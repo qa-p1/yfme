@@ -146,6 +146,7 @@
     "lock_after": 60,
     "look": "system",
     "low_battery": 20,
+    "maps": null,
     "meaning": false,
     "old_devices": [],
     "pause_low_battery": true,

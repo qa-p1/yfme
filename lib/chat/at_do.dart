@@ -15,8 +15,8 @@ import '../system/spot_sheet.dart';
 import '../system/way_there.dart';
 import '../system/wifi_sheet.dart';
 import '../ui/explain.dart';
-import '../ui/say.dart';
 import '../ui/when_field.dart';
+import '../ui/when_text.dart';
 import 'at.dart';
 import 'drop_ways.dart';
 
@@ -61,7 +61,7 @@ Future<bool> doAt(BuildContext context, WidgetRef ref, AtCall call) async {
           ),
         );
         if (id == null || !context.mounted) return id != null;
-        showYfToast(context, 'It rings ${_inside(sayWhen(at))}');
+        showYfToast(context, 'It rings ${_inside(whenText(at))}');
         await askToRing(
           ref,
           explain: () => explain(
@@ -219,4 +219,4 @@ Future<MapSpot?> keptPlace(CoreApi core, String name) async {
 }
 
 String _capital(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-String _inside(String s) => s.startsWith('Today') ? 't${s.substring(1)}' : s;
+String _inside(String s) => s.startsWith(RegExp('Today|Tomorrow')) ? 't${s.substring(1)}' : s;

@@ -480,6 +480,17 @@ void main() {
     );
   });
 
+  testWidgets('an empty note says what goes where, until something is written', (t) async {
+    await pumpScreen(t, const Pushed(NotePage()), core: core, overrides: stand());
+    expect(find.text('Title'), findsOneWidget);
+    expect(find.text('Write'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, 'Bread');
+    await settle(t);
+    expect(find.text('Write'), findsNothing);
+    expect(find.text('Title'), findsOneWidget);
+    await everywhere(t, () => const NotePage(), overrides: stand());
+  });
+
   testWidgets('a new checklist begins with a line and is kept as a list', (t) async {
     await pumpScreen(t, const Pushed(NotePage(list: true)), core: core, overrides: stand());
     await t.enterText(find.byType(TextField).last, 'Tent');
