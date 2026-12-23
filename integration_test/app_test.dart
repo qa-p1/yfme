@@ -39,6 +39,7 @@ void main() {
       ..physicalSize = const Size(1280, 800)
       ..devicePixelRatio = 1;
     addTearDown(t.view.reset);
+    addTearDown(endCore);
     return RealApp(t, Directory(p.join(top.path, 'chat')));
   }
 
@@ -51,6 +52,9 @@ void main() {
 
   testWidgets('from the first start to a chat that stays', (t) async {
     final app = make(t);
+    // The system's own keyboard is in use here. It takes no second text for a field that was emptied by the page.
+    void pin(String digits) =>
+        t.widget<TextField>(find.byType(TextField).last).controller!.text = digits;
     await app.start();
     await app.tapText('Start');
     await app.see('Drop your first thing');
@@ -85,9 +89,9 @@ void main() {
     // Hiding, with a PIN of its own.
     await app.go('/hidden');
     await app.tapText('Choose a PIN');
-    await t.enterText(find.byType(TextField).last, '2468');
+    pin('2468');
     await app.tapText('Go on');
-    await t.enterText(find.byType(TextField).last, '2468');
+    pin('2468');
     await app.tapText('Use this PIN');
     await app.until(() => app.core.now.lock.pin, 'the PIN is set');
     final secret = (await app.core.find('stone')).words.single.thing.id;
@@ -106,10 +110,10 @@ void main() {
     expect(app.core.now.counts.reminders, 1);
     expect(app.core.now.lock.open, isFalse);
     await app.go('/hidden');
-    await t.enterText(find.byType(TextField).first, '1111');
+    pin('1111');
     await app.tapText('Unlock');
     expect(app.core.now.lock.open, isFalse);
-    await t.enterText(find.byType(TextField).first, '2468');
+    pin('2468');
     await app.tapText('Unlock');
     await app.see('under the stone');
     await app.stop();

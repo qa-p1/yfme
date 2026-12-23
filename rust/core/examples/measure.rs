@@ -3,6 +3,7 @@
 //! 100,000 made-up things. `dart run tool/measure.dart` calls it and shows the numbers beside their targets.
 //!
 //! `cargo run --release -p yfme_core --example measure -- [things] [megabytes]` writes one JSON object.
+//! `… -- fill <folder> <things>` only makes such a chat.
 use serde_json::{json, Map, Value};
 use std::io::{Read, Write};
 use std::path::Path;
@@ -117,6 +118,14 @@ fn plain(from: &Path, to: &Path) -> f64 {
 
 #[tokio::main]
 async fn main() {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    if let [what, dir, n] = &words[..] {
+        assert_eq!(what, "fill");
+        let e = Engine::start(config(Path::new(dir), "Desk PC")).await.unwrap();
+        fill(&e, n.parse().unwrap());
+        e.stop().await;
+        return;
+    }
     let mut args = std::env::args().skip(1).map(|a| a.parse::<usize>().unwrap());
     let (things, megabytes) = (args.next().unwrap_or(100_000), args.next().unwrap_or(1024));
     let mut out = Map::new();

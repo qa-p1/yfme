@@ -59,19 +59,32 @@ Future<void> main(List<String> args) async {
 }
 
 Future<Map<String, Object?>> _core(String things, String megabytes) async {
-  final r = await Process.run(
-    'cargo',
-    [
-      ...['run', '--release', '--quiet', '--manifest-path', 'rust/Cargo.toml', '-p', 'yfme_core'],
-      ...['--example', 'measure', '--', things, megabytes],
-    ],
-    environment: {'YFME_OFFLINE': '1'},
-  );
+  final r = await _example([things, megabytes]);
   return _last('${r.stdout}', r, (l) => l);
 }
 
 /// In profile mode, because debug mode is many times slower than what people get.
 Future<Map<String, Object?>> _app(String things) async {
+  final chat = Directory.systemTemp.createTempSync('yfme measure');
+  try {
+    final made = await _example(['fill', chat.path, things]);
+    if (made.exitCode != 0) return _last('', made, (l) => l);
+    return await _scroll(chat.path);
+  } finally {
+    chat.deleteSync(recursive: true);
+  }
+}
+
+Future<ProcessResult> _example(List<String> words) => Process.run(
+  'cargo',
+  [
+    ...['run', '--release', '--quiet', '--manifest-path', 'rust/Cargo.toml', '-p', 'yfme_core'],
+    ...['--example', 'measure', '--', ...words],
+  ],
+  environment: {'YFME_OFFLINE': '1'},
+);
+
+Future<Map<String, Object?>> _scroll(String chat) async {
   final r = await Process.run('flutter', [
     ...['drive', '--profile', '-d', Platform.operatingSystem],
     ...[
@@ -80,7 +93,7 @@ Future<Map<String, Object?>> _app(String things) async {
       '--target',
       'integration_test/scroll_test.dart',
     ],
-    '--dart-define=THINGS=$things',
+    '--dart-define=CHAT=$chat',
   ], runInShell: Platform.isWindows);
   const mark = 'MEASURED ';
   return _last(
@@ -94,6 +107,5 @@ Map<String, Object?> _last(String out, ProcessResult r, String Function(String) 
   for (final l in const LineSplitter().convert(out).reversed.map(json)) {
     if (l.startsWith('{')) return jsonDecode(l) as Map<String, Object?>;
   }
-  stderr.writeln('It gave no numbers (exit code ${r.exitCode}).\n${r.stderr}');
-  exit(2);
+  throw StateError('It gave no numbers (exit code ${r.exitCode}).\n${r.stderr}');
 }

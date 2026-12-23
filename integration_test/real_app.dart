@@ -13,6 +13,9 @@ import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/real_core.dart';
 import 'package:yfme/src/rust/api.dart' as rust;
 
+/// Ends the core of this process, if one runs.
+void endCore() => rust.stop();
+
 class RealApp {
   RealApp(this.t, this.dir, {this.name = 'Desk PC'});
 
@@ -23,7 +26,10 @@ class RealApp {
   int _starts = 0;
 
   /// Starts it as `main` does, only with this folder and without the windows and the tray of a computer.
-  Future<void> start({Future<AppServices> Function(CoreApi core)? services}) async {
+  Future<void> start({
+    Future<AppServices> Function(CoreApi core)? services,
+    bool settle = true,
+  }) async {
     await t.pumpWidget(
       Start(
         key: ValueKey(_starts++),
@@ -41,7 +47,7 @@ class RealApp {
       ),
     );
     await until(() => find.byType(Yfme).evaluate().isNotEmpty, 'the core starts');
-    await rest();
+    if (settle) await rest();
   }
 
   /// Ends the core, as quitting does.
