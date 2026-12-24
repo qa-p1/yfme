@@ -151,6 +151,7 @@ jobs:
         run: |
           flutter build macos --release
           APP=build/macos/Build/Products/Release/yfme.app
+          [ -s "$APP/Contents/Frameworks/App.framework/Resources/flutter_assets/assets/icon/tray_template.png" ] || { echo "tray_template.png not found in $APP"; exit 1; }
           mkdir -p "$APP/Contents/Resources/bin"
           # For Macs with Apple's own chip and with Intel's, like the app itself.
           (cd rust && cargo build --release -p yfme --target aarch64-apple-darwin --target x86_64-apple-darwin)
@@ -190,6 +191,7 @@ jobs:
       - name: Build
         run: |
           flutter build windows --release
+          [ -s "build/windows/x64/runner/Release/data/flutter_assets/assets/icon/tray.ico" ] || { echo "tray.ico not found in Windows build"; exit 1; }
           (cd rust && cargo build --release -p yfme)
           mkdir -p build/windows/x64/runner/Release/bin
           cp rust/target/release/yfme.exe build/windows/x64/runner/Release/bin/
@@ -262,6 +264,7 @@ jobs:
           flutter build linux --release
           (cd rust && cargo build --release -p yfme)
           B=build/linux/x64/release/bundle
+          [ -s "$B/data/flutter_assets/assets/icon/tray.png" ] || { echo "tray.png not found in Linux bundle"; exit 1; }
           mkdir -p $B/bin && cp rust/target/release/yfme $B/bin/
           dart run tool/fetch_tools.dart $B/bin
       - name: Packages

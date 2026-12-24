@@ -79,5 +79,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/icon.png
+    - assets/icon/tray.png
+    - assets/icon/tray.ico
+    - assets/icon/tray_template.png
     - assets/models/
     - assets/about/

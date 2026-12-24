@@ -20,15 +20,21 @@ class SystemTray implements Tray {
       if (!t.TrayManager.instance.isSupported()) return false;
       final icon = _icon ??= t.TrayIcon.create();
       if (icon == null) return false;
-      icon.icon = t.ImageAsset.fromAsset(
-        Platform.isWindows
-            ? 'assets/icon/tray.ico'
-            : Platform.isMacOS
-            ? 'assets/icon/tray_template.png'
-            : 'assets/icon/tray.png',
-      );
+      final path = Platform.isWindows
+          ? 'assets/icon/tray.ico'
+          : Platform.isMacOS
+          ? 'assets/icon/tray_template.png'
+          : 'assets/icon/tray.png';
+      var picture = t.ImageAsset.fromAsset(path);
+      var template = Platform.isMacOS;
+      if (picture == null) {
+        Log.warn('tray icon missing, falling back to app icon');
+        picture = t.ImageAsset.fromAsset('assets/icon/icon.png');
+        template = false;
+      }
+      icon.icon = picture;
       icon
-        ..isIconTemplate = Platform.isMacOS
+        ..isIconTemplate = template
         ..setTooltip(_tip);
       final m = t.Menu.create();
       if (m == null) return false;

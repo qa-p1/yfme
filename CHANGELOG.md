@@ -17,3 +17,4 @@ The first yfme: one chat with yourself, on Android, iPhone, iPad, Windows, macOS
 - Notes, drawings, photos, videos and PDFs can be changed in yfme.
 - A thing for a friend, with a link that works once.
 - A program for the command line, `yfme`, on every computer.
+- **Tray:** yfme's icon is there on Windows, Mac and Linux.
