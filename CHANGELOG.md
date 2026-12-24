@@ -1,4 +1,6 @@
-# What changed
+# Changelog
+
+What changed in each version of yfme, newest first.
 
 ## 1.0.0
 

@@ -15,13 +15,11 @@ install -D yfme/yfme ~/.local/bin/yfme
 
 The app brings the same program along on every computer:
 
-| | Where it is |
-|---|---|
-| Linux, the .deb | `yfme` in any terminal |
-| Linux, the AppImage | the AppImage itself, like `./yfme-linux-x86_64.AppImage home` |
-| Linux, the .tar.gz | `bin/yfme` in its folder |
-| Windows | `yfme` in a new terminal, or `%LOCALAPPDATA%\Programs\yfme\bin\yfme.exe` |
-| macOS | `/Applications/yfme.app/Contents/Resources/bin/yfme` |
+- **Linux, the .deb**: `yfme` in any terminal.
+- **Linux, the AppImage**: the AppImage itself, like `./yfme-linux-x86_64.AppImage home`.
+- **Linux, the .tar.gz**: `bin/yfme` in its folder.
+- **Windows**: `yfme` in a new terminal, or `%LOCALAPPDATA%\Programs\yfme\bin\yfme.exe`.
+- **macOS**: `/Applications/yfme.app/Contents/Resources/bin/yfme`.
 
 One folder with a chat belongs to one yfme at a time. While the app runs, `yfme home` says that yfme is there already.
 

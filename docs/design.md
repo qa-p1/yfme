@@ -29,20 +29,26 @@ MaterialApp.router(
 
 Always `context.yf.<name>`, never a literal.
 
-| Name | Light | Dark | For |
-|---|---|---|---|
-| `bg` | `#F2E9F3` | `#150A18` | Page |
-| `surface` | `#FFFFFF` | `#211226` | Card |
-| `raised` | `#F9F3FA` | `#2F1C35` | A field or tile inside a card |
-| `ink` | `#240F29` | `#F7EAF9` | Text |
-| `inkSoft` | `#65506B` | `#C5ADCB` | Second line of text |
-| `inkFaint` | `#A08BA6` | `#80688A` | Decoration only, never text |
-| `line` | `#E3D3E6` | `#452C4D` | Lines, tracks |
-| `accent` | `#9C2BB0` | `#E79BF5` | The one loud button, what is on |
-| `onAccent` | `#FFFFFF` | `#2A0A31` | On top of accent |
-| `accentSoft` | `#F5DAF9` | `#55245F` | Soft fill, badges |
-| `accentText` | `#7B1C8C` | `#F3C2FB` | Accent-coloured text |
-| `warn` / `warnSoft` | `#B92E1A` / `#FBE0DB` | `#FF8A78` / `#43211F` | Recording, remove, failed |
+### Surfaces and lines
+
+- `bg`: light `#F2E9F3`, dark `#150A18`. Page.
+- `surface`: light `#FFFFFF`, dark `#211226`. Card.
+- `raised`: light `#F9F3FA`, dark `#2F1C35`. A field or tile inside a card.
+- `line`: light `#E3D3E6`, dark `#452C4D`. Lines, tracks.
+
+### Text
+
+- `ink`: light `#240F29`, dark `#F7EAF9`. Text.
+- `inkSoft`: light `#65506B`, dark `#C5ADCB`. Second line of text.
+- `inkFaint`: light `#A08BA6`, dark `#80688A`. Decoration only, never text.
+
+### Accent and warning
+
+- `accent`: light `#9C2BB0`, dark `#E79BF5`. The one loud button, what is on.
+- `onAccent`: light `#FFFFFF`, dark `#2A0A31`. On top of accent.
+- `accentSoft`: light `#F5DAF9`, dark `#55245F`. Soft fill, badges.
+- `accentText`: light `#7B1C8C`, dark `#F3C2FB`. Accent-coloured text.
+- `warn` / `warnSoft`: light `#B92E1A` / `#FBE0DB`, dark `#FF8A78` / `#43211F`. Recording, remove, failed.
 
 Collections use `YfSwatch`: `cobalt`, `night`, `sun`, `brick`, `pine`, `plum`, `apricot`, `mist`, each with `.color` and `.on`
 for what sits on it. Pictures and videos bring their own colour; the page around them stays quiet.
@@ -67,14 +73,12 @@ the app shows the sidebar.
 
 ## Page patterns
 
-| Pattern | Screens | Build with |
-|---|---|---|
-| The chat | Chat, Kinds, First, PCChat, PCPopup, Tablet | `ThingList` and `DropBox` from `lib/ui` |
-| Normal page | most | `YfPage(title:, actions:, bottom:, children:)` |
-| Page over a picture | Reel, Photo, Scan, Edit | full-screen `Stack`, `YfPill(onPicture: true)`, `YfIconButton(filled: true)` |
-| Over another app | Share, PCPicker, PCPopup | its own small window or activity, nothing behind it |
-| Computer page | all other PC screens | `YfShell(items:, footer:)` with the page inside |
-| Sheet | Drop, Hold, small settings | `showYfSheet` |
+- **The chat** (Chat, Kinds, First, PCChat, PCPopup, Tablet): `ThingList` and `DropBox` from `lib/ui`.
+- **Normal page** (most): `YfPage(title:, actions:, bottom:, children:)`.
+- **Page over a picture** (Reel, Photo, Scan, Edit): full-screen `Stack`, `YfPill(onPicture: true)`, `YfIconButton(filled: true)`.
+- **Over another app** (Share, PCPicker, PCPopup): its own small window or activity, nothing behind it.
+- **Computer page** (all other PC screens): `YfShell(items:, footer:)` with the page inside.
+- **Sheet** (Drop, Hold, small settings): `showYfSheet`.
 
 Computer pages use the same cards in 2 or 3 columns. Below 860 wide they become the phone layout.
 

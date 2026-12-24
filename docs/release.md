@@ -16,15 +16,13 @@ Nobody counts what you do. yfme connects to your own devices, and to these: the 
 
 ## Install it
 
-| Your device | Take | Then |
-|---|---|---|
-| Android 7 or later | `yfme-android-arm64.apk` | Open it and allow your browser to install apps. If it does not fit your phone, take `yfme-android-universal.apk`. |
-| iPhone, iPad, iOS 15 or later | `altstore.json` or `yfme-ios-unsigned.ipa` | See below. |
-| Windows 11, or Windows 10 with its last update (22H2) | `yfme-windows-setup.exe` | Windows does not know yfme and warns. Press More info, then Run anyway. Without installing: `yfme-windows-x64.zip`. |
-| macOS 13 or later | `yfme-macos.dmg` | Drag yfme into Applications and open it. macOS refuses the first time: System Settings, Privacy and Security, Open Anyway. |
-| Debian 12, Ubuntu 22.04, Mint 21, or later | `yfme-linux-amd64.deb` | `sudo apt install ./yfme-linux-amd64.deb` |
-| Other Linux as new as those | `yfme-linux-x86_64.AppImage` | Allow it to run and open it. It needs mpv and WebKitGTK from your system, and says so when they are missing. To unpack yourself: `yfme-linux-x64.tar.gz`. |
-| A Linux machine without a screen | `yfme-cli-linux-x64.tar.gz`, `yfme-cli-linux-arm64.tar.gz` | Run `yfme home`, and scan the code it shows. More in the README inside. |
+- **Android 7 or later:** `yfme-android-arm64.apk`. Open it and allow your browser to install apps. If it does not fit your phone, take `yfme-android-universal.apk`.
+- **iPhone, iPad, iOS 15 or later:** `altstore.json` or `yfme-ios-unsigned.ipa`. See below.
+- **Windows 11, or Windows 10 with its last update (22H2):** `yfme-windows-setup.exe`. Windows does not know yfme and warns. Press More info, then Run anyway. Without installing: `yfme-windows-x64.zip`.
+- **macOS 13 or later:** `yfme-macos.dmg`. Drag yfme into Applications and open it. macOS refuses the first time: System Settings, Privacy and Security, Open Anyway.
+- **Debian 12, Ubuntu 22.04, Mint 21, or later:** `yfme-linux-amd64.deb`. Install it with `sudo apt install ./yfme-linux-amd64.deb`.
+- **Other Linux as new as those:** `yfme-linux-x86_64.AppImage`. Allow it to run and open it. It needs mpv and WebKitGTK from your system, and says so when they are missing. To unpack yourself: `yfme-linux-x64.tar.gz`.
+- **A Linux machine without a screen:** `yfme-cli-linux-x64.tar.gz`, `yfme-cli-linux-arm64.tar.gz`. Run `yfme home`, and scan the code it shows. More in the README inside.
 
 The apps for Windows and Linux are for 64-bit Intel and AMD processors. For ARM, like a Raspberry Pi, there is the program without a window.
 

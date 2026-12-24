@@ -1,7 +1,7 @@
 # Findings
 
 What real machines and libraries did, with the date, system version and steps. Facts here win over
-the spec's platform tables.
+the spec's platform lists.
 
 ## Already checked
 

@@ -6,55 +6,73 @@ only a real machine can show stands in `device-tests.md`.
 
 How gaps were looked for: every command of `commands.rs`, every question of `ask`, every event and every setting, and where in `lib/` it is used.
 
-| Bullet | Where | Verdict |
-|---|---|---|
-| **L1** log, `things`, versions, cloning | `log.rs`, `thing.rs`, `query.rs`, `files.rs`, `versions.rs` | whole |
-| L1 wrong clocks: later than all seen, future things | `log.rs` (`FUTURE`), `engine.rs` | whole |
-| L1 clocks over 5 minutes apart are said in Devices | `node.rs` `ahead`; `more/clock_note.dart` on both pages | **built now**: the core knew it, no page said it |
-| L1 disk full, no rights, crash 200 times | `files.rs`, `set_problem`, `tests/log.rs` | whole |
-| **L2** questions, chat's key, joining, `gone`, `nudge` | `node.rs`, `pair.rs` | whole |
-| L2 nearby, multicast lock, own relay, limits | `near.rs`, `nearby.dart`, `node.rs` (`STREAMS`, `MAX`, `PAIRING`) | whole |
-| **L3** order, limits, freeing, folders, pauses | `keep.rs`, `folder.rs`, `moves.rs`; `transfers.dart`, `storage.dart` | whole |
-| **L4** one core, `serve.rs` | `api.rs`, `serve.rs`, `boot.dart` | whole |
-| **L5** command line, Home device | `rust/cli`, `local.rs`, `docs/home.md` (systemd, launchd, schtasks, relay) | whole |
-| **L6** service, start with the phone, catching up, mobile data | `background.dart`, `in_background.dart`, `Notices.kt`, `AppDelegate.swift`, `around.dart` | whole; a night on a phone is for a real one |
-| **A1** paste, drag, right-click, `ShareActivity`, share sheet | `share_in.dart`, `computer.dart`, `Incoming.kt`, `ShareExtension` | whole |
-| **A2** groups, sizes, captions, sites, updates and going back | `lib/saver`, `rust/saver`, `python`, `updates.dart` | whole |
-| **A3** pages, 60 pictures of 10 MB, notes, live page | `page.rs`, `link.dart` | whole |
-| **A4** history, ignored apps, secrets, picker, shortcuts, order | `clip/`, `desk/picker.dart`, `settings_computer.dart` | whole |
-| A4 macOS permission to paste, with a button | `may_paste` in `clip/system.rs`, `settings_computer.dart` | **built now**: the picker only said "Press Command V", and nothing ever asked the Mac |
-| **A5** tile, bubble, keyboards, paste button, codes | `ClipActivity`, `Bubble`, `PasteTile`, `YfmeKeyboard`, `Codes.kt`, `PasteOffer.swift` | whole |
-| **A6** voice, scan, screen recording, screenshot, place, contact | `recorder.dart`, `scan.dart`, `screen_recorder.dart`, `shot.dart`, `drop_ways.dart` | whole |
-| A6 a photo of an iPhone among the pages of a scan | `plain_picture.dart` | **built now**: a HEIC could not be opened |
-| **A7** watched folders, camera roll | `watch.rs`, `camera_roll.dart`, `watched.dart` | whole |
-| **W1** `ocrs`, turning, PDFs, taking over, asking another | `jobs/words.rs`, `jobs/mod.rs` | whole |
-| W1 the system is asked as well | `to_read` in `jobs/mod.rs`, `words_asked.dart`, `Words.swift`, `words.cpp` | **built now**; Swift and C++ are compiled by CI first |
-| **W2** models, silence, repeats | `models.rs`, `speech.rs`; Settings | whole |
-| **W3** `when`, `facts`, `sum` | `time.rs`, `facts.rs`, `sums.rs` | whole |
-| W3 currencies with the rates of the day | `tools.rs` `want_rates`, `live.dart` | **built now**: the first sum on its page never got its answer, nothing heard `rates` |
-| **W4** find, filters as chips, searches remembered | `query.rs`, `find/search.dart` | whole |
-| **W5** meaning, pictures, "Might fit too" | `jobs/meaning.rs` | whole |
-| W5 "Put new recipes here", a suggestion until 3 were accepted | `sort_in` and `fits` in `jobs/mod.rs`, `collection_fits.dart` | **built now**: the switch did nothing |
-| W5 what is in a HEIC photo | `file_for` | **built now**: its small picture is looked at |
-| **R1** planning, `using`, 60 s, exact times, snooze, repeats | `remind.rs`, `notify.dart`, `bell.dart` | whole |
-| **R2** places, nearest 20, map kept offline | `Places.kt`, `Places.swift`, `map_tiles.dart` | whole |
-| **R3** to do, for later, old things (60 days) | `remind.rs`, `remember.dart` | whole |
-| **T1** picture and PDF tools | `image_tools.rs`, `pdf_tools.rs`, `lib/thing/edit` | whole |
-| T1 HEIC in, where the system or `ffmpeg` reads it | `plain_picture.dart` in Edit, Draw, To PDF, Scan | **built now**: an iPhone photo could not be edited |
-| T1 no location in pictures to a friend | `gift.rs`, `without_place` | **built now** for HEIC and AVIF; JPEG, PNG and WebP were there |
-| **T2** videos | `video_tools.dart`, `films_*` | whole |
-| **T3** translate | `translate.rs`, `TranslateSheet` | whole |
-| **T4** near, far, zip while sending | `gift.rs`, `friend.dart`, `site/` | whole |
-| **T5** every `when` and `then`, once, Try it | `rules.rs`, `rule_text.dart` | whole |
-| T5 what came of printing for another device | `events.dart` | **built now**: nothing heard `do_print` |
-| T5 the command `print` | `hold.dart`, on computers | **built now**: no page sent it |
-| **T6** plugins, limits, two examples | `plugins/`, `examples/plugins` | whole |
-| **P1** lock, hidden, blur | `seal.rs`, `hidden.rs`, `lock.dart`, `Yfme.kt`, `Phone.swift` | whole |
-| **P2** 30 days, `until`, versions, comparing | `log.rs` `blank`, `versions.rs`, `history.dart` | whole |
-| **P3** making, checking, restoring | `backup.rs`, `lib/more/backup*.dart` | whole |
-| P3 a note after 14 days; one copy, said once after a week | `backup_note`, `chat/backup_note.dart` | **built now**: `backup_seen` was written and never read |
-| **P4** bring in, undo, take out | `bring.rs`, `take_out.rs` | whole |
-| Architecture: event `reminder_due` | nothing raised it: notifications are planned ahead | taken out |
+## L: log, link and files
+
+- **L1** log, `things`, versions, cloning: whole. Where: `log.rs`, `thing.rs`, `query.rs`, `files.rs`, `versions.rs`.
+- L1 wrong clocks: later than all seen, future things: whole. Where: `log.rs` (`FUTURE`), `engine.rs`.
+- L1 clocks over 5 minutes apart are said in Devices: **built now**: the core knew it, no page said it. Where: `node.rs` `ahead`; `more/clock_note.dart` on both pages.
+- L1 disk full, no rights, crash 200 times: whole. Where: `files.rs`, `set_problem`, `tests/log.rs`.
+- **L2** questions, chat's key, joining, `gone`, `nudge`: whole. Where: `node.rs`, `pair.rs`.
+- L2 nearby, multicast lock, own relay, limits: whole. Where: `near.rs`, `nearby.dart`, `node.rs` (`STREAMS`, `MAX`, `PAIRING`).
+- **L3** order, limits, freeing, folders, pauses: whole. Where: `keep.rs`, `folder.rs`, `moves.rs`; `transfers.dart`, `storage.dart`.
+- **L4** one core, `serve.rs`: whole. Where: `api.rs`, `serve.rs`, `boot.dart`.
+- **L5** command line, Home device: whole. Where: `rust/cli`, `local.rs`, `docs/home.md` (systemd, launchd, schtasks, relay).
+- **L6** service, start with the phone, catching up, mobile data: whole; a night on a phone is for a real one. Where: `background.dart`, `in_background.dart`, `Notices.kt`, `AppDelegate.swift`, `around.dart`.
+
+## A: everything that arrives
+
+- **A1** paste, drag, right-click, `ShareActivity`, share sheet: whole. Where: `share_in.dart`, `computer.dart`, `Incoming.kt`, `ShareExtension`.
+- **A2** groups, sizes, captions, sites, updates and going back: whole. Where: `lib/saver`, `rust/saver`, `python`, `updates.dart`.
+- **A3** pages, 60 pictures of 10 MB, notes, live page: whole. Where: `page.rs`, `link.dart`.
+- **A4** history, ignored apps, secrets, picker, shortcuts, order: whole. Where: `clip/`, `desk/picker.dart`, `settings_computer.dart`.
+- A4 macOS permission to paste, with a button: **built now**: the picker only said "Press Command V", and nothing ever asked the Mac. Where: `may_paste` in `clip/system.rs`, `settings_computer.dart`.
+- **A5** tile, bubble, keyboards, paste button, codes: whole. Where: `ClipActivity`, `Bubble`, `PasteTile`, `YfmeKeyboard`, `Codes.kt`, `PasteOffer.swift`.
+- **A6** voice, scan, screen recording, screenshot, place, contact: whole. Where: `recorder.dart`, `scan.dart`, `screen_recorder.dart`, `shot.dart`, `drop_ways.dart`.
+- A6 a photo of an iPhone among the pages of a scan: **built now**: a HEIC could not be opened. Where: `plain_picture.dart`.
+- **A7** watched folders, camera roll: whole. Where: `watch.rs`, `camera_roll.dart`, `watched.dart`.
+
+## W: words and finding
+
+- **W1** `ocrs`, turning, PDFs, taking over, asking another: whole. Where: `jobs/words.rs`, `jobs/mod.rs`.
+- W1 the system is asked as well: **built now**; Swift and C++ are compiled by CI first. Where: `to_read` in `jobs/mod.rs`, `words_asked.dart`, `Words.swift`, `words.cpp`.
+- **W2** models, silence, repeats: whole. Where: `models.rs`, `speech.rs`; Settings.
+- **W3** `when`, `facts`, `sum`: whole. Where: `time.rs`, `facts.rs`, `sums.rs`.
+- W3 currencies with the rates of the day: **built now**: the first sum on its page never got its answer, nothing heard `rates`. Where: `tools.rs` `want_rates`, `live.dart`.
+- **W4** find, filters as chips, searches remembered: whole. Where: `query.rs`, `find/search.dart`.
+- **W5** meaning, pictures, "Might fit too": whole. Where: `jobs/meaning.rs`.
+- W5 "Put new recipes here", a suggestion until 3 were accepted: **built now**: the switch did nothing. Where: `sort_in` and `fits` in `jobs/mod.rs`, `collection_fits.dart`.
+- W5 what is in a HEIC photo: **built now**: its small picture is looked at. Where: `file_for`.
+
+## R: remember
+
+- **R1** planning, `using`, 60 s, exact times, snooze, repeats: whole. Where: `remind.rs`, `notify.dart`, `bell.dart`.
+- **R2** places, nearest 20, map kept offline: whole. Where: `Places.kt`, `Places.swift`, `map_tiles.dart`.
+- **R3** to do, for later, old things (60 days): whole. Where: `remind.rs`, `remember.dart`.
+
+## T: doing things
+
+- **T1** picture and PDF tools: whole. Where: `image_tools.rs`, `pdf_tools.rs`, `lib/thing/edit`.
+- T1 HEIC in, where the system or `ffmpeg` reads it: **built now**: an iPhone photo could not be edited. Where: `plain_picture.dart` in Edit, Draw, To PDF, Scan.
+- T1 no location in pictures to a friend: **built now** for HEIC and AVIF; JPEG, PNG and WebP were there. Where: `gift.rs`, `without_place`.
+- **T2** videos: whole. Where: `video_tools.dart`, `films_*`.
+- **T3** translate: whole. Where: `translate.rs`, `TranslateSheet`.
+- **T4** near, far, zip while sending: whole. Where: `gift.rs`, `friend.dart`, `site/`.
+- **T5** every `when` and `then`, once, Try it: whole. Where: `rules.rs`, `rule_text.dart`.
+- T5 what came of printing for another device: **built now**: nothing heard `do_print`. Where: `events.dart`.
+- T5 the command `print`: **built now**: no page sent it. Where: `hold.dart`, on computers.
+- **T6** plugins, limits, two examples: whole. Where: `plugins/`, `examples/plugins`.
+
+## P: private and safe
+
+- **P1** lock, hidden, blur: whole. Where: `seal.rs`, `hidden.rs`, `lock.dart`, `Yfme.kt`, `Phone.swift`.
+- **P2** 30 days, `until`, versions, comparing: whole. Where: `log.rs` `blank`, `versions.rs`, `history.dart`.
+- **P3** making, checking, restoring: whole. Where: `backup.rs`, `lib/more/backup*.dart`.
+- P3 a note after 14 days; one copy, said once after a week: **built now**: `backup_seen` was written and never read. Where: `backup_note`, `chat/backup_note.dart`.
+- **P4** bring in, undo, take out: whole. Where: `bring.rs`, `take_out.rs`.
+
+## Architecture
+
+- Event `reminder_due`: taken out. Nothing raised it: notifications are planned ahead.
 
 **Used by no page, and left:** the questions `suits`, `days_left` and `picture_size`. They answer rightly, and the pages know it another way.
 

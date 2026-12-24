@@ -41,7 +41,7 @@ Each needs a test in the task named.
 
 ---
 
-# F: foundation
+## F: foundation
 
 ### [x] F1: Project, checks and builds
 
@@ -115,7 +115,7 @@ small windows `/popup` and `/picker`. From 860 wide, pages show inside `YfShell`
 
 ---
 
-# L: log, link and files
+## L: log, link and files
 
 ### [x] L1: The log and the files, whole
 
@@ -206,7 +206,7 @@ a wrong token gets nothing; two cores on one folder: the second gets `locked`.
 
 ---
 
-# A: everything that arrives
+## A: everything that arrives
 
 ### [x] A1: Drop, paste and share
 
@@ -288,7 +288,7 @@ On CI machines: a real copy in one process is seen, and pasted text arrives in a
 
 ---
 
-# W: words, and finding
+## W: words, and finding
 
 ### [x] W1: Words in pictures and PDFs
 
@@ -341,7 +341,7 @@ pub fn sum(text: &str) -> Option<Answer>;
 
 ---
 
-# S: screens
+## S: screens
 
 **For every screen:** it is its picture in `prototype/screens/`, with the same words. Read its source for sizes. Use kit parts. Build it on `FakeCore` with loading, empty, full and
 error states. Test: `shoot` in light and dark (or dark only, as `design.md` says), 320 wide, 1.6 text size, every control has a label and does its command. Compare the pictures side by side.
@@ -401,7 +401,7 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 ---
 
-# R: remember
+## R: remember
 
 ### [x] R1: Reminders
 **Files:** `rust/core/src/remind.rs`, `lib/system/notify.dart`
@@ -425,7 +425,7 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 ---
 
-# T: doing things
+## T: doing things
 
 ### [x] T1: Pictures and PDFs
 **Files:** `rust/core/src/{image_tools,pdf_tools}.rs`, `lib/thing/edit/`
@@ -468,7 +468,7 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 ---
 
-# P: private and safe
+## P: private and safe
 
 ### [x] P1: Lock and hidden
 **Files:** `rust/core/src/seal.rs`, `lib/system/unlock.dart`, `lib/more/hidden/`
@@ -495,7 +495,7 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 ---
 
-# Z: finish and ship
+## Z: finish and ship
 
 ### [x] Z1: When things go wrong
 
@@ -512,7 +512,7 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 **Files:** `tool/measure.dart`, `docs/findings.md`
 
-- [x] Measure every row of the spec's Speed table with 100,000 made-up things on the CI machines, and write the numbers down. Real phones go into `device-tests.md`.
+- [x] Measure every speed target of the spec with 100,000 made-up things on the CI machines, and write the numbers down. Real phones go into `device-tests.md`.
 - [x] With nothing to do, the app uses under 1% of a processor core and does not draw. Memory for the chat stays under 300 MB on a phone.
 - [x] Anything over its target gets a fix, or an entry in `findings.md` with the cause.
 

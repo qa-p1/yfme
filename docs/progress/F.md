@@ -1,5 +1,7 @@
 # F: foundation
 
+What was built in this part, and what the next person must know.
+
 ## F1
 
 - Project, Rust workspace, bridge, icons, permissions, checks and both workflows are in.

@@ -1,5 +1,7 @@
 # yfme: what it does
 
+What yfme does, screen by screen.
+
 **Your fav me.** One chat with yourself. Whatever you drop in it is on all your devices, and you can find
 it again in seconds.
 
@@ -11,14 +13,12 @@ device and needs it on another, or moves files too big for a chat app.
 
 ## Words
 
-| Word | Meaning |
-|---|---|
-| **Thing** | Anything in the chat: a reel, photo, file, folder, link, note, voice note and so on. |
-| **Drop** | To put a thing in the chat, by any way. |
-| **Device** | A phone, tablet or computer running yfme that belongs to you. |
-| **Home device** | A device that stays on, keeps a full copy and hands it to the others. Optional. |
-| **Here / not here** | Whether this device has the whole file, or only shows it. |
-| **Collection** | A named group of things. A thing can be in several. |
+- **Thing**: Anything in the chat: a reel, photo, file, folder, link, note, voice note and so on.
+- **Drop**: To put a thing in the chat, by any way.
+- **Device**: A phone, tablet or computer running yfme that belongs to you.
+- **Home device**: A device that stays on, keeps a full copy and hands it to the others. Optional.
+- **Here / not here**: Whether this device has the whole file, or only shows it.
+- **Collection**: A named group of things. A thing can be in several.
 
 ## Rules for every feature
 
@@ -36,57 +36,74 @@ device and needs it on another, or moves files too big for a chat app.
 
 ## Speed
 
-| What | Target |
-|---|---|
-| Open the app to a chat that scrolls | 1 s |
-| Text dropped here is on another open device, same Wi-Fi | 1 s |
-| Copy here, paste there, same Wi-Fi | 1 s |
-| Search through 100,000 things | 100 ms to the first results |
-| Files on the same Wi-Fi | at least 70% of what the Wi-Fi gives a plain copy |
-| Scrolling with 100,000 things | no dropped frames on a 5-year-old phone |
+- **Open the app to a chat that scrolls**: 1 s.
+- **Text dropped here is on another open device, same Wi-Fi**: 1 s.
+- **Copy here, paste there, same Wi-Fi**: 1 s.
+- **Search through 100,000 things**: 100 ms to the first results.
+- **Files on the same Wi-Fi**: at least 70% of what the Wi-Fi gives a plain copy.
+- **Scrolling with 100,000 things**: no dropped frames on a 5-year-old phone.
 
 ## Where it connects
 
 This list is complete, and Settings, About shows it to the person.
 
-| Where | When |
-|---|---|
-| Your own devices | Always |
-| The iroh project's public relays and address service | Only while "Away from home" is on. They help two devices find each other and pass sealed data along when no direct way exists. They see the devices' keys, their network addresses, and how much goes by, and cannot read any of it. Your own relay can be used in their place. |
-| The site of a link you drop | To save the video, or the page |
-| Hugging Face | When you turn on a feature that needs a model. The size is shown first. |
-| The Python package index | To update the video saver, once a week or when you press Check |
-| OpenStreetMap | When you open a map |
-| The maps site of a short link | When you make a place of a link from a maps app, to ask where it leads |
-| The European Central Bank | Once a day, after you have written a sum with two currencies |
+- **Your own devices**: Always.
+- **The iroh project's public relays and address service**: Only while "Away from home" is on. They help two devices find each other and pass sealed data along when no direct way exists. They see the devices' keys, their network addresses, and how much goes by, and cannot read any of it. Your own relay can be used in their place.
+- **The site of a link you drop**: To save the video, or the page.
+- **Hugging Face**: When you turn on a feature that needs a model. The size is shown first.
+- **The Python package index**: To update the video saver, once a week or when you press Check.
+- **OpenStreetMap**: When you open a map.
+- **The maps site of a short link**: When you make a place of a link from a maps app, to ask where it leads.
+- **The European Central Bank**: Once a day, after you have written a sum with two currencies.
 
 ## What each system allows
 
 "Proven by" names the task that must confirm it on a real machine. Until then it is an expectation.
 
-| | Android | iPhone and iPad | Proven by |
-|---|---|---|---|
-| Sync in the background | Yes, with a quiet notification | Mostly while yfme is open. It catches up when opened. | L6 |
-| Clipboard from the phone | Android lets only the app in front, or the keyboard in use, read what was copied. So: automatic while the yfme keyboard is used, one tap on the bubble, the tile or the notification otherwise | When yfme opens, or from the yfme keyboard | A5 |
-| Clipboard to the phone | Automatic | When yfme opens, or from the yfme keyboard | A5 |
-| One-time codes to the PC | From text messages, with permission | Not possible | A5 |
-| Bubble over other apps | Yes, with permission | Not possible | A5 |
-| Install | APK | Unsigned IPA through the person's own sideloading tool. With a free Apple ID it needs renewing every 7 days, and yfme uses 4 of the 10 app ids Apple gives each week. | Z3 |
+### Phones
 
-| | Windows | macOS | Linux | Proven by |
-|---|---|---|---|---|
-| Watching the clipboard | Built in | Built in | X11 and KDE: built in. On GNOME with Wayland the system may not allow it: yfme then takes the clipboard when its shortcut is pressed, and says so. | A4 |
-| Paste from the picker | Built in | Needs Accessibility permission | X11: built in. Wayland: yfme puts it on the clipboard and says "Press Ctrl V". | A4 |
-| Unlock | Windows Hello | Touch ID or password | yfme PIN | P1 |
+- **Sync in the background** (proven by L6)
+  - Android: Yes, with a quiet notification.
+  - iPhone and iPad: Mostly while yfme is open. It catches up when opened.
+- **Clipboard from the phone** (proven by A5)
+  - Android: Android lets only the app in front, or the keyboard in use, read what was copied. So: automatic while the yfme keyboard is used, one tap on the bubble, the tile or the notification otherwise.
+  - iPhone and iPad: When yfme opens, or from the yfme keyboard.
+- **Clipboard to the phone** (proven by A5)
+  - Android: Automatic.
+  - iPhone and iPad: When yfme opens, or from the yfme keyboard.
+- **One-time codes to the PC** (proven by A5)
+  - Android: From text messages, with permission.
+  - iPhone and iPad: Not possible.
+- **Bubble over other apps** (proven by A5)
+  - Android: Yes, with permission.
+  - iPhone and iPad: Not possible.
+- **Install** (proven by Z3)
+  - Android: APK.
+  - iPhone and iPad: Unsigned IPA through the person's own sideloading tool. With a free Apple ID it needs renewing every 7 days, and yfme uses 4 of the 10 app ids Apple gives each week.
+
+### Computers
+
+- **Watching the clipboard** (proven by A4)
+  - Windows: Built in.
+  - macOS: Built in.
+  - Linux: X11 and KDE: built in. On GNOME with Wayland the system may not allow it: yfme then takes the clipboard when its shortcut is pressed, and says so.
+- **Paste from the picker** (proven by A4)
+  - Windows: Built in.
+  - macOS: Needs Accessibility permission.
+  - Linux: X11: built in. Wayland: yfme puts it on the clipboard and says "Press Ctrl V".
+- **Unlock** (proven by P1)
+  - Windows: Windows Hello.
+  - macOS: Touch ID or password.
+  - Linux: yfme PIN.
 
 ---
 
-# Screens
+## Screens
 
 Pictures: `prototype/screens/<Name>.png`. The words and layout there are part of this spec, and every control
 in them works. All of it ships together in one release.
 
-## Phone: the chat
+### Phone: the chat
 
 **Main (welcome).** Shown until yfme is set up. "Start" opens First. "I use yfme on another device" opens Pair.
 
@@ -158,7 +175,7 @@ holds) and "Keep all of it on this phone", with the size.
 **Days.** A calendar with the days that have things, the things of the day picked, and one old thing from this
 day with "Open" and "Let it go".
 
-## Phone: one thing
+### Phone: one thing
 
 **Share.** Opens over the app you share from, within a second, before anything is downloaded: a picture, a
 title, your note, collections, a reminder, which devices. "Keep it" closes it at once and yfme saves in the
@@ -197,7 +214,7 @@ pages into one PDF with its words. Corners can be dragged. QR codes and barcodes
 **Tablet.** The chat beside an open thing or a drawing. Pen with pressure, palm ignored, undo, shapes made
 straight when held. Drag things out to other apps and in from them.
 
-## Phone: everything else
+### Phone: everything else
 
 **Clipboard.** The last copy, ready everywhere. Below, everything copied: text, pictures, files, links, colours.
 Filters, search, pins. "Paste several in order": pick some, and each paste gives the next one. Things older than 30
@@ -264,7 +281,7 @@ folders by month, notes as text, and an `index.html` that opens in any browser.
 **Extras.** What this phone can add, in the tab of its system: on Android the bubble, tile, one-time
 codes and staying connected; on iPhone the keyboard, share sheet and widgets, with how to turn each on.
 
-## Computer
+### Computer
 
 The window has the sidebar with every part and the devices. Closing the window keeps yfme in the tray, with a
 hint the first time. Every page works with the keyboard.
@@ -292,28 +309,26 @@ machine without a screen prints a QR and the six digits.
 printing, shortcuts (change by pressing the new keys), "Send to yfme" on right-click, starting with the computer, where files are
 kept, the clipboard's rules.
 
-## Without a window
+### Without a window
 
 `yfme send <file or text>`, `yfme find <words>`, `yfme paste`, `yfme list`, `yfme get <thing>`, `yfme home`. They
 read from a pipe and write to one, `--json` gives JSON, and an error gives a code other than 0. They use the running app, or open the
 chat themselves if none runs.
 
-## Reading and understanding
+### Reading and understanding
 
 All of it happens on your devices.
 
-| What | How |
-|---|---|
-| Words in photos, screenshots, scans, PDFs | On by default |
-| Words said in videos and voice notes | After a 57 MB download, once |
-| Meaning, and what is in a picture | After a download of about 270 MB, on computers and newer phones |
-| Translate | After a download of about 100 MB for each language |
-| Dates, totals, warranties, seats, codes, ingredients, places | On by default |
+- **Words in photos, screenshots, scans, PDFs**: On by default.
+- **Words said in videos and voice notes**: After a 57 MB download, once.
+- **Meaning, and what is in a picture**: After a download of about 270 MB, on computers and newer phones.
+- **Translate**: After a download of about 100 MB for each language.
+- **Dates, totals, warranties, seats, codes, ingredients, places**: On by default.
 
 One device reads a thing once and all devices get the result. A phone leaves long work to a computer or the Home
 device if there is one, and to the charger if not.
 
-## What yfme says honestly
+### What yfme says honestly
 
 - Some reels cannot be saved: private accounts, sites that change. The link, the picture and the note stay, and
   "Try again" is there.
