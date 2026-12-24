@@ -59,7 +59,8 @@ Unix socket elsewhere, readable by the owner only).
 `package_info_plus ^10.2.2`, `device_info_plus ^13.3.0`.
 
 Not used, and why: `super_clipboard` and `super_drag_and_drop` only resolve to very old versions beside the others.
-Google's ML Kit packages report usage to Google, which rule 3 forbids.
+Google's ML Kit packages report usage to Google, which rule 3 forbids. `mobile_scanner` brings one of them, so its sender
+(`TransportBackendDiscovery`) is taken out in `AndroidManifest.xml`, and the Android build fails when it comes back.
 
 **Rust, core:** `iroh 1.7`, `tokio 1`, `rusqlite 0.44` (features `bundled`, `fallible_uint`), `blake3 1.8`, `spake2 0.4`,
 `rand 0.9`, `serde 1`, `serde_json 1`, `thiserror 2`, `log 0.4`, `chacha20poly1305 0.11`, `argon2 0.6`, `bip39 2`,

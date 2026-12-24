@@ -82,6 +82,10 @@ jobs:
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk yfme-android-arm64.apk
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk yfme-android-arm32.apk
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk yfme-android-x86_64.apk
+          # Nothing in the app may report to Google. See the end of AndroidManifest.xml.
+          for f in yfme-android-*.apk; do
+            if unzip -p "$f" AndroidManifest.xml | tr -d '\0' | grep -aq TransportBackendDiscovery; then echo "$f reports to Google"; exit 1; fi
+          done
       - uses: actions/upload-artifact@v4
         with: { name: android, path: 'yfme-android-*.apk' }
 
