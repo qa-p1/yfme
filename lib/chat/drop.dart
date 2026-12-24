@@ -7,7 +7,6 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
-import '../system/camera_box.dart';
 import '../system/next_drop.dart';
 import '../system/paste.dart';
 import '../system/screen_recorder.dart';
@@ -106,45 +105,18 @@ class _DropPageState extends ConsumerState<DropPage> {
     final next = ref.watch(nextDropProvider);
     final others = ref.now((s) => CardDevices([...s.devices.where((d) => d.hasScreen)])).all;
     final pin = ref.now((s) => s.lock.pin);
-    final screen = ref.watch(screenWayProvider).value ?? ScreenWay.none;
-    final camera = ref.watch(cameraProvider).canUse;
-    final ways = [
-      for (final w in DropWay.values)
-        if (w != DropWay.camera || camera)
-          if (w != DropWay.screen || screen != ScreenWay.none) w,
-    ];
     return YfPage(
       title: 'Drop anything',
       children: [
         if (ref.watch(screenRecordingProvider) != null) const ScreenRecordingCard(),
         _writing(context),
-        LayoutBuilder(
-          builder: (context, box) {
-            final n = (box.maxWidth / 110).floor().clamp(2, 4);
-            // Large text needs wider tiles.
-            final columns = MediaQuery.textScalerOf(context).scale(10) > 13 ? 2 : (n < 3 ? 2 : 3);
-            return Column(
-              spacing: YfSpace.cards,
-              children: [
-                for (var i = 0; i < ways.length; i += columns)
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: YfSpace.cards,
-                      children: [
-                        for (var j = i; j < i + columns; j++)
-                          Expanded(
-                            child: j < ways.length
-                                ? _Tile(ways[j], onTap: () => _go(ways[j]))
-                                : const SizedBox.shrink(),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
+        for (final part in DropPart.values) ...[
+          YfSection(part.label),
+          _Ways([
+            for (final w in DropWay.values)
+              if (w.part == part && canGo(ref, w)) w,
+          ], onTap: _go),
+        ],
         if (others.isNotEmpty) ...[
           const YfSection('Send it to'),
           YfChips<String>(
@@ -175,7 +147,8 @@ class _DropPageState extends ConsumerState<DropPage> {
           ),
         ], gap: 6),
         Text(
-          'Any file, any size, original quality. No limit but your disk.',
+          'Any file, any size, original quality. No limit but your disk. Faster still: write @ in the chat, like '
+          '“@reminder call Mum at 5” or “@location home”.',
           style: YfType.caption.copyWith(color: p.inkSoft),
         ),
       ],
@@ -190,59 +163,97 @@ class _DropPageState extends ConsumerState<DropPage> {
         const SingleActivator(LogicalKeyboardKey.enter, control: true): _drop,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): _drop,
       },
-      child: YfCard(
-        padding: const EdgeInsets.all(YfSpace.l + 2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: YfSpace.m,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 50),
-              child: TextField(
-                controller: _text,
-                focusNode: _focus,
-                minLines: 1,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                style: body,
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  contentPadding: EdgeInsets.zero,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  hintText: 'Write, or paste a link',
-                  hintStyle: body.copyWith(color: p.inkSoft),
-                ),
-              ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              spacing: YfSpace.s,
-              children: [
-                Flexible(
-                  child: YfQuietButton(
-                    label: 'Paste link',
-                    icon: Ph.link,
-                    expand: false,
-                    onTap: _paste,
+      // A tap on its buttons is no tap outside, so the keyboard stays.
+      child: TextFieldTapRegion(
+        child: YfCard(
+          padding: const EdgeInsets.all(YfSpace.l + 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: YfSpace.m,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 50),
+                child: TextField(
+                  controller: _text,
+                  focusNode: _focus,
+                  minLines: 1,
+                  maxLines: 8,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: body,
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    contentPadding: EdgeInsets.zero,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    hintText: 'Write, or paste a link',
+                    hintStyle: body.copyWith(color: p.inkSoft),
                   ),
                 ),
-                YfIconButton(
-                  icon: Ph.arrowUp,
-                  label: 'Drop it',
-                  filled: true,
-                  size: 50,
-                  onTap: _drop,
-                ),
-              ],
-            ),
-          ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: YfSpace.s,
+                children: [
+                  Flexible(
+                    child: YfQuietButton(
+                      label: 'Paste link',
+                      icon: Ph.link,
+                      expand: false,
+                      onTap: _paste,
+                    ),
+                  ),
+                  YfIconButton(
+                    icon: Ph.arrowUp,
+                    label: 'Drop it',
+                    filled: true,
+                    size: 50,
+                    onTap: _drop,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Ways in side by side, three in a row. Large text needs wider tiles.
+class _Ways extends StatelessWidget {
+  const _Ways(this.ways, {required this.onTap});
+  final List<DropWay> ways;
+  final ValueChanged<DropWay> onTap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+      final columns = large || box.maxWidth < 330 ? 2 : 3;
+      return Column(
+        spacing: YfSpace.cards,
+        children: [
+          for (var i = 0; i < ways.length; i += columns)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: YfSpace.cards,
+                children: [
+                  for (var j = i; j < i + columns; j++)
+                    Expanded(
+                      child: j < ways.length
+                          ? _Tile(ways[j], onTap: () => onTap(ways[j]))
+                          : const SizedBox.shrink(),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 class _Tile extends StatelessWidget {

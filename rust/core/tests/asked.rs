@@ -146,6 +146,11 @@ async fn several_files_are_one_line_and_wait_for_the_person() {
         .await
         .unwrap();
     b.until("all of it", &id, |t| t["here"] == 1.0).await;
+    // The last file is here a moment before its line says so.
+    b.wait("the line is done", || {
+        line(&b.core.state(), &id).is_some_and(|l| l["state"] == "done")
+    })
+    .await;
     let s = b.core.state();
     let l = line(&s, &id).unwrap();
     assert_eq!(
@@ -430,6 +435,22 @@ async fn files_of_a_thing_and_beside_it() {
     let r = a.run(json!({ "t": "take_out", "to": out.path() })).await.unwrap();
     let all = std::fs::read_to_string(Path::new(r["folder"].as_str().unwrap()).join("things.json")).unwrap();
     assert!(all.contains("ask Dad about windows"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_wifi_is_found_by_its_name_and_not_by_its_password() {
+    let a = app("Desk PC").await;
+    let wifi = json!({ "kind": "code", "title": "Guests", "text": "WIFI:T:WPA;S:Attic;P:marzipan;;" });
+    a.call(json!({ "q": "drop", "drop": wifi })).await.unwrap();
+    let found = |text: &'static str| a.call(json!({ "q": "find", "text": text }));
+    assert_eq!(
+        found("attic").await.unwrap()["words"].as_array().unwrap().len(),
+        1
+    );
+    assert!(found("marzipan").await.unwrap()["words"]
+        .as_array()
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]

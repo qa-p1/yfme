@@ -2,6 +2,7 @@
 //
 //   TOUR_DIR=<folder with a chat> TOUR_TO=<folder for the pictures> flutter test integration_test/tour.dart -d linux
 //
+// A chat that is empty is filled with one thing of each kind first. TOUR_DARK=1 shows it at night.
 // TOUR_PAGES can name the pages to open, with spaces between them. Without it, all that need no thing are opened, and each
 // thing of the chat.
 import 'dart:io';
@@ -32,6 +33,8 @@ void main() {
     addTearDown(t.view.reset);
     await app.start(services: AppServices.system);
     if (!app.core.now.setUp) await app.core.run(const Setting('set_up', true));
+    if (env['TOUR_DARK'] == '1') await app.core.run(const Setting('look', 'dark'));
+    if ((await app.core.things(const Query(), limit: 1)).things.isEmpty) await _fill(app);
     await app.rest(2000);
 
     var n = 0;
@@ -63,4 +66,40 @@ void main() {
       if (find.byType(ErrorWidget).evaluate().isNotEmpty) debugPrint('TOUR $page: an error widget');
     }
   });
+}
+
+/// One of each kind.
+Future<void> _fill(RealApp app) async {
+  final tomorrow = DateTime.now().add(const Duration(days: 1));
+  for (final d in [
+    const Drop(text: 'The gate code of the cabin is under the stone'),
+    const Drop(text: '18% of 129'),
+    const Drop(kind: 'note', title: 'Cabin weekend', text: 'Bring the big pot.\nMeet at eight.'),
+    const Drop(kind: 'list', title: 'Camping', text: 'Tent\nTorch\nRope'),
+    const Drop(
+      kind: 'place',
+      title: 'Home',
+      text: 'Blue door',
+      more: {
+        'place': {'lat': 54.9743, 'lon': -1.6087, 'metres': 20},
+        'tag/home': true,
+      },
+    ),
+    const Drop(
+      kind: 'contact',
+      title: 'Sam Reed',
+      text: '+44 555 0100\nsam@example.com\n1 High St, Newcastle',
+    ),
+    const Drop(kind: 'code', title: 'Guests', text: 'WIFI:T:WPA;S:Guests;P:open sesame;;'),
+    const Drop(kind: 'code', text: 'git stash pop'),
+    Drop(
+      kind: 'event',
+      title: 'Dentist',
+      remind: Remind(at: tomorrow, text: 'Dentist'),
+    ),
+    const Drop(text: 'https://maps.google.com/?q=54.97,-1.61'),
+    Drop(files: [DropFile(path: app.file('Song.txt', 'snow on the roof'.codeUnits).path)]),
+  ]) {
+    await app.core.drop(d);
+  }
 }

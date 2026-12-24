@@ -1,9 +1,9 @@
 # Nearby on phones (L2), and the camera roll (A7)
 
-| File | What |
-|---|---|
-| `lib/system/nearby.dart` | `nearbyProvider`: `Nearness` (`start`, `stop`) over `NearbySystem`, with bonsoir as the real one |
-| `lib/system/camera_roll.dart` | `cameraRollProvider`: `CameraRoll` (`start`, `stop`, `look`) over `PhotoRoll` and `RollMemory` |
+What was built in this part, and what the next person must know.
+
+- `lib/system/nearby.dart`: `nearbyProvider`: `Nearness` (`start`, `stop`) over `NearbySystem`, with bonsoir as the real one.
+- `lib/system/camera_roll.dart`: `cameraRollProvider`: `CameraRoll` (`start`, `stop`, `look`) over `PhotoRoll` and `RollMemory`.
 
 **Nearby.** Both are null on computers. A phone says what `ask('near')` gives, under a new random name each time, and hands what it hears to the
 core with `Near`, at most five times a second. The name of the phone is said only while its pairing page is open, because the core gives

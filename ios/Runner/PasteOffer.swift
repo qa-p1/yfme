@@ -9,6 +9,9 @@ final class PasteOffer: NSObject {
     private var view: UIView?
     private var timer: Timer?
 
+    /// The box, what is free under it, and a little between.
+    private static let overBox: CGFloat = 90
+
     func look() {
         guard Phone.shared.watches, view == nil, Clip.isNew, let window = Self.window else { return }
         guard #available(iOS 16.0, *) else {
@@ -20,7 +23,8 @@ final class PasteOffer: NSObject {
         window.addSubview(v)
         NSLayoutConstraint.activate([
             v.centerXAnchor.constraint(equalTo: window.centerXAnchor),
-            v.topAnchor.constraint(equalTo: window.safeAreaLayoutGuide.topAnchor, constant: 8),
+            // Over the box of the chat, with or without the keyboard. At the top it lay on the name and the menu.
+            v.bottomAnchor.constraint(equalTo: window.keyboardLayoutGuide.topAnchor, constant: -Self.overBox),
             v.widthAnchor.constraint(lessThanOrEqualTo: window.widthAnchor, constant: -32),
         ])
         view = v

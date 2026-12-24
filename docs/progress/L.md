@@ -1,5 +1,7 @@
 # L: log, link and files
 
+What was built in this part, and what the next person must know.
+
 ## L1: the log and the files, whole
 
 - `rust/core/src/{log,thing,query,files,settings,versions,lock,seal,time}.rs`, tests in `rust/core/tests/log.rs`.

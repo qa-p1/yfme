@@ -10,46 +10,20 @@ import 'package:yfme/ui/qr_card.dart';
 
 import '../support/pump.dart';
 import '../support/shots.dart';
+import '../support/stand_ins.dart';
 import '../support/told.dart';
 
-class _Scanner implements CodeScanner {
-  _Scanner({this.can = true});
-  @override
-  final bool can;
-  late ValueChanged<String> code;
-  late ValueChanged<ScanProblem> problem;
-  int opened = 0;
-
-  @override
-  Widget view({
-    required ValueChanged<String> onCode,
-    required ValueChanged<ScanProblem> onProblem,
-  }) {
-    code = onCode;
-    problem = onProblem;
-    return const Center(
-      child: SizedBox.square(
-        dimension: 200,
-        child: QrCard(data: 'https://qa-p1.github.io/yfme/#p=eyJ2IjoxLCJpZ'),
-      ),
-    );
-  }
-
-  @override
-  Future<void> openSettings() async => opened++;
-}
-
 void main() {
-  late _Scanner scanner;
+  late FakeScanner scanner;
   late ToldCore core;
   setUp(() {
-    scanner = _Scanner();
+    scanner = FakeScanner();
     core = ToldCore();
   });
 
   Widget page({String? tab, bool can = true}) => ProviderScope(
     overrides: [
-      scannerProvider.overrideWithValue(scanner = _Scanner(can: can)),
+      scannerProvider.overrideWithValue(scanner = FakeScanner(can: can)),
       coreProvider.overrideWithValue(core),
     ],
     child: behind(PairPage(tab: tab)),

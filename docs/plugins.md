@@ -47,21 +47,19 @@ return {
 
 Nothing, or a table with any of these. `text` or `body` makes a new thing; the one it came from is never changed.
 
-| | |
-|---|---|
-| `text`, `title`, `kind` | the new thing |
-| `body`, `name` | a file with these bytes and this name |
-| `say` | a short line shown to the person |
+- `text`, `title`, `kind`: the new thing.
+- `body`, `name`: a file with these bytes and this name.
+- `say`: a short line shown to the person.
 
 ## What it can call, with a permission
 
-| Permission | Call |
-|---|---|
-| `files` | `yfme.file(thing.id, n)`: the bytes of the n-th file, up to 40 MB |
-| `net:api.example.org` | `yfme.fetch { url =, method =, headers =, body = }` gives `status` and `body`. Only `https`, only that host. |
-| `run:lp` | `yfme.run("lp", { "-d", "Office" }, input)` runs that program with those arguments and gives what it wrote. Computers only. |
-| `print` | `yfme.print(thing.id)` |
-| `secret:key` | `yfme.secret("key")`: something only you know, like an API key. yfme asks you for it once and keeps it in the system's safe storage. |
+Each permission, then the call that it allows:
+
+- `files`: `yfme.file(thing.id, n)`: the bytes of the n-th file, up to 40 MB.
+- `net:api.example.org`: `yfme.fetch { url =, method =, headers =, body = }` gives `status` and `body`. Only `https`, only that host.
+- `run:lp`: `yfme.run("lp", { "-d", "Office" }, input)` runs that program with those arguments and gives what it wrote. Computers only.
+- `print`: `yfme.print(thing.id)`.
+- `secret:key`: `yfme.secret("key")`: something only you know, like an API key. yfme asks you for it once and keeps it in the system's safe storage.
 
 Always there: `yfme.json(value)`, `yfme.parse(text)`, and Lua's `string`, `table`, `math` and `utf8`. There is no `io`, `os`, `require` or `load`.
 

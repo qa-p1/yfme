@@ -40,7 +40,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android' }
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
+        with: { prefix-key: v1-any-processor, workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - name: Free the disk
@@ -82,6 +82,10 @@ jobs:
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk yfme-android-arm64.apk
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk yfme-android-arm32.apk
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk yfme-android-x86_64.apk
+          # Nothing in the app may report to Google. See the end of AndroidManifest.xml.
+          for f in yfme-android-*.apk; do
+            if unzip -p "$f" AndroidManifest.xml | tr -d '\0' | grep -aq TransportBackendDiscovery; then echo "$f reports to Google"; exit 1; fi
+          done
       - uses: actions/upload-artifact@v4
         with: { name: android, path: 'yfme-android-*.apk' }
 
@@ -95,7 +99,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-apple-ios' }
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
+        with: { prefix-key: v1-any-processor, workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - name: Package the saver
@@ -133,7 +137,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-apple-darwin,x86_64-apple-darwin' }
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
+        with: { prefix-key: v1-any-processor, workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - name: Package the saver
@@ -173,7 +177,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
+        with: { prefix-key: v1-any-processor, workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - name: Package the saver
@@ -242,7 +246,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
+        with: { prefix-key: v1-any-processor, workspaces: rust, cache-directories: build/yfme_bridge, cache-on-failure: true }
       - run: .github/linux_packages.sh
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
@@ -293,7 +297,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust, key: cli }
+        with: { prefix-key: v1-any-processor, workspaces: rust, key: cli }
       - run: sudo apt-get update -q && sudo apt-get install -y -q cmake clang
       - name: Build
         run: |

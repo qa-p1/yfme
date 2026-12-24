@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:yf_kit/yf_kit.dart';
 
 import '../core/failure.dart';
 import '../core/log.dart';
@@ -197,6 +198,7 @@ class _PlaceMapState extends State<PlaceMap> {
       initialZoom: widget.known ? _near : 5,
       minZoom: 2,
       maxZoom: 19,
+      backgroundColor: context.yf.raised,
       interactionOptions: const InteractionOptions(
         flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
       ),
@@ -218,6 +220,7 @@ class _PlaceMapState extends State<PlaceMap> {
           tileProvider: _tiles,
           userAgentPackageName: 'yfme',
           maxNativeZoom: 19,
+          tileBuilder: context.yf.isDark ? darkModeTileBuilder : null,
         ),
       CircleLayer(
         circles: [

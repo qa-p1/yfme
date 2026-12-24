@@ -208,12 +208,15 @@ class _PickerPageState extends ConsumerState<PickerPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.yf;
-    final card = Container(
-      padding: const EdgeInsets.all(YfSpace.m),
-      decoration: _window != null
-          ? null
-          : BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(YfRadii.sheet)),
-      child: _said == null ? _body(context) : _Said(_said!),
+    // A click on a row or a pill leaves the cursor where it is, for the keys go to where one writes.
+    final card = TextFieldTapRegion(
+      child: Container(
+        padding: const EdgeInsets.all(YfSpace.m),
+        decoration: _window != null
+            ? null
+            : BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(YfRadii.sheet)),
+        child: _said == null ? _body(context) : _Said(_said!),
+      ),
     );
     if (_window != null) return Scaffold(backgroundColor: p.surface, body: card);
     return Scaffold(

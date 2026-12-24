@@ -47,12 +47,72 @@ void main() {
     return RealApp(t, Directory(p.join(top.path, 'chat')));
   }
 
-  Finder box() => find.widgetWithText(TextField, 'Write, paste, or drop anything here');
+  Finder box() => find.widgetWithText(TextField, 'Write, paste or drop anything here, or @');
   Future<void> write(RealApp app, String text) async {
     await app.until(() => box().evaluate().isNotEmpty, 'the box to write in');
     await app.t.enterText(box(), text);
     await app.key(LogicalKeyboardKey.enter);
   }
+
+  testWidgets('an @ does what it says', (t) async {
+    final app = make(t);
+    await app.start();
+    await app.core.run(const Setting('set_up', true));
+    await app.go('/chat');
+    Future<Thing> newest() async => (await app.core.things(const Query(), limit: 1)).things.single;
+    Future<Thing> comes(String title) async {
+      late Thing got;
+      var there = false;
+      for (var i = 0; i < 40 && !there; i++) {
+        await app.rest(250);
+        final all = (await app.core.things(const Query(), limit: 1)).things;
+        there = all.isNotEmpty && all.single.title == title;
+        if (there) got = all.single;
+      }
+      expect(there, isTrue, reason: '$title is in the chat');
+      return got;
+    }
+
+    // What there is to choose.
+    await app.until(() => box().evaluate().isNotEmpty, 'the box to write in');
+    await t.enterText(box(), '@');
+    await app.see('@reminder');
+    await t.enterText(box(), '');
+
+    await write(app, '@reminder call Mum tomorrow at 17:00');
+    var got = await comes('Call Mum');
+    expect((got.kind, got.remind!.at!.hour), ('event', 17));
+    // The day alone brings it back, so it counts from now on.
+    await app.until(() => app.core.now.counts.reminders == 1, 'the reminder is counted');
+
+    await write(app, '@todo book the train');
+    got = await comes('Book the train');
+    expect((got.kind, got.remind!.at), ('event', null));
+
+    await write(app, '@list Camping: tent, torch, rope');
+    got = await comes('Camping');
+    expect((got.kind, got.words), ('list', 'Tent\nTorch\nRope'));
+
+    await write(app, '@shopping oat milk, eggs');
+    await app.see('to Shopping');
+    await write(app, '@list of names');
+    await comes('');
+    expect((await newest()).words, 'Of names');
+
+    // The machine of a test does not know where it is, so the map is asked, with the name in place.
+    await write(app, '@location home');
+    await app.tapText('Choose on the map');
+    await app.see('Drop it');
+    // The system's own keyboard takes no text for a second field, so it is put there as pasting does.
+    final link = t.widget<TextField>(find.widgetWithText(TextField, 'Or a link from a maps app'));
+    link.controller!.text = 'https://www.google.com/maps?q=51.5,-0.12';
+    link.onSubmitted!('');
+    await app.see('Found it.');
+    await app.tapText('Drop it');
+    got = await comes('Home');
+    expect((got.kind, got.place!.lat, got.tags.contains('home')), ('place', 51.5, true));
+    await app.stop();
+  });
 
   testWidgets('from the first start to a chat that stays', (t) async {
     final app = make(t);

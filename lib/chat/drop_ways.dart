@@ -10,36 +10,65 @@ import '../core/live.dart';
 import '../system/albums.dart';
 import '../system/camera_box.dart';
 import '../system/camera_roll.dart';
+import '../system/codes.dart';
 import '../system/next_drop.dart';
 import '../system/pick.dart';
+import '../system/scanner.dart';
 import '../system/screen_recorder.dart';
+import '../system/spot_sheet.dart';
+import '../system/wifi_sheet.dart';
 import '../ui/explain.dart';
 import '../ui/night.dart';
 import '../ui/plain_field.dart';
 import '../ui/say.dart';
 import 'camera.dart';
 
-/// The ways in on Drop, in the order of the picture. The name is what `/drop?way=` takes.
+/// The ways in on Drop, in the order of the page. The name is what `/drop?way=` takes.
 enum DropWay {
-  photos('Photos', Ph.image),
-  videos('Videos', Ph.filmStrip),
-  files('Files', Ph.file),
-  folder('Folder', Ph.folder),
-  camera('Camera', Ph.camera),
-  scan('Scan paper', Ph.scan),
-  voice('Voice', Ph.microphone),
-  note('Note', Ph.notePencil),
-  drawing('Drawing', Ph.scribbleLoop),
-  screen('Record screen', Ph.monitorPlay),
-  place('Place', Ph.mapPin),
-  contact('Contact', Ph.user);
+  photos('Photos', Ph.image, DropPart.here),
+  videos('Videos', Ph.filmStrip, DropPart.here),
+  files('Files', Ph.file, DropPart.here),
+  folder('Folder', Ph.folder, DropPart.here),
+  music('Music', Ph.musicNotes, DropPart.here),
+  contact('Contact', Ph.user, DropPart.here),
+  camera('Camera', Ph.camera, DropPart.now),
+  scan('Scan paper', Ph.scan, DropPart.now),
+  code('Scan a code', Ph.qrCode, DropPart.now),
+  voice('Voice', Ph.microphone, DropPart.now),
+  screen('Record screen', Ph.monitorPlay, DropPart.now),
+  place('Place', Ph.mapPin, DropPart.now),
+  note('Note', Ph.notePencil, DropPart.write),
+  list('Checklist', Ph.listChecks, DropPart.write),
+  drawing('Drawing', Ph.scribbleLoop, DropPart.write),
+  reminder('Reminder', Ph.bell, DropPart.write),
+  later('For later', Ph.hourglass, DropPart.write),
+  wifi('Wi-Fi', Ph.wifiHigh, DropPart.write);
 
-  const DropWay(this.label, this.icon);
+  const DropWay(this.label, this.icon, this.part);
   final String label;
   final IconData icon;
+  final DropPart part;
 
   static DropWay? of(String? name) => values.where((w) => w.name == name).firstOrNull;
 }
+
+/// Where a thing comes from.
+enum DropPart {
+  here('On this device'),
+  now('Take it now'),
+  write('Write it down');
+
+  const DropPart(this.label);
+  final String label;
+}
+
+/// Whether this device can go a way in at all.
+bool canGo(WidgetRef ref, DropWay way) => switch (way) {
+  DropWay.camera => ref.watch(cameraProvider).canUse,
+  DropWay.code => ref.watch(scannerProvider).can,
+  DropWay.screen => (ref.watch(screenWayProvider).value ?? ScreenWay.none) != ScreenWay.none,
+  _ => true,
+};
 
 /// How this device can record its screen, if at all.
 final screenWayProvider = FutureProvider<ScreenWay>(
@@ -65,6 +94,9 @@ Future<bool> goIn(BuildContext context, WidgetRef ref, DropWay way, {String note
       case DropWay.files:
         final got = await picker.files();
         return context.mounted && await _dropFiles(context, ref, got, note);
+      case DropWay.music:
+        final got = await picker.music();
+        return context.mounted && await _dropFiles(context, ref, got, note);
       case DropWay.folder:
         final folder = await picker.folder();
         if (folder == null || !context.mounted) return false;
@@ -75,10 +107,19 @@ Future<bool> goIn(BuildContext context, WidgetRef ref, DropWay way, {String note
         return await _camera(context, ref, note);
       case DropWay.scan:
         return await page('/scan');
+      case DropWay.code:
+        return await page('/code');
       case DropWay.voice:
         return await page('/voice');
       case DropWay.note:
         return await page('/note');
+      case DropWay.list:
+        return await page('/note?kind=list');
+      case DropWay.reminder || DropWay.later:
+        if (!mayWait(context, ref.read(nextDropProvider))) return false;
+        return await page(way == DropWay.later ? '/remember?later=' : '/remind');
+      case DropWay.wifi:
+        return await _wifi(context, ref, note);
       case DropWay.drawing:
         return await page('/draw');
       case DropWay.screen:
@@ -92,6 +133,16 @@ Future<bool> goIn(BuildContext context, WidgetRef ref, DropWay way, {String note
     if (context.mounted) showFailure(context, e);
     return false;
   }
+}
+
+/// What is hidden or gone could not say anything on its day. Says so when that was chosen for the next drop.
+bool mayWait(BuildContext context, NextDrop next) {
+  if (!next.hide && !next.day) return true;
+  showYfToast(
+    context,
+    'It has to stay until its day. Turn off “${next.hide ? 'Hide it' : 'Remove it after a day'}” on Drop first.',
+  );
+  return false;
 }
 
 /// One file goes in at once. Several become one group, with one note that can be written first.
@@ -153,34 +204,45 @@ Future<bool> _screen(BuildContext context, WidgetRef ref, String note) async {
 }
 
 Future<bool> _place(BuildContext context, WidgetRef ref, String note) async {
-  final picker = ref.read(pickerProvider);
-  if (!await picker.mayLocate) {
+  var look = await ref.read(pickerProvider).mayLocate;
+  if (!look) {
     if (!context.mounted) return false;
-    final go = await explain(
+    // Without it, the place is chosen on the map.
+    look = await explain(
       context,
       icon: Ph.mapPin,
       title: 'Drop where you are',
       text: 'yfme asks for your place only now. It stays on your devices.',
+      no: 'Choose on the map',
     );
-    if (!go) return false;
-  }
-  Place? at;
-  try {
-    at = await picker.here();
-  } on AppFailure {
-    // A place can also be written down.
   }
   if (!context.mounted) return false;
-  final said = await showYfSheet<(String, String)>(context, builder: (_) => _PlaceSheet(at: at));
-  if (said == null) return false;
-  final (name, more) = said;
+  final got = await showYfSheet<ChosenSpot>(
+    context,
+    builder: (_) => SpotSheet(more: '', look: look),
+  );
+  if (got == null) return false;
   return await ref.dropNext(
         Drop(
           kind: 'place',
-          title: name,
-          text: more.isEmpty ? null : more,
+          title: got.name,
+          text: got.more.isEmpty ? null : got.more,
           note: note.trim().isEmpty ? null : note.trim(),
-          more: {if (at != null) 'place': at.copyWith(name: name).toJson()},
+          more: {if (got.place case final at?) 'place': at.toJson()},
+        ),
+      ) !=
+      null;
+}
+
+Future<bool> _wifi(BuildContext context, WidgetRef ref, String note) async {
+  final got = await showYfSheet<WifiNet>(context, builder: (_) => const WifiSheet());
+  if (got == null) return false;
+  return await ref.dropNext(
+        Drop(
+          kind: 'code',
+          title: got.name,
+          text: got.code,
+          note: note.trim().isEmpty ? null : note.trim(),
         ),
       ) !=
       null;
@@ -256,60 +318,6 @@ class _GroupSheetState extends State<_GroupSheet> {
   );
 }
 
-class _PlaceSheet extends StatefulWidget {
-  const _PlaceSheet({required this.at});
-  final Place? at;
-
-  @override
-  State<_PlaceSheet> createState() => _PlaceSheetState();
-}
-
-class _PlaceSheetState extends State<_PlaceSheet> {
-  late final _name = TextEditingController(text: widget.at == null ? '' : 'I was here');
-  final _more = TextEditingController();
-  bool _missing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _name.selection = TextSelection(baseOffset: 0, extentOffset: _name.text.length);
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _more.dispose();
-    super.dispose();
-  }
-
-  void _done() {
-    if (_name.text.trim().isEmpty) return setState(() => _missing = true);
-    Navigator.of(context).pop((_name.text.trim(), _more.text.trim()));
-  }
-
-  @override
-  Widget build(BuildContext context) => _Sheet(
-    title: 'A place',
-    text: widget.at == null
-        ? 'This device does not say where it is. Write the place down.'
-        : 'Found within ${widget.at!.metres} metres.',
-    children: [
-      PlainField(
-        controller: _name,
-        label: 'What is here',
-        error: _missing ? 'Give it a name' : null,
-        autofocus: true,
-      ),
-      PlainField(
-        controller: _more,
-        label: 'More, like the floor or the street',
-        onSubmitted: _done,
-      ),
-      YfPrimaryButton(label: 'Drop it', icon: Ph.arrowUp, onTap: _done),
-    ],
-  );
-}
-
 /// Computers have no address book for apps, so a contact is written down.
 class _ContactSheet extends StatefulWidget {
   const _ContactSheet();
@@ -335,21 +343,11 @@ class _ContactSheetState extends State<_ContactSheet> {
   void _done() {
     final (name, phone, mail) = (_name.text.trim(), _phone.text.trim(), _mail.text.trim());
     if (name.isEmpty) return setState(() => _missing = true);
-    String safe(String s) => s.replaceAllMapped(RegExp(r'[\\;,]'), (m) => '\\${m.group(0)}');
     Navigator.of(context).pop(
       Person(
         name: name,
         lines: [if (phone.isNotEmpty) phone, if (mail.isNotEmpty) mail],
-        card: [
-          'BEGIN:VCARD',
-          'VERSION:3.0',
-          'N:;${safe(name)};;;',
-          'FN:${safe(name)}',
-          if (phone.isNotEmpty) 'TEL:${safe(phone)}',
-          if (mail.isNotEmpty) 'EMAIL:${safe(mail)}',
-          'END:VCARD',
-          '',
-        ].join('\r\n'),
+        card: cardOf(name, phone: phone, mail: mail),
       ),
     );
   }

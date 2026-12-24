@@ -16,13 +16,31 @@ import 'coming.dart';
 import 'later_sheet.dart';
 
 /// What comes up, what is to do, what waits for a day, and something old.
-class RememberPage extends ConsumerWidget {
-  const RememberPage({super.key});
+class RememberPage extends ConsumerStatefulWidget {
+  const RememberPage({super.key, this.later});
+
+  /// Opens with the sheet for a note that waits for its day, with these words in it.
+  final String? later;
+
+  @override
+  ConsumerState<RememberPage> createState() => _RememberPageState();
+}
+
+class _RememberPageState extends ConsumerState<RememberPage> {
+  @override
+  void initState() {
+    super.initState();
+    final later = widget.later;
+    if (later == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showYfSheet<void>(context, builder: (_) => LaterSheet(text: later)).ignore();
+    });
+  }
 
   static const _ask = Ask('reminders');
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final answer = ref.watch(askProvider(_ask));
     final a = answer.value;
     final wide = context.yfWide;

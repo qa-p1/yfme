@@ -1,0 +1,5 @@
+# whisper.cpp is otherwise made for exactly the processor of the machine that builds it, and stops with
+# "illegal instruction" on others. This way it needs what every PC since about 2015 has, and
+# `jobs/speech.rs` looks whether it is there.
+[env]
+GGML_NATIVE = "OFF"

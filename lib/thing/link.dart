@@ -5,6 +5,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/maps.dart';
 import '../system/open_file.dart';
 import '../ui/page_blocks.dart';
 import '../ui/say.dart';
@@ -100,6 +101,37 @@ class _LinkPageState extends ConsumerState<LinkPage> {
     }
   }
 
+  bool _placing = false;
+
+  /// A link that a map made is a place too: with a pin, and the way there in any maps app.
+  Future<void> _asPlace(Thing t) async {
+    setState(() => _placing = true);
+    try {
+      final spot = await ref.read(mapLinksProvider).read(t.link!.url);
+      if (!mounted) return;
+      final name = spot.name.isEmpty ? 'A place' : spot.name;
+      final id = await ref.drop(
+        Drop(
+          kind: 'place',
+          title: name,
+          text: spot.address.isEmpty ? null : spot.address,
+          more: {
+            if (spot.hasPoint)
+              'place': Place(lat: spot.lat!, lon: spot.lon!, metres: 30, name: name).toJson(),
+          },
+        ),
+      );
+      if (id != null && mounted) context.push('/thing/$id').ignore();
+    } on Object catch (e) {
+      if (!mounted) return;
+      failureOf(e).code == 'not_found'
+          ? showYfToast(context, 'The link does not say where the place is')
+          : showFailure(context, e);
+    } finally {
+      if (mounted) setState(() => _placing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(thingProvider(widget.thing)).value;
@@ -140,6 +172,15 @@ class _LinkPageState extends ConsumerState<LinkPage> {
         ),
       ),
       if (about.isNotEmpty) Text(about, style: YfType.caption.copyWith(color: p.inkSoft)),
+      if (t.link != null && isMapLink(Uri.tryParse(t.link!.url) ?? Uri()))
+        YfCard(
+          child: YfRow(
+            icon: Ph.mapPin,
+            title: 'Keep it as a place',
+            detail: _placing ? 'Looking the link up…' : 'With a pin, and the way there in any maps',
+            onTap: _placing ? null : () => _asPlace(t).ignore(),
+          ),
+        ),
       if (t.note.trim().isNotEmpty) WhyCard(t),
       if (t.words.trim().isNotEmpty)
         SelectableText(t.words.trim(), style: YfType.body.copyWith(color: p.ink)),

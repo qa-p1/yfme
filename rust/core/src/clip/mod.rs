@@ -1,5 +1,7 @@
 //! What was copied, on every device. The computers' own clipboards are watched and written in `system.rs`; here is
 //! what becomes of a copy, and which one is put on which clipboard.
+mod say;
+pub(crate) use say::wifi_of;
 #[cfg(all(feature = "desk", not(any(target_os = "android", target_os = "ios"))))]
 pub mod system;
 
@@ -318,6 +320,12 @@ impl Engine {
     /// A copy as a clipboard takes it. Its files must be here; if not they are fetched first, and this says so.
     pub fn copy_of(&self, id: &str, plain: bool) -> Result<Copied> {
         let t = self.thing(id)?.ok_or(CoreError::Missing)?;
+        if let Some(text) = say::words(&t) {
+            return Ok(Copied {
+                text,
+                ..Default::default()
+            });
+        }
         let mut c = Copied {
             text: t.text("text").to_string(),
             html: if plain {

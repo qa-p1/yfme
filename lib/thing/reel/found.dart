@@ -5,9 +5,10 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../../core/core_api.dart';
 import '../../core/live.dart';
-import '../../system/open_file.dart';
+import '../../system/maps.dart';
+import '../../system/way_there.dart';
 import '../../ui/say.dart';
-import '../shopping.dart';
+import '../../system/shopping.dart';
 
 /// What was found in a video, by what it is.
 enum FoundKind { recipe, places, other }
@@ -77,7 +78,7 @@ class FoundCard extends ConsumerWidget {
                 f.v,
                 icon: Ph.mapPin,
                 at: f.ms,
-                onTap: () => _map(context, ref, f.v).ignore(),
+                onTap: () => ref.goTo(context, MapSpot(name: f.v), way: false).ignore(),
               )
             else if (kind == FoundKind.other)
               _Line(
@@ -119,16 +120,6 @@ class FoundCard extends ConsumerWidget {
         action: 'Open',
         onAction: () => context.push('/thing/${done.list}').ignore(),
       );
-    } on Object catch (e) {
-      if (context.mounted) showFailure(context, e);
-    }
-  }
-
-  Future<void> _map(BuildContext context, WidgetRef ref, String place) async {
-    try {
-      await ref
-          .read(fileOpenerProvider)
-          .link(Uri.https('www.openstreetmap.org', '/search', {'query': place}));
     } on Object catch (e) {
       if (context.mounted) showFailure(context, e);
     }

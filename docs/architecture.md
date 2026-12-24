@@ -1,5 +1,7 @@
 # yfme: how it is built
 
+How yfme is built: its parts, its data, the link and the jobs.
+
 ## The shape
 
 ```
@@ -27,7 +29,7 @@
   window, the small windows and the background task share it.
 - **`yfme`** (Rust program, `rust/cli`) is the command line and the Home device without a window. It uses the
   same `core`.
-- **`saver`** gets the real video behind a link. It is the YF series' own, finished code in `reference/saver`.
+- **`saver`** gets the real video behind a link. It is the yf series' own, finished code in `reference/saver`.
 - **No server.** Each device has the whole log. Any device can bring any other up to date.
 
 **One process per folder.** `core.lock` in the data folder is held while a core runs. A second app start shows
@@ -36,13 +38,11 @@ Unix socket elsewhere, readable by the owner only).
 
 ## Fixed choices
 
-| | |
-|---|---|
-| Flutter / Dart | 3.50.3 / 3.14 |
-| Rust | stable, 1.97 or later, edition 2021 |
-| App id | `io.github.qap1.yfme` |
-| Lowest systems | Android 7 (24), iOS 15, Windows 10 22H2, macOS 13, Ubuntu 22.04 or like it |
-| Licence | MIT |
+- **Flutter / Dart**: 3.50.3 / 3.14.
+- **Rust**: stable, 1.97 or later, edition 2021.
+- **App id**: `io.github.qap1.yfme`.
+- **Lowest systems**: Android 7 (24), iOS 15, Windows 10 22H2, macOS 13, Ubuntu 22.04 or like it.
+- **Licence**: MIT.
 
 **Dart packages** (these resolve together and build together on Linux): `flutter_riverpod ^3.5.0`, `go_router ^18.2.1`,
 `flutter_rust_bridge 2.13.0`, `material_ui ^1.14.0`, `yf_kit` from `packages/yf_kit`, `path_provider ^2.1.7`,
@@ -59,7 +59,8 @@ Unix socket elsewhere, readable by the owner only).
 `package_info_plus ^10.2.2`, `device_info_plus ^13.3.0`.
 
 Not used, and why: `super_clipboard` and `super_drag_and_drop` only resolve to very old versions beside the others.
-Google's ML Kit packages report usage to Google, which rule 3 forbids.
+Google's ML Kit packages report usage to Google, which rule 3 forbids. `mobile_scanner` brings one of them, so its sender
+(`TransportBackendDiscovery`) is taken out in `AndroidManifest.xml`, and the Android build fails when it comes back.
 
 **Rust, core:** `iroh 1.7`, `tokio 1`, `rusqlite 0.44` (features `bundled`, `fallible_uint`), `blake3 1.8`, `spake2 0.4`,
 `rand 0.9`, `serde 1`, `serde_json 1`, `thiserror 2`, `log 0.4`, `chacha20poly1305 0.11`, `argon2 0.6`, `bip39 2`,
@@ -143,46 +144,50 @@ field, value. An op sets one field of one item. Ops are never changed, only adde
 
 **Items**
 
-| Item | Fields |
-|---|---|
-| a thing: random id, 16 bytes, hex | below |
-| `device:<id>` | `name`, `kind`, `home`, `keep`, `gone`, `clock` (minutes from UTC), `checked` (when it last read all its files again), `watches` (its watched folders, for the others), `wants/<what>` |
-| `coll:<id>` | `name`, `color`, `icon`, `order`, `auto`, `keep_here/<device>`, `removed` |
-| `rule:<id>` | `rule`, `on`, `ran`, `since` (older things are left alone), `problem` |
-| `set:<name>` | `v`: settings shared by all devices. Settings of one device stay in `settings.json` there. `set:key_id` is no setting: the fingerprint of the chat's key, with which a key from the system's safe is checked. |
+- **A thing** (random id, 16 bytes, hex): its fields are listed below.
+- `device:<id>`: `name`, `kind`, `home`, `keep`, `gone`, `clock` (minutes from UTC), `checked` (when it last read all its files again), `watches` (its watched folders, for the others), `wants/<what>`.
+- `coll:<id>`: `name`, `color`, `icon`, `order`, `auto`, `keep_here/<device>`, `removed`.
+- `rule:<id>`: `rule`, `on`, `ran`, `since` (older things are left alone), `problem`.
+- `set:<name>`: `v`: settings shared by all devices. Settings of one device stay in `settings.json` there. `set:key_id` is no setting: the fingerprint of the chat's key, with which a key from the system's safe is checked.
 
 `wants/<what>`, on unless it is `false`: `clip` (what is copied elsewhere comes to its clipboard), `photos` and `files` (these come by
 themselves), `rings` (reminders ring there).
 
 **Fields of a thing**
 
-| Field | Value |
-|---|---|
-| `kind` | `text link reel video photo file folder voice sound note list drawing scan contact place event code sum clip` |
-| `at` | when it was dropped, milliseconds |
-| `text`, `title`, `note` | what was written; the name; "why I kept this" |
-| `files` | `[{role, name, root, size, mime, w, h, ms, tree, count}]`; `role` is `main`, `thumb`, `sound`, `page`, `part` |
-| `link` | `{url, host, creator, caption, sound, posted}` |
-| `save` | `{state: wait, saving, done, failed; code}` |
-| `read` | words found in pictures and pages, as text |
-| `boxes` | file root of the places of those words |
-| `said` | `[{ms, text}]` |
-| `facts` | `[{f, v, ms?}]`: `date`, `total`, `shop`, `warranty`, `seat`, `code`, `ingredient`, `place`, `step` |
-| `say/<n>` | a note beside paragraph or page `n`. Found by Find, and written by "Take everything out" |
-| `clip`, `app`, `colour` | of a `clip`: its kind (`text`, `link`, `code`, `colour`, `picture`, `files`), the app it came from, a colour |
-| `contact`, `event`, `place` | what those kinds hold |
-| `quiet`, `signature`, `shopping`, `todo` | marks: rings nowhere; a kept signature; a shopping list; a list whose open lines stand in Remember |
-| `rule`, `brought`, `roll`, `old_day` | the rule it is there by; the batch of an import; it came from the camera roll; its day before an import |
-| `sealed` | a hidden thing: all other fields, sealed |
-| `job/<name>` | who does that job, or that it is done. See Jobs. |
-| `in/<collection>`, `tag/<tag>` | `true` or `null`. One field each, so two devices never undo each other. |
-| `fits` | the collection that the thing would go into ("Put new recipes here"), or `false` once the person said no. With `in/<collection>` beside it, it was taken |
-| `pinned`, `starred`, `hidden`, `opened`, `to`, `until` | as named; `to` is a device; `until` is when it goes by itself |
-| `removed` | when, or `null` |
-| `tick/<line>` | for lists |
-| `remind` | `{at?, every?, place?, on?, text}`; `remind_done` |
-| `on/<device>` | `{files, bytes, all}`: how much of it that device holds. Written when it changes, at most once a minute. |
-| `ver/<hlc>` | an older version: `{text?, files?}` |
+#### What it is and what it holds
+
+- `kind`: `text link reel video photo file folder voice sound note list drawing scan contact place event code sum clip`.
+- `at`: when it was dropped, milliseconds.
+- `text`, `title`, `note`: what was written; the name; "why I kept this".
+- `files`: `[{role, name, root, size, mime, w, h, ms, tree, count}]`; `role` is `main`, `thumb`, `sound`, `page`, `part`.
+- `link`: `{url, host, creator, caption, sound, posted}`.
+- `save`: `{state: wait, saving, done, failed; code}`.
+- `contact`, `event`, `place`: what those kinds hold.
+- `clip`, `app`, `colour`: of a `clip`: its kind (`text`, `link`, `code`, `colour`, `picture`, `files`), the app it came from, a colour.
+
+#### What was found in it
+
+- `read`: words found in pictures and pages, as text.
+- `boxes`: file root of the places of those words.
+- `said`: `[{ms, text}]`.
+- `facts`: `[{f, v, ms?}]`: `date`, `total`, `shop`, `warranty`, `seat`, `code`, `ingredient`, `place`, `step`.
+- `say/<n>`: a note beside paragraph or page `n`. Found by Find, and written by "Take everything out".
+- `job/<name>`: who does that job, or that it is done. See Jobs.
+- `fits`: the collection that the thing would go into ("Put new recipes here"), or `false` once the person said no. With `in/<collection>` beside it, it was taken.
+
+#### Marks, place and time
+
+- `quiet`, `signature`, `shopping`, `todo`: marks: rings nowhere; a kept signature; a shopping list; a list whose open lines stand in Remember.
+- `rule`, `brought`, `roll`, `old_day`: the rule it is there by; the batch of an import; it came from the camera roll; its day before an import.
+- `sealed`: a hidden thing: all other fields, sealed.
+- `in/<collection>`, `tag/<tag>`: `true` or `null`. One field each, so two devices never undo each other.
+- `pinned`, `starred`, `hidden`, `opened`, `to`, `until`: as named; `to` is a device; `until` is when it goes by itself.
+- `removed`: when, or `null`.
+- `tick/<line>`: for lists.
+- `remind`: `{at?, every?, place?, on?, text}`; `remind_done`.
+- `on/<device>`: `{files, bytes, all}`: how much of it that device holds. Written when it changes, at most once a minute.
+- `ver/<hlc>`: an older version: `{text?, files?}`.
 
 **Going for good.** 30 days after `removed`, or at `until`, each device blanks the values of all that thing's ops, its fields and
 its search words, and removes its files. The numbers stay, so syncing still works, and a blanked op arriving again stays blank.
@@ -264,28 +269,26 @@ of the other side, finds a direct way through home routers where there is one, a
 **Pairing.** ALPN `yfme/1/pair`. The device showing the code has one offer: a 32-byte secret, six digits, 5 minutes, 3 tries. A try is
 used before anything is checked. After a wrong one the answer waits: 0.1 seconds, and twice as long each time, up to 20 seconds.
 
-| Way | What happens |
-|---|---|
-| QR | Holds `https://qa-p1.github.io/yfme/#p=<data>`; `<data>` is base64url of `{v:1, id, k: secret, a: [addresses], r: relay, n: name, x: expiry}`. The part after `#` never goes to a website, so an ordinary camera only opens the download page. The joiner proves it knows `k`. |
-| Six digits | The device is chosen under Found nearby. SPAKE2 turns the digits into a strong key, bound to both ids, and both prove it. |
+- **QR**: Holds `https://qa-p1.github.io/yfme/#p=<data>`; `<data>` is base64url of `{v:1, id, k: secret, a: [addresses], r: relay, n: name, x: expiry}`. The part after `#` never goes to a website, so an ordinary camera only opens the download page. The joiner proves it knows `k`.
+- **Six digits**: The device is chosen under Found nearby. SPAKE2 turns the digits into a strong key, bound to both ids, and both prove it.
 
 Both ways end with `welcome`: name, kind, proof, and the chat's key. When both devices have a chat, the joiner asks its person first;
 then the joiner's hidden things are sealed again with the shower's key (which lies in `chat.next` until all are written), both logs are synced as they are, and nothing is lost.
 
 **Talking.** ALPN `yfme/1`. One stream for each question: 4 bytes of length, then JSON; file bytes follow raw.
 
-| Question | Answer |
-|---|---|
-| `sync {have}` | `ops {have, ops, more}`, then the asker's `ops`, then `done`. At most 2,000 ops at a time. |
-| `list {root}` | `listed {size, bytes}`, then the hashes |
-| `piece {root, i, have}` | `sending {bytes}`, then the piece |
-| `who {roots}` | `has {roots: {root: pieces}}` |
-| `keep_ask {root}` | `yes` or `no {why}` |
-| `nudge {have, now}` | nothing. "I have something new": the other side syncs if it lacks it. Sent 50 ms after a change. |
-| `do {what}` | `ok` or `no {why}`. `what` is `open {thing, ms}`, `ring`, `done {thing}` (a reminder was answered), `print {thing}`, `get {thing}`, `run {rule, thing}`, `using`. |
-| `job_ask {thing, job}` | `yes` or `no`: "will you read this for me?" |
-| `gift {secret}` | `given {thing}`: a friend's yfme takes a thing by its link. ALPN `yfme/1/gift`; it may ask for that thing's files and nothing else. The link belongs to the first device that opens it. |
-| `key` | `key_is {key, wrapped}`: asked by a device whose copy of the chat's key is an old one, after two chats became one |
+Each line gives a question, then its answer.
+
+- `sync {have}`: `ops {have, ops, more}`, then the asker's `ops`, then `done`. At most 2,000 ops at a time.
+- `list {root}`: `listed {size, bytes}`, then the hashes.
+- `piece {root, i, have}`: `sending {bytes}`, then the piece.
+- `who {roots}`: `has {roots: {root: pieces}}`.
+- `keep_ask {root}`: `yes` or `no {why}`.
+- `nudge {have, now}`: nothing. "I have something new": the other side syncs if it lacks it. Sent 50 ms after a change.
+- `do {what}`: `ok` or `no {why}`. `what` is `open {thing, ms}`, `ring`, `done {thing}` (a reminder was answered), `print {thing}`, `get {thing}`, `run {rule, thing}`, `using`.
+- `job_ask {thing, job}`: `yes` or `no`: "will you read this for me?".
+- `gift {secret}`: `given {thing}`: a friend's yfme takes a thing by its link. ALPN `yfme/1/gift`; it may ask for that thing's files and nothing else. The link belongs to the first device that opens it.
+- `key`: `key_is {key, wrapped}`: asked by a device whose copy of the chat's key is an old one, after two chats became one.
 
 `welcome` also holds `key_id`, so that a device whose person's safe holds another key is told so. `no {why: "paused"}`: the sending was paused
 there; the asker shows `held` and asks again later.
@@ -389,16 +392,14 @@ All are immutable, with `copyWith`, `==`, `toJson`, `fromJson`. JSON names are t
 
 **Questions** (`Ask(name, args)`) and what comes back. What the real core answers to each stands in `test/fixtures/real`.
 
-| About | Questions |
-|---|---|
-| the chat | `state`; `days {since, until}`: `{days: {day: n}}`; `collections`: `{collections: [{id, name, color, icon, order, auto, count, kinds, bytes, newest}], sorted}`; `tags`; `old`; `twice`; `id {start}`: a whole id from its first letters |
-| one thing | `versions {thing}`; `versioned`: `{things: [{thing, count, last}]}`, all that have older ones; `compare {a, b}`; `where {thing}`; `blocks {thing}`: a saved page; `boxes {thing}`; `folder {thing, at, limit}`; `file {thing, path}`: where one file of a folder lies here; `copy {thing, plain}`; `wave {thing, bars}`; `suits {thing}`: a collection that fits; `fits {collection}`: `{things}` that wait for a yes to go into it; `days_left {removed}` |
-| room | `storage`: `{used, files, chat, kinds, could_go, twice, disk_free, keep, all, all_kinds}`, the last two for all devices together; `free`: what "Free up" would remove |
-| text | `when {text, now}`, `facts {text}`, `code {text}`, `sum {text}`, `warranty {bought, months}`, `languages`, `translate {text, from, to}` |
-| reminders | `reminders`: `{coming, later, todo}`; `plan`: `{rings, places, on}`, what this device rings by itself |
-| rules, folders, plugins | `rules`, `rules_try {rule}`, `watched`: also those of the other devices, with `device`; `may_watch {path}`, `plugins` |
-| coming and going | `backup`, `restore_look {folder, password, words}`, `check_words {words}`, `bring_look {path}`: `{from, things, left_out}`; `near`: `{port, words}`, what a phone announces; `key`: the chat's key for the system's safe, while open |
-| tools | `may_paste {ask}`: `{may}`, whether the picker may press the paste keys in other apps; `ask` lets a Mac ask its person; `to_read`: `{thing, path, pdf}`, the next picture for the system's own reader, `thing` null when there is none; `edit_picture {thing or path, steps, type, quality}`, `picture_size {path}`, `pdf {do, things or paths, …}`, where `do` is `count`, `order`, `join`, `stamp` or `from_pictures`, `paper {path}`, `scan_page {path, corners, look}` (`clean` when none is given), `scan_pdf {pages}`, `hear {path, from}`: `{said}`, the words in a sound that is still being recorded, empty without the model |
+- **the chat**: `state`; `days {since, until}`: `{days: {day: n}}`; `collections`: `{collections: [{id, name, color, icon, order, auto, count, kinds, bytes, newest}], sorted}`; `tags`; `old`; `twice`; `id {start}`: a whole id from its first letters.
+- **one thing**: `versions {thing}`; `versioned`: `{things: [{thing, count, last}]}`, all that have older ones; `compare {a, b}`; `where {thing}`; `blocks {thing}`: a saved page; `boxes {thing}`; `folder {thing, at, limit}`; `file {thing, path}`: where one file of a folder lies here; `copy {thing, plain}`; `wave {thing, bars}`; `suits {thing}`: a collection that fits; `fits {collection}`: `{things}` that wait for a yes to go into it; `days_left {removed}`.
+- **room**: `storage`: `{used, files, chat, kinds, could_go, twice, disk_free, keep, all, all_kinds}`, the last two for all devices together; `free`: what "Free up" would remove.
+- **text**: `when {text, now}`, `facts {text}`, `code {text}`, `sum {text}`, `warranty {bought, months}`, `languages`, `translate {text, from, to}`.
+- **reminders**: `reminders`: `{coming, later, todo}`; `plan`: `{rings, places, on}`, what this device rings by itself.
+- **rules, folders, plugins**: `rules`, `rules_try {rule}`, `watched`: also those of the other devices, with `device`; `may_watch {path}`, `plugins`.
+- **coming and going**: `backup`, `restore_look {folder, password, words}`, `check_words {words}`, `bring_look {path}`: `{from, things, left_out}`; `near`: `{port, words}`, what a phone announces; `key`: the chat's key for the system's safe, while open.
+- **tools**: `may_paste {ask}`: `{may}`, whether the picker may press the paste keys in other apps; `ask` lets a Mac ask its person; `to_read`: `{thing, path, pdf}`, the next picture for the system's own reader, `thing` null when there is none; `edit_picture {thing or path, steps, type, quality}`, `picture_size {path}`, `pdf {do, things or paths, …}`, where `do` is `count`, `order`, `join`, `stamp` or `from_pictures`, `paper {path}`, `scan_page {path, corners, look}` (`clean` when none is given), `scan_pdf {pages}`, `hear {path, from}`: `{said}`, the words in a sound that is still being recorded, empty without the model.
 
 **Events:** `do_open {thing, ms, from}`, `do_ring {from}`, `do_done {thing}`, `do_print {thing, from, problem}`, `pair_ask {name, theirs, ours}`, `paired {device}`,
 `offer`, `save_wanted {thing, url}`, `thumb_wanted {thing}`, `frames_wanted {thing}`,
@@ -450,13 +451,11 @@ one listed, unpack it to `saver/<version>`, start the extractor with it, and go 
 
 `reference/smart` has working code for each model.
 
-| Job | How | Model |
-|---|---|---|
-| `words` | `ocrs` on all systems. It reads Latin letters. iOS and macOS (Vision) and Windows (`Windows.Media.Ocr`) also ask the system, which reads more alphabets; the longer result is kept. PDFs that have text give it directly; the pages of others go to the system as pictures. | 12 MB, in the app |
-| `speech` | `symphonia` gives 16 kHz mono, `whisper-rs` the words with times | `ggml-base-q5_1.bin`, 57 MB |
-| `meaning` | `rten`, one vector for each thing and each 300 words | `multilingual-e5-small`, int8, 118 MB |
-| `picture` | `rten`, one vector for a photo, one every 5 seconds for a video, at most 24 | `clip-vit-base-patch32`, int8, 153 MB for both halves |
-| `translate` | `rten`, sentence by sentence, through English when there is no direct pair | `opus-mt`, about 100 MB for each direction |
+- `words`: `ocrs` on all systems. It reads Latin letters. iOS and macOS (Vision) and Windows (`Windows.Media.Ocr`) also ask the system, which reads more alphabets; the longer result is kept. PDFs that have text give it directly; the pages of others go to the system as pictures. Model: 12 MB, in the app.
+- `speech`: `symphonia` gives 16 kHz mono, `whisper-rs` the words with times. Model: `ggml-base-q5_1.bin`, 57 MB.
+- `meaning`: `rten`, one vector for each thing and each 300 words. Model: `multilingual-e5-small`, int8, 118 MB.
+- `picture`: `rten`, one vector for a photo, one every 5 seconds for a video, at most 24. Model: `clip-vit-base-patch32`, int8, 153 MB for both halves.
+- `translate`: `rten`, sentence by sentence, through English when there is no direct pair. Model: `opus-mt`, about 100 MB for each direction.
 
 - Models download from Hugging Face at a fixed revision with a fixed SHA-256 in `jobs/models.rs`, resumable, only when switched on.
 - When a thing's main file changes, by an edit or an older version, `job/words`, `job/speech`, `job/picture`, `read`, `boxes` and `said`

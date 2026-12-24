@@ -33,6 +33,7 @@ import '../more/pair.dart';
 import '../more/remember.dart';
 import '../more/remind.dart';
 import '../more/rules.dart';
+import '../more/scan_code.dart';
 import '../more/settings.dart';
 import '../more/sites.dart';
 import '../more/storage.dart';
@@ -44,6 +45,7 @@ import '../thing/scan.dart';
 import '../thing/share.dart';
 import '../thing/thing_page.dart';
 import '../thing/voice.dart';
+import '../ui/keyboard_away.dart';
 import '../ui/kind_chips.dart';
 import '../ui/night.dart';
 
@@ -56,6 +58,7 @@ final _alone = <String, _Make>{
   '/pair': (_, q) => PairPage(tab: q['tab']),
   '/share': (_, _) => const Night(child: SharePage()),
   '/scan': (_, _) => const Night(child: ScanPage()),
+  '/code': (_, _) => const Night(child: ScanCodePage()),
   '/popup': (_, _) => const PopupPage(
     things: ChatThings(shelf: Shelf.all, short: true),
     box: ChatBox(paste: false),
@@ -75,7 +78,7 @@ final _framed = <String, _Make>{
   '/edit/:id': (p, q) => Night(
     child: EditPage(thing: p['id']!, tool: q['tool']),
   ),
-  '/note': (_, _) => const NotePage(),
+  '/note': (_, q) => NotePage(list: q['kind'] == 'list'),
   '/draw': (_, _) => const DrawPage(),
   '/voice': (_, _) => const Night(child: VoicePage()),
   '/search': (_, q) => SearchPage(text: q['q']),
@@ -84,7 +87,7 @@ final _framed = <String, _Make>{
   '/collections/:id': (p, _) => CollectionPage(collection: p['id']!),
   '/days': (_, q) => DaysPage(day: DateTime.tryParse(q['day'] ?? '')),
   '/clipboard': (_, _) => const ClipboardPage(),
-  '/remember': (_, _) => const RememberPage(),
+  '/remember': (_, q) => RememberPage(later: q['later']),
   '/remind': (_, q) => Night(
     child: RemindPage(thing: q['thing'], text: q['text']),
   ),
@@ -115,6 +118,7 @@ const _before = {'/welcome', '/pair', '/backup', '/scan', '/popup', '/picker', '
 GoRouter makeRouter(CoreApi core, {Listenable? setUp, String? first}) => GoRouter(
   initialLocation: first ?? (core.now.setUp ? '/chat' : '/welcome'),
   refreshListenable: setUp,
+  observers: [KeyboardAwayOnPages()],
   redirect: (_, state) {
     final path = state.uri.path;
     if (core.now.setUp) return path == '/' || path == '/welcome' ? '/chat' : null;
@@ -124,6 +128,7 @@ GoRouter makeRouter(CoreApi core, {Listenable? setUp, String? first}) => GoRoute
   routes: [
     for (final e in _alone.entries) _route(e.key, e.value),
     ShellRoute(
+      observers: [KeyboardAwayOnPages()],
       builder: (_, state, child) => DeskFrame(at: state.uri, child: child),
       routes: [for (final e in _framed.entries) _route(e.key, e.value)],
     ),

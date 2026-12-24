@@ -3,6 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart' show TileCoordinates, TileLayer, TileProvider;
+import 'package:yfme/system/places.dart';
+import 'package:yfme/system/scanner.dart';
+import 'package:yfme/ui/qr_card.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/core/fake/pictures.dart';
 import 'package:yfme/system/camera_box.dart';
@@ -114,6 +117,8 @@ class FakePicker implements Picker {
   Future<List<DropFile>> videos() => _pick('videos');
   @override
   Future<List<DropFile>> files() => _pick('files');
+  @override
+  Future<List<DropFile>> music() => _pick('music');
   @override
   Future<DropFile?> folder() async {
     did.add('folder');
@@ -401,4 +406,70 @@ class FakePaper implements PaperCamera {
   Future<void> light(bool on) async => did.add('light $on');
   @override
   Future<void> close() async => did.add('close');
+}
+
+/// A device that knows where it is, with a square in place of a map.
+class FakePlaces implements Places {
+  AppFailure? fails;
+  PlaceRight right = PlaceRight.always;
+  int asked = 0;
+  int opened = 0;
+  ValueChanged<Spot>? moved;
+
+  @override
+  Future<Spot> here() async => fails == null ? (lat: 54.97, lon: -1.61) : throw fails!;
+
+  /// The system was not asked yet.
+  bool fresh = false;
+  @override
+  Future<PlaceRight?> given() async => fresh ? null : right;
+  @override
+  Future<PlaceRight> askAlways() async {
+    asked++;
+    return right;
+  }
+
+  @override
+  Future<void> openSettings() async => opened++;
+  @override
+  Widget map({
+    required Spot at,
+    required bool known,
+    required int metres,
+    required Color colour,
+    required ValueChanged<Spot> onMoved,
+    ValueKey<Object>? key,
+  }) {
+    moved = onMoved;
+    return const ColoredBox(color: Color(0xFFDDE5DD));
+  }
+}
+
+/// A camera that sees what a test tells it to.
+class FakeScanner implements CodeScanner {
+  FakeScanner({this.can = true});
+  @override
+  final bool can;
+  late ValueChanged<String> code;
+  late ValueChanged<ScanProblem> problem;
+  int opened = 0;
+
+  @override
+  Widget view({
+    required ValueChanged<String> onCode,
+    required ValueChanged<ScanProblem> onProblem,
+    bool any = false,
+  }) {
+    code = onCode;
+    problem = onProblem;
+    return const Center(
+      child: SizedBox.square(
+        dimension: 200,
+        child: QrCard(data: 'https://qa-p1.github.io/yfme/#p=eyJ2IjoxLCJpZ'),
+      ),
+    );
+  }
+
+  @override
+  Future<void> openSettings() async => opened++;
 }

@@ -29,15 +29,18 @@ part 'note/sheets.dart';
 /// Something written: a note, a text or a list. What is not written like this, a sum or a reminder, has its own look in
 /// [PlainPage].
 class NotePage extends ConsumerWidget {
-  const NotePage({super.key, this.thing});
+  const NotePage({super.key, this.thing, this.list = false});
 
   /// Without a thing it is a new one.
   final String? thing;
 
+  /// The new one is a list to tick off.
+  final bool list;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = thing;
-    if (id == null) return const NoteEditor();
+    if (id == null) return NoteEditor(list: list);
     final t = ref.watch(thingProvider(id)).value;
     if (t == null) return const YfPage(title: '', children: []);
     return const {'note', 'text', 'list'}.contains(t.kind)
@@ -48,10 +51,13 @@ class NotePage extends ConsumerWidget {
 
 /// Writing, line by line.
 class NoteEditor extends ConsumerStatefulWidget {
-  const NoteEditor({super.key, this.thing});
+  const NoteEditor({super.key, this.thing, this.list = false});
 
   /// As it is now. Null for a new note.
   final Thing? thing;
+
+  /// A new one is a list.
+  final bool list;
 
   @override
   ConsumerState<NoteEditor> createState() => _NoteEditorState();

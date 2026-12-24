@@ -8,6 +8,7 @@ Future<bool> explain(
   required String title,
   required String text,
   String go = 'Go on',
+  String no = 'Not now',
 }) async =>
     await showYfSheet<bool>(
       context,
@@ -22,7 +23,7 @@ Future<bool> explain(
             Text(title, style: YfType.heading.copyWith(color: p.ink)),
             Text(text, style: YfType.body.copyWith(color: p.inkSoft)),
             YfPrimaryButton(label: go, onTap: () => Navigator.of(context).pop(true)),
-            YfQuietButton(label: 'Not now', onTap: () => Navigator.of(context).pop(false)),
+            YfQuietButton(label: no, onTap: () => Navigator.of(context).pop(false)),
           ],
         );
       },

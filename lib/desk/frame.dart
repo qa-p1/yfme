@@ -186,8 +186,7 @@ class DeskSidebar extends ConsumerWidget {
   bool _isAt(Uri part) {
     final mine = part.pathSegments.first;
     if (at.pathSegments.isEmpty || at.pathSegments.first != mine) return false;
-    return mine != 'library' ||
-        (at.queryParameters['tab'] ?? 'reels') == part.queryParameters['tab'];
+    return mine != 'library' || at.queryParameters['tab'] == part.queryParameters['tab'];
   }
 }
 

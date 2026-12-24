@@ -97,6 +97,7 @@ impl Settings {
     pub fn all(&self, log: &Log) -> Map<String, Value> {
         const NAMES: &[&str] = &[
             "look",
+            "maps",
             "text_size",
             "haptics",
             "save_video",

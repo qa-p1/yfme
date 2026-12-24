@@ -10,7 +10,7 @@ import 'package:yfme/system/open_file.dart';
 import 'package:yfme/system/save_again.dart';
 import 'package:yfme/system/sound.dart';
 import 'package:yfme/thing/reel/stage.dart';
-import 'package:yfme/thing/shopping.dart';
+import 'package:yfme/system/shopping.dart';
 import 'package:yfme/thing/thing_page.dart';
 
 import '../support/checks.dart';

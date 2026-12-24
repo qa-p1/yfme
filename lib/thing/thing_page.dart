@@ -8,6 +8,7 @@ import '../core/live.dart';
 import '../ui/night.dart';
 import '../ui/no_thing.dart';
 import '../ui/waiting.dart';
+import 'contact.dart';
 import 'draw.dart';
 import 'file.dart';
 import 'link.dart';
@@ -75,6 +76,7 @@ Widget pageFor(Thing t, {int? ms}) => switch (t.kind) {
     child: VoicePage(thing: t.id, ms: ms),
   ),
   'link' => LinkPage(thing: t.id),
+  'contact' => ContactPage(thing: t.id),
   'drawing' => DrawPage(thing: t.id),
   'text' ||
   'note' ||

@@ -11,6 +11,8 @@ import 'package:yfme/system/camera_roll.dart';
 import 'package:yfme/system/next_drop.dart';
 import 'package:yfme/system/paste.dart';
 import 'package:yfme/system/pick.dart';
+import 'package:yfme/system/places.dart';
+import 'package:yfme/system/scanner.dart';
 import 'package:yfme/system/screen_recorder.dart';
 
 import '../support/checks.dart';
@@ -32,8 +34,12 @@ void main() {
   late FakeScreenRecorder screen;
   late FakePaste paste;
   late _Roll roll;
+  late FakePlaces places;
+  late FakeScanner scanner;
 
   setUp(() {
+    places = FakePlaces();
+    scanner = FakeScanner();
     core = FakeCore.full();
     picker = FakePicker();
     camera = FakeCamera();
@@ -43,6 +49,8 @@ void main() {
   });
 
   List<Object> stand() => [
+    placesProvider.overrideWithValue(places),
+    scannerProvider.overrideWithValue(scanner),
     pickerProvider.overrideWithValue(picker),
     cameraProvider.overrideWithValue(camera),
     screenRecorderProvider.overrideWithValue(screen),
@@ -60,7 +68,8 @@ void main() {
 
   Future<Thing> newest() async => (await core.things(const Query(), limit: 1)).things.single;
   Future<void> tap(WidgetTester t, String text) async {
-    await t.ensureVisible(find.text(text).last);
+    // In the middle: at the top the page's title lies over it.
+    await Scrollable.ensureVisible(t.element(find.text(text).last), alignment: .5);
     await t.pump();
     await t.tap(find.text(text).last);
     await settle(t);
@@ -210,7 +219,7 @@ void main() {
   testWidgets('a place, found or written down', (t) async {
     await show(t);
     await tap(t, 'Place');
-    await t.enterText(find.byType(TextField).at(1), 'The bench');
+    await t.enterText(find.widgetWithText(TextField, 'What is here'), 'The bench');
     await tap(t, 'Drop it');
     final got = await newest();
     expect((got.kind, got.title, got.place!.lat), ('place', 'The bench', 54.97));
@@ -223,10 +232,55 @@ void main() {
     await tap(t, 'Go on');
     await tap(t, 'Drop it');
     expect(find.text('Give it a name'), findsOneWidget);
-    await t.enterText(find.byType(TextField).at(1), 'Aunt May');
+    await t.enterText(find.widgetWithText(TextField, 'What is here'), 'Aunt May');
     await tap(t, 'Drop it');
     expect((await newest()).place, isNull);
     expect((await newest()).title, 'Aunt May');
+  });
+
+  testWidgets('a place somewhere else, chosen on the map', (t) async {
+    picker.may = false;
+    await show(t);
+    await tap(t, 'Place');
+    await tap(t, 'Choose on the map');
+    places.moved!((lat: 51.5, lon: -.12));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'What is here'), 'The river');
+    await tap(t, 'Drop it');
+    final got = await newest();
+    expect((got.title, got.place!.lat, got.place!.lon), ('The river', 51.5, -.12));
+  });
+
+  testWidgets('a Wi-Fi, music, and the ways that open a page', (t) async {
+    await show(t);
+    await tap(t, 'Wi-Fi');
+    await t.enterText(find.widgetWithText(TextField, 'Its name'), 'Home');
+    await t.enterText(find.widgetWithText(TextField, 'Password'), 'a;b');
+    await tap(t, 'Drop it');
+    final got = await newest();
+    expect((got.kind, got.title, got.words), ('code', 'Home', r'WIFI:T:WPA;S:Home;P:a\;b;;'));
+    await show(t);
+    await tap(t, 'Music');
+    expect(picker.did.last, 'music');
+    for (final (label, page) in [
+      ('Checklist', '/note?kind=list'),
+      ('Scan a code', '/code'),
+      ('Reminder', '/remind'),
+      ('For later', '/remember?later='),
+    ]) {
+      await show(t);
+      await tap(t, label);
+      expect(find.text(page), findsOneWidget);
+    }
+  });
+
+  testWidgets('what waits for its day can be neither hidden nor gone before', (t) async {
+    await show(t);
+    await tap(t, 'Remove it after a day');
+    await tap(t, 'Reminder');
+    expect(find.textContaining('It has to stay until its day'), findsOneWidget);
+    expect(find.text('/remind'), findsNothing);
+    await t.pump(const Duration(seconds: 6));
   });
 
   testWidgets('a contact, picked or written down', (t) async {

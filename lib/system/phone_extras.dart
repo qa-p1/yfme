@@ -244,6 +244,11 @@ class PhoneChannel implements PhoneExtras {
   /// The files of the keyboard changed.
   Future<void> lists() => _ask<void>('lists');
 
+  /// Something is being written, so an iPhone's offer to send what was copied goes out of the way.
+  Future<void> writing() async {
+    if (Platform.isIOS) await _ask<void>('writing');
+  }
+
   /// Whether the phone's own copies are wanted.
   Future<void> watch({required bool on}) => _ask<void>('watch', {'on': on});
 

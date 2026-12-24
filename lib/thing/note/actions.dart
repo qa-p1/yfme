@@ -2,7 +2,11 @@ part of '../note.dart';
 
 /// What the page of a note knows, and what its buttons do. How it looks is in `note.dart`.
 abstract class _NoteActions extends ConsumerState<NoteEditor> {
-  late final NoteDoc _doc = widget.thing == null ? NoteDoc() : NoteDoc.of(widget.thing!);
+  late final NoteDoc _doc = widget.thing != null
+      ? NoteDoc.of(widget.thing!)
+      : widget.list
+      ? NoteDoc.list()
+      : NoteDoc();
   late final NoteKeeper _keeper = NoteKeeper(
     ref.read(coreProvider),
     _doc,

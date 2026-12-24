@@ -96,6 +96,14 @@ void main() {
     expect(find.byType(PictureTile).evaluate().length, lessThan(80));
   });
 
+  testWidgets('it opens on the first shelf with something on it', (t) async {
+    core = FakeCore.empty()..still();
+    await core.drop(const Drop(files: [DropFile(path: '/tmp/a.pdf')]));
+    await show(t);
+    expect(find.text('No reels yet'), findsNothing);
+    expect(find.text('a.pdf'), findsOneWidget);
+  });
+
   testWidgets('an empty shelf says so', (t) async {
     core = FakeCore.empty();
     await show(t, tab: 'voice');

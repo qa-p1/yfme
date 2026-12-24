@@ -28,42 +28,6 @@ class _NoTiles extends TileProvider {
       MemoryImage(TileProvider.transparentImage);
 }
 
-class FakePlaces implements Places {
-  AppFailure? fails;
-  PlaceRight right = PlaceRight.always;
-  int asked = 0;
-  int opened = 0;
-  ValueChanged<Spot>? moved;
-
-  @override
-  Future<Spot> here() async => fails == null ? (lat: 54.97, lon: -1.61) : throw fails!;
-
-  /// The system was not asked yet.
-  bool fresh = false;
-  @override
-  Future<PlaceRight?> given() async => fresh ? null : right;
-  @override
-  Future<PlaceRight> askAlways() async {
-    asked++;
-    return right;
-  }
-
-  @override
-  Future<void> openSettings() async => opened++;
-  @override
-  Widget map({
-    required Spot at,
-    required bool known,
-    required int metres,
-    required Color colour,
-    required ValueChanged<Spot> onMoved,
-    ValueKey<Object>? key,
-  }) {
-    moved = onMoved;
-    return const ColoredBox(color: Color(0xFFDDE5DD));
-  }
-}
-
 void main() {
   late ToldCore core;
   late FakePlaces places;

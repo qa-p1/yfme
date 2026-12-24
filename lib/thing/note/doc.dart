@@ -29,6 +29,13 @@ class NoteDoc {
     if (kind != 'list') _lines = [Line(_newId(), o: between(null, null))];
   }
 
+  /// A new list, with a line to write the first thing on.
+  factory NoteDoc.list() {
+    final doc = NoteDoc(kind: 'list');
+    doc._lines = [Line(doc._newId(), o: between(null, null), t: 'check')];
+    return doc;
+  }
+
   factory NoteDoc.of(Thing t) => NoteDoc(kind: t.kind)..take(t);
 
   /// Of the thing as it is saved: `note`, `text` or `list`.
