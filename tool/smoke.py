@@ -114,7 +114,7 @@ def save(film, ask, alive):
 
 def smoke(app, cli, seconds, shot, film):
     folder = tempfile.mkdtemp(prefix="yfme-smoke-")
-    env = dict(os.environ, YFME_DIR=folder, YFME_OFFLINE="0" if film else "1")
+    env = dict(os.environ, YFME_DIR=folder, YFME_OFFLINE="0" if film else "1", YFME_SMOKE_ASK=os.path.join(folder, "ask"))
     log = open(os.path.join(folder, "smoke.log"), "w+b")
     running = None
 
@@ -126,6 +126,31 @@ def smoke(app, cli, seconds, shot, film):
     def alive():
         if running.poll() is not None:
             raise Failed(f"yfme ended by itself with {running.returncode}")
+
+    asking = os.path.join(folder, "ask")
+
+    def inside(word, windows=("main",)):
+        """Every window draws itself for us. Only a Mac needs it: there nobody else may look at the screen."""
+        if sys.platform != "darwin" and not os.environ.get("SMOKE_INSIDE"):
+            return
+        with open(asking, "w") as f:
+            f.write(word)
+        for window in windows:
+            said, end = f"{asking}.{word}.{window}", time.monotonic() + 40
+            while not os.path.exists(said + ".txt"):
+                alive()
+                if time.monotonic() > end:
+                    raise Failed(f"{window} does not answer to {word}")
+                time.sleep(0.2)
+            alive()
+            with open(said + ".txt", encoding="utf-8") as f:
+                n = f.read()
+            print(f"{word}: {window} has {n} colours.")
+            if shot and os.path.exists(said + ".png"):
+                root, end_ = os.path.splitext(shot)
+                shutil.copy(said + ".png", f"{root}-{word}-{window}{end_}")
+            if not n.isdigit() or int(n) < 20:
+                raise Failed(f"{window} stayed empty at {word}: {n}")
 
     try:
         running = subprocess.Popen([app], env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -158,6 +183,8 @@ def smoke(app, cli, seconds, shot, film):
         if (r := ask("find", WORDS)).returncode != 0 or TEXT not in r.stdout:
             raise Failed(f"The text was not found: {r.stderr.strip() or r.stdout.strip()}")
         print("A text goes in and is found.")
+        inside("chat")
+        inside("shake")
         json.loads(r.stdout)
         alive()
 
@@ -167,6 +194,7 @@ def smoke(app, cli, seconds, shot, film):
                 raise Failed(f"The {window} did not open: {r.stderr.strip() or r.stdout.strip()}")
             time.sleep(4)
             alive()
+            inside(window, (window, "main"))
             if shot:
                 root, end_ = os.path.splitext(shot)
                 picture(f"{root}-{window}{end_}")
@@ -179,6 +207,7 @@ def smoke(app, cli, seconds, shot, film):
                 raise Failed(f"With the {window} open nothing goes in: {r.stderr.strip()}")
             time.sleep(1)
             alive()
+        inside("shake-again")
         print("The small windows open.")
 
         if film:

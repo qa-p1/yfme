@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       only: { description: 'android, ios, macos, windows, linux or cli; empty for all', default: '' }
+      mac: { description: 'the Mac to build and try on, like macos-15-intel', default: macos-15 }
       # The draft of a release without a tag. GitHub sets the tag when the maker publishes it.
       release: { description: 'like v1.0.0, to make its draft from this commit', default: '' }
 
@@ -24,7 +25,7 @@ env:
   BUNDLE_ID: io.github.qap1.yfme
 
 concurrency:
-  group: build-${{ github.ref }}-${{ inputs.only }}
+  group: build-${{ github.ref }}-${{ inputs.only }}-${{ inputs.mac }}
   cancel-in-progress: true
 
 jobs:
@@ -129,7 +130,7 @@ jobs:
 
   macos:
     if: ${{ !inputs.only || inputs.only == 'macos' }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
       - name: The newest Xcode here # pro_video_editor needs the kits of iOS 26 and macOS 26

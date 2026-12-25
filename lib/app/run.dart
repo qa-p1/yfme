@@ -11,6 +11,7 @@ import 'app.dart';
 import 'binding.dart';
 import 'boot.dart';
 import 'services.dart';
+import 'smoke.dart';
 import 'windows.dart';
 
 /// Starts yfme, or the page of one of its small windows, which has an engine of its own and comes here too.
@@ -18,6 +19,12 @@ Future<void> runYfme(List<String> words) async {
   YfBinding.ensure();
   final desk = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
   final small = desk ? await smallWindowHere() : null;
+  if (desk) {
+    answerSmoke(switch (small) {
+      SystemSmall(:final which) => which.name,
+      _ => 'main',
+    });
+  }
   if (small != null) return runApp(_small(small, null));
   final views = Platform.isWindows ? ViewsInOne() : null;
   final windows = desk ? SystemDeskWindows(views: views) : null;
