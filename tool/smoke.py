@@ -8,6 +8,7 @@ saved, which needs the Python and the ffmpeg inside the package.
 """
 
 import argparse
+import glob
 import json
 import os
 import shutil
@@ -52,6 +53,24 @@ def colours(path):
         return None
     done = subprocess.run(["identify", "-format", "%k", path], capture_output=True, text=True, timeout=60)
     return int(done.stdout) if done.returncode == 0 and done.stdout.strip().isdigit() else None
+
+
+def crash(pid):
+    """What a Mac wrote about a crash of this one: the reason, and where it was."""
+    time.sleep(4)  # it writes a moment later
+    for f in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/yfme*.ips")):
+        with open(f, encoding="utf-8", errors="replace") as o:
+            try:
+                r = json.loads(o.read().split("\n", 1)[1])
+            except (IndexError, ValueError):
+                continue
+        if r.get("pid") != pid:
+            continue
+        images = r.get("usedImages", [])
+        frames = r.get("threads", [{}])[r.get("faultingThread", 0)].get("frames", [])[:70]
+        where = [f"{images[x['imageIndex']].get('name', '?')} {x.get('symbol', x.get('imageOffset'))}" for x in frames]
+        return "\n".join([str(r.get("exception")), str(r.get("termination")), str(r.get("asi")), *where])
+    return "no report of a crash"
 
 
 def small_on_windows(pid):
@@ -228,6 +247,8 @@ def smoke(app, cli, seconds, shot, film):
         log.seek(0)
         print(log.read().decode("utf-8", "replace")[-8000:], file=sys.stderr)
         print(f"Smoke test: {e}", file=sys.stderr)
+        if sys.platform == "darwin" and running and running.poll() is not None:
+            print(crash(running.pid), file=sys.stderr)
         return 1
     finally:
         if running and running.poll() is None:
