@@ -6,6 +6,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'windows.dart';
+
 /// For tool/smoke.py, which names a file in YFME_SMOKE_ASK and writes a word into it. Every window answers with what it
 /// draws and how many colours that has, because a Mac shows its screen to no other program. At "shake" the window changes its size
 /// again and again first, which once ended programs on Macs.
@@ -39,10 +41,7 @@ Future<void> _shake() async {
   if (w == null) throw StateError('no window');
   final b = w.bounds;
   for (var i = 0; i < 40; i++) {
-    w.setSize(
-      ui.Size(b.width + (i.isEven ? 60 : 0), b.height + (i.isEven ? 30 : 0)).toNative(),
-      false,
-    );
+    await frameTo(w, Size(b.width + (i.isEven ? 60 : 0), b.height + (i.isEven ? 30 : 0)));
     await Future<void>.delayed(Duration(milliseconds: i % 8 == 7 ? 400 : 60));
   }
   await Future<void>.delayed(const Duration(milliseconds: 500));

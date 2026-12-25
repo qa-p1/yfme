@@ -94,6 +94,24 @@ void _freeThread() {
   }
 }
 
+const _frames = MethodChannel('yfme/frames');
+
+/// Gives a window its size, and its place on the screen when there is one. On macOS never straight from Dart: `Frames` in
+/// `macos/Runner/MainFlutterWindow.swift` says why. [bare] lets the page there take the place of the title too.
+Future<void> frameTo(Window w, Size size, {Offset? at, bool bare = false}) async {
+  if (Platform.isMacOS) {
+    return _frames.invokeMethod<void>('set', {
+      'window': w.nativeObject.address,
+      'width': size.width,
+      'height': size.height,
+      'x': ?at?.dx,
+      'y': ?at?.dy,
+      'bare': bare,
+    });
+  }
+  at == null ? w.setSize(size.toNative(), false) : w.bounds = (at & size).toNative();
+}
+
 /// Says to a page in a small window what it is for now. It fails as long as nobody listens there.
 typedef _Tell = Future<void> Function(String what);
 
@@ -251,6 +269,10 @@ class SystemDeskWindows implements DeskWindows {
         Log.warn('windows: the frame of ${w.name} was not found');
         return null;
       }
+      if (Platform.isMacOS) {
+        final now = found.size;
+        await frameTo(found, w == Small.shot ? Size(now.width, now.height) : w.size, bare: true);
+      }
       final frame = found
         ..title = 'yfme'
         ..setFrameless(true)
@@ -262,7 +284,7 @@ class SystemDeskWindows implements DeskWindows {
         ..setCornerPreference(
           w == Small.shot ? WindowCornerPreference.doNotRound : WindowCornerPreference.round,
         );
-      if (w != Small.shot) frame.setSize(w.size.toNative(), false);
+      if (w != Small.shot && !Platform.isMacOS) await frameTo(frame, w.size);
       frame.addListener((e) {
         // A click elsewhere is done with the picker. The chat stays, so that things can be dragged onto it.
         if (e is WindowBlurredEvent && w == Small.picker && _up.contains(w)) hide(w).ignore();
@@ -323,10 +345,10 @@ class SystemDeskWindows implements DeskWindows {
     final m = (await _made[w])!;
     // Its page begins anew while nobody sees it yet. A page that is still starting is new anyway.
     await _tell(m, what);
-    final void Function() place;
+    void Function()? place;
     if (w == Small.shot) {
-      final at = (await _usable()).toNative();
-      place = () => m.window.bounds = at;
+      final at = await _usable();
+      await frameTo(m.window, at.size, at: at.topLeft);
     } else {
       final at = await calcWindowPosition(w.size, switch (w) {
         Small.popup => Alignment.bottomRight,
@@ -335,13 +357,13 @@ class SystemDeskWindows implements DeskWindows {
       final edge = w == Small.popup ? const Offset(-16, -16) : Offset.zero;
       place = () => m.window.position = (at + edge).toNative();
     }
-    place();
+    place?.call();
     _up.add(w);
     m.window
       ..show()
       ..focus();
     // Some window systems forget the place of a window that was never there before.
-    if (w != Small.shot) place();
+    place?.call();
   }
 
   Future<void> _tell(_Made m, String what) async {
