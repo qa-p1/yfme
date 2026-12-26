@@ -473,7 +473,7 @@ mod tests {
     #[test]
     fn ticks_follow_their_line() {
         let t = ticks("Tomatoes\n\nBasil\nTomatoes");
-        assert_eq!(t[0].0, format!("{}", t[2].0.trim_end_matches("~2")));
+        assert_eq!(t[0].0, t[2].0.trim_end_matches("~2"));
         assert_eq!((t[1].1.as_str(), t.len()), ("Basil", 3));
         assert_eq!(ticks("Basil")[0].0, t[1].0);
         assert_eq!(ticks("a")[0].0, "tick/e40c292c");

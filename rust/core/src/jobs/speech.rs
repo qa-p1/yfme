@@ -140,6 +140,18 @@ fn quiet(s: &[f32]) -> bool {
     t.iter().map(|x| x * x).sum::<f32>() / (t.len().max(1) as f32) < 0.00002
 }
 
+/// Whether somebody speaks: a voice comes and goes, and a room does not. The loud moments have to be twice as strong as the
+/// quiet ones, and more than a rustle.
+fn spoken(s: &[f32]) -> bool {
+    let mut loud: Vec<f32> = s
+        .chunks(RATE / 50)
+        .map(|c| (c.iter().map(|x| x * x).sum::<f32>() / c.len() as f32).sqrt())
+        .collect();
+    loud.sort_by(f32::total_cmp);
+    let at = |part: usize| loud.get(loud.len() * part / 100).copied().unwrap_or(0.0);
+    at(92) > 0.003 && at(92) > at(20) * 2.0
+}
+
 /// How loud it is, as 60 bars from 0 to 1, and how long, for the wave on a card.
 pub fn wave(path: &Path, bars: usize) -> Result<(Vec<f32>, u64)> {
     let mut loud: Vec<f32> = vec![];
@@ -168,6 +180,30 @@ pub fn wave(path: &Path, bars: usize) -> Result<(Vec<f32>, u64)> {
 
 pub struct Ear {
     c: WhisperContext,
+}
+
+/// What is known about a sound before it is heard. Nothing by default.
+#[derive(Clone, Debug, Default)]
+pub struct Expect {
+    /// Its language, like `en`. A few words are too little to tell it from.
+    lang: Option<String>,
+    /// Words that are likely in it, written as they should come out.
+    hint: Option<String>,
+}
+
+impl Expect {
+    /// Takes only what the model can use: a language it does not know, or none, is found by itself.
+    pub fn of(lang: &str, hint: &str) -> Expect {
+        let lang = lang.split(['-', '_']).next().unwrap_or("").to_lowercase();
+        let known = lang.len() == 2
+            && lang.chars().all(|c| c.is_ascii_lowercase())
+            && whisper_rs::get_lang_id(&lang).is_some();
+        let hint: String = hint.chars().filter(|c| *c != '\0').take(600).collect();
+        Expect {
+            lang: known.then_some(lang),
+            hint: Some(hint).filter(|h| !h.trim().is_empty()),
+        }
+    }
 }
 
 /// Whether this processor has what whisper.cpp is made with, see `.cargo/config.toml`. Without it the whole app would stop.
@@ -201,7 +237,7 @@ impl Ear {
             if stop.load(Ordering::Relaxed) {
                 return Err(CoreError::Refused("stopped"));
             }
-            self.part(s, from, &mut lang, stop, &mut out)?;
+            self.part(s, from, &mut lang, None, stop, &mut out)?;
             from += s.len() as u64 * 1000 / RATE as u64;
             said(from as f32);
             Ok(true)
@@ -215,11 +251,13 @@ impl Ear {
         s: &[f32],
         from: u64,
         lang: &mut Option<String>,
+        hint: Option<&str>,
         stop: &Arc<AtomicBool>,
         out: &mut Vec<Said>,
     ) -> Result<()> {
         let loud = s.iter().map(|x| x * x).sum::<f32>() / s.len().max(1) as f32;
-        if loud > 0.000_001 {
+        // With a hint it would find those words in the hiss of a quiet room, too, and a command would be done that nobody gave.
+        if loud > 0.000_001 && (hint.is_none() || spoken(s)) {
             let mut st = self.c.create_state().map_err(odd)?;
             let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
             let threads = std::thread::available_parallelism()
@@ -234,6 +272,15 @@ impl Ear {
             p.set_suppress_blank(true);
             p.set_suppress_nst(true);
             p.set_language(Some(lang.as_deref().unwrap_or("auto")));
+            if let Some(h) = hint {
+                p.set_initial_prompt(h);
+                // The model always looks at half a minute. For a few words a part of that is enough and takes less than half as long.
+                // Below 768 it begins to say things twice.
+                p.set_audio_ctx((s.len() / (RATE / 50) + 200).clamp(768, 1500) as i32);
+                // Whoever waits for a command is better off with the first answer than with five tries.
+                p.set_temperature_inc(0.0);
+                p.set_max_tokens(64 + (s.len() / RATE * 8) as i32);
+            }
             // Not `set_abort_callback_safe`: in 0.16 it reads its closure as another type than it wrote, and stops at random.
             // SAFETY: `stop` is borrowed until the end of this function, so it outlives `full`, which alone calls `halted`, and
             // an atomic may be read from any thread.
@@ -255,7 +302,10 @@ impl Ear {
                 *lang = whisper_rs::get_lang_str(st.full_lang_id_from_state()).map(str::to_string);
             }
             for g in st.as_iter() {
-                let text = g.to_str_lossy().map(|t| t.trim().to_string()).unwrap_or_default();
+                let mut text = g.to_str_lossy().map(|t| t.trim().to_string()).unwrap_or_default();
+                if hint.is_some() {
+                    text = once(&text);
+                }
                 if g.no_speech_probability() > 0.6 || !word(&text) {
                     continue;
                 }
@@ -270,10 +320,11 @@ impl Ear {
     }
 
     /// The words of samples that are here already, as of a recording that goes on.
-    pub fn hear_samples(&self, pcm: &[f32], stop: &Arc<AtomicBool>) -> Result<Vec<Said>> {
-        let (mut out, mut lang) = (vec![], None);
+    pub fn hear_samples(&self, pcm: &[f32], expect: &Expect, stop: &Arc<AtomicBool>) -> Result<Vec<Said>> {
+        let (mut out, mut lang) = (vec![], expect.lang.clone());
         for (n, s) in pcm.chunks(RATE * 30).enumerate() {
-            self.part(s, n as u64 * 30_000, &mut lang, stop, &mut out)?;
+            let hint = expect.hint.as_deref();
+            self.part(s, n as u64 * 30_000, &mut lang, hint, stop, &mut out)?;
         }
         Ok(tidy(out))
     }
@@ -324,8 +375,10 @@ pub fn so_far(path: &Path, from: u64) -> Result<(Vec<f32>, u64)> {
     let mono: Vec<f32> = b
         .chunks_exact(frame as usize)
         .map(|c| {
-            c.chunks_exact(2)
-                .map(|x| i16::from_le_bytes([x[0], x[1]]) as f32 / 32768.0)
+            c.as_chunks()
+                .0
+                .iter()
+                .map(|x| i16::from_le_bytes(*x) as f32 / 32768.0)
                 .sum::<f32>()
                 / channels as f32
         })
@@ -347,6 +400,26 @@ pub fn so_far(path: &Path, from: u64) -> Result<(Vec<f32>, u64)> {
 fn word(t: &str) -> bool {
     let bare = t.trim_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '[' | '(' | '*' | '♪'));
     t.chars().any(char::is_alphanumeric) && !matches!(bare.chars().next(), Some('[' | '(' | '*' | '♪'))
+}
+
+/// `Take a photo. Take a photo.` was said once: on a short sound the model likes to go round in a circle.
+fn once(t: &str) -> String {
+    let mut out: Vec<&str> = vec![];
+    for s in t
+        .split_inclusive(['.', '!', '?'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        // One word can be meant twice, and `12.50` is no end of a sentence.
+        if s.contains(' ') && out.last() == Some(&s) {
+            continue;
+        }
+        out.push(s);
+    }
+    if out.len() == t.split_inclusive(['.', '!', '?']).count() {
+        return t.to_string();
+    }
+    out.join(" ")
 }
 
 /// On silence and music it likes to say one line again and again. Three times the same is nothing.
@@ -443,6 +516,65 @@ mod tests {
         std::fs::write(d.path().join("x.mp3"), "nothing").unwrap();
         assert!(so_far(&d.path().join("x.mp3"), 0).is_err());
         assert!(decode(&d.path().join("x.mp3"), |_| Ok(true)).is_err());
+    }
+
+    #[test]
+    fn only_what_the_model_can_use_is_expected() {
+        let e = |l: &str, h: &str| {
+            let e = Expect::of(l, h);
+            (e.lang, e.hint)
+        };
+        assert_eq!(
+            e("en", "Start a scan."),
+            (Some("en".into()), Some("Start a scan.".into()))
+        );
+        assert_eq!(e("de-AT", " "), (Some("de".into()), None));
+        assert_eq!(e("en_GB", "a\0b"), (Some("en".into()), Some("ab".into())));
+        for odd in ["", "auto", "xx", "e\0", "english"] {
+            assert_eq!(e(odd, "").0, None, "{odd:?}");
+        }
+        assert_eq!(e("", &"é".repeat(5000)).1.unwrap().chars().count(), 600);
+    }
+
+    #[test]
+    fn a_room_is_no_voice() {
+        let mut x = 7u32;
+        let mut hiss = |n: usize, loud: f32| -> Vec<f32> {
+            (0..n)
+                .map(|_| {
+                    x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    ((x >> 16) as f32 / 65_536.0 - 0.5) * loud
+                })
+                .collect()
+        };
+        for loud in [0.0, 0.002, 0.01, 0.1, 0.6] {
+            assert!(!spoken(&hiss(3 * RATE, loud)), "{loud}");
+        }
+        // Three words of a third of a second in a room that hisses, and a word in a long silence.
+        let mut s = vec![];
+        for _ in 0..3 {
+            s.extend(hiss(RATE / 3, 0.01));
+            s.extend(hiss(RATE / 3, 0.1));
+        }
+        assert!(spoken(&s));
+        let mut s = hiss(4 * RATE, 0.004);
+        s.extend(hiss(RATE / 2, 0.06));
+        assert!(spoken(&s));
+        assert!(!spoken(&[]));
+    }
+
+    #[test]
+    fn what_goes_round_in_a_circle_is_said_once() {
+        assert_eq!(once("Take a photo. Take a photo. Take a photo."), "Take a photo.");
+        for t in [
+            "I spent 12.50 on lunch.",
+            "No. No.",
+            "Take a photo. Start a scan.",
+            "Undo that",
+            "",
+        ] {
+            assert_eq!(once(t), t);
+        }
     }
 
     #[test]

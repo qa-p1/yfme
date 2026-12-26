@@ -279,12 +279,18 @@ impl Jobs {
     }
 
     /// The words of a recording that goes on, from `from` milliseconds. Gives how far it was heard.
-    pub fn hear_so_far(&self, core: &Engine, path: &std::path::Path, from: u64) -> Result<Value> {
+    pub fn hear_so_far(
+        &self,
+        core: &Engine,
+        path: &std::path::Path,
+        from: u64,
+        expect: &speech::Expect,
+    ) -> Result<Value> {
         if !self.is_on(core, "speech") {
             return Err(CoreError::NoModel);
         }
         let (pcm, until) = speech::so_far(path, from)?;
-        let mut said = self.ear()?.hear_samples(&pcm, &self.stop)?;
+        let mut said = self.ear()?.hear_samples(&pcm, expect, &self.stop)?;
         for s in &mut said {
             s.ms += from;
         }

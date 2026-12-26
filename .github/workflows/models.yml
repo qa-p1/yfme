@@ -10,6 +10,8 @@ on:
       - rust/core/src/jobs/**
       - rust/core/tests/models.rs
       - rust/core/tests/searches.json
+      - rust/core/tests/commands/**
+      - tool/say_commands.sh
 permissions:
   contents: read
 concurrency:
@@ -28,6 +30,7 @@ jobs:
     env:
       YFME_MODELS: ${{ github.workspace }}/build/models
       YFME_SAMPLE: ${{ github.workspace }}/build/sample.wav
+      YFME_COMMANDS: ${{ github.workspace }}/build/commands
       YFME_PAGE: ${{ github.workspace }}/build/page.png
       YFME_PAGE_WORDS: 'Garden centre Hill Road 12 Watering can 14.90 Basil 2.40 Total 17.30 Thank you'
     steps:
@@ -56,6 +59,9 @@ jobs:
               d.text((90, 90 + n * 100), t, font=f, fill='#222')
           i.rotate(2, expand=True, fillcolor='#5a4a3a').save('build/page.png')
           PY
+      - run: |
+          sudo apt-get install -y flite sox
+          tool/say_commands.sh build/commands
       # Without YFME_OFFLINE, because the models have to come.
       - env: { YFME_DUMP: '1' }
         run: cargo test --release --manifest-path rust/Cargo.toml -p yfme_core --test models -- --ignored --nocapture --test-threads 1 --skip ten_sentences

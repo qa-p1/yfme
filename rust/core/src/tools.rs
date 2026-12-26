@@ -525,9 +525,12 @@ impl Engine {
                 let words: Map<String, Value> = words.into_iter().map(|(k, v)| (k, json!(v))).collect();
                 json!({ "port": port, "words": words })
             }
-            "hear" => self
-                .jobs
-                .hear_so_far(self, Path::new(&s("path")), n("from").unwrap_or(0))?,
+            "hear" => self.jobs.hear_so_far(
+                self,
+                Path::new(&s("path")),
+                n("from").unwrap_or(0),
+                &jobs::speech::Expect::of(&s("lang"), &s("hint")),
+            )?,
             "copy" => json!(self.copy_of(&s("thing"), a.get("plain") == Some(&json!(true)))?),
             "boxes" => self.boxes_of(&s("thing"))?,
             "may_paste" => json!({ "may": self.may_paste(a.get("ask") == Some(&json!(true))) }),

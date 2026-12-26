@@ -547,7 +547,7 @@ async fn exports_phones_and_addresses() {
     assert_eq!(left, 600_000);
     // Without the model there are no words while recording, and that is said.
     assert_eq!(
-        a.call(json!({ "q": "ask", "name": "hear", "args": { "path": z } }))
+        a.call(json!({ "q": "ask", "name": "hear", "args": { "path": z, "lang": "en", "hint": "Start a scan." } }))
             .await,
         Err("no_model".into())
     );

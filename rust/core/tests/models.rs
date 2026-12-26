@@ -11,7 +11,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use yfme_core::jobs::models::Models;
-use yfme_core::jobs::speech::Ear;
+use yfme_core::jobs::speech::{Ear, Expect};
 use yfme_core::jobs::translate::Translator;
 use yfme_core::jobs::words;
 
@@ -62,8 +62,10 @@ fn samples(p: &Path) -> Vec<i16> {
     let at = b.windows(4).position(|w| w == b"data").unwrap();
     let n = u32::from_le_bytes(b[at + 4..at + 8].try_into().unwrap()) as usize;
     b[at + 8..(at + 8 + n).min(b.len())]
-        .chunks_exact(2)
-        .map(|c| i16::from_le_bytes([c[0], c[1]]))
+        .as_chunks()
+        .0
+        .iter()
+        .map(|c| i16::from_le_bytes(*c))
         .collect()
 }
 
@@ -145,6 +147,62 @@ async fn words_come_with_their_times() {
     for p in [quiet, tone] {
         assert_eq!(ear.hear(&p, &stop, |_| {}).unwrap(), [], "{}", p.display());
     }
+}
+
+/// Short commands from the folder that `YFME_COMMANDS` names, as they come from the microphone. What is said in `a.wav` stands in
+/// `a.txt`. `tool/say_commands.sh` makes them.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the model for speech, 57 MB"]
+async fn commands_are_heard_soon() {
+    let m = models(&["speech"]).await;
+    let dir = std::env::var("YFME_COMMANDS").expect("YFME_COMMANDS names a folder");
+    let ear = Ear::new(&m.path("speech.bin").unwrap()).unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let expect = Expect::of("en", include_str!("commands/hint.txt"));
+    let mut all: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "wav"))
+        .collect();
+    all.sort();
+    let bare = |s: &str| -> String {
+        let s = s.to_lowercase().replace('-', "");
+        s.chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect()
+    };
+    let mut right = 0;
+    for p in &all {
+        let pcm: Vec<f32> = samples(p).iter().map(|x| *x as f32 / 32768.0).collect();
+        let t = Instant::now();
+        let said = ear.hear_samples(&pcm, &expect, &stop).unwrap();
+        let took = t.elapsed();
+        let got = said.iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join(" ");
+        let want = std::fs::read_to_string(p.with_extension("txt")).unwrap();
+        let ok = bare(&got).trim() == bare(&want).trim();
+        right += usize::from(ok);
+        println!(
+            "{} {:>5} ms  {got:?}{}",
+            if ok { "ok " } else { "NOT" },
+            took.as_millis(),
+            if ok {
+                String::new()
+            } else {
+                format!("  <- {want:?}")
+            }
+        );
+    }
+    println!("{right} of {} word for word", all.len());
+    assert!(right * 10 >= all.len() * 7, "{right} of {}", all.len());
+
+    // What is expected is not heard where nobody speaks.
+    let mut x = 7u32;
+    let hiss: Vec<f32> = (0..48_000)
+        .map(|_| {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (x >> 16) as f32 / 65_536.0 * 0.01 - 0.005
+        })
+        .collect();
+    let said = ear.hear_samples(&hiss, &expect, &stop).unwrap();
+    assert_eq!(said, [], "in a quiet room");
 }
 
 // ---- meaning ----

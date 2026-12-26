@@ -182,9 +182,11 @@ fn read_pat(b: &[u8]) -> Option<u16> {
     let t = b.get(1 + *b.first()? as usize..)?;
     let end = 3 + section_len(t)?.checked_sub(4)?;
     t.get(8..end)?
-        .chunks_exact(4)
-        .find(|c| c[0] != 0 || c[1] != 0)
-        .map(|c| u16::from_be_bytes([c[2] & 0x1f, c[3]]))
+        .as_chunks()
+        .0
+        .iter()
+        .find(|[a, b, _, _]| *a != 0 || *b != 0)
+        .map(|[_, _, c, d]| u16::from_be_bytes([c & 0x1f, *d]))
 }
 
 fn section_len(t: &[u8]) -> Option<usize> {
