@@ -10,6 +10,8 @@ import '../ui/when_field.dart';
 import '../ui/when_text.dart';
 import 'at.dart';
 import 'at_do.dart';
+import 'new_ways.dart';
+import 'said_amounts.dart';
 
 /// Over the box while an @ is written: what there is to choose, or what will come of the words that stand there. It lies on the
 /// chat and takes no room from it, so the box stays where it is, right over the keyboard.
@@ -60,7 +62,7 @@ class _AtStripState extends ConsumerState<AtStrip> {
 
   String _line(AtCall c) {
     final rest = c.rest;
-    if (c.what.opens != null) return 'Opens it';
+    if (!c.what.takesWords) return 'Opens it';
     switch (c.what) {
       case At.remind:
         _read(rest);
@@ -99,6 +101,28 @@ class _AtStripState extends ConsumerState<AtStrip> {
         return rest.isEmpty ? 'Opens a new one' : 'Kept as a note';
       case At.later:
         return 'Asks you for the day';
+      case At.timer:
+        final t = timerIn(rest);
+        return t == null ? 'Asks you how long' : 'Rings in ${sayTimer(t.time)}';
+      case At.diary:
+        return rest.isEmpty
+            ? 'Write what happened, or drop it to be asked'
+            : 'Goes to your diary of today';
+      case At.spent:
+        final m = moneyIn(rest);
+        return m == null || m.what.isEmpty
+            ? 'Asks you what is missing'
+            : '${m.sign}${m.amount} for “${m.what}”';
+      case At.birthday:
+        return rest.isEmpty ? 'Asks you whose and when' : 'Rings every year';
+      case At.car:
+        return rest.isEmpty
+            ? 'Keeps where you are as “Car”'
+            : 'Keeps where you are as “Car”, with your words';
+      case At.card:
+        return 'Asks you for its code';
+      case At.secret:
+        return 'Shows it to you first, then hides it';
       case At.wifi:
         return rest.isEmpty ? 'Asks you for its name and password' : 'Shows it to you first';
       default:

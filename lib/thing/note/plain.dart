@@ -19,8 +19,10 @@ import '../../ui/place_map.dart';
 import '../../ui/say.dart';
 import '../../ui/thing_body.dart' show codeStyle;
 import '../../ui/thing_picture.dart';
+import '../../ui/thing_words.dart';
 import '../../ui/tool_tiles.dart';
 import 'line.dart' show moved;
+import 'shop_card.dart';
 import 'wifi.dart';
 
 /// Short things with a look of their own: a sum with its answer, code, a reminder, a place, a copy.
@@ -50,6 +52,7 @@ class PlainPage extends ConsumerWidget {
       'event' => [_Event(t)],
       'place' => [_PlaceOf(t)],
       'code' when WifiNet.of(t.words) != null => [WifiOf(t, WifiNet.of(t.words)!)],
+      'code' when isShopCard(t) => [ShopCardOf(t)],
       'code' => [
         YfCard(
           child: SavedField(

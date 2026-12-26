@@ -121,7 +121,7 @@ the search bar, chips for each kind, the chat, the drop box.
   written or pasted is saved like a shared one.
 - An @ in the drop box says what to do with the words: `@reminder call Mum tomorrow at 5`, `@location home` (keeps where
   this device is, named Home and with that tag), `@todo`, `@list`, `@shopping`, `@directions home`, `@find`, `@note`, `@later`,
-  `@wifi`, every way in of Drop, and a device's name for "only there". `@directions` to a new address keeps it as a place, and asks
+  `@wifi`, `@timer 10 minutes`, `@diary`, `@spent 12.50 on lunch`, `@birthday Ana 3 May`, `@car`, `@card`, `@secret`, every way in of Drop, and a device's name for "only there". `@directions` to a new address keeps it as a place, and asks
   once where home or work is. While an @ is written, a list lies over the chat, right above the box, and shows what fits; once it is a command, one line says what will come of it, with a cross to keep the words as plain text.
   What is missing is asked for: `@location` alone opens the map. An @ with a name yfme does not know is only text.
 - On a phone the keyboard goes away with a tap beside what is written, with scrolling, and when another page opens. This
@@ -136,8 +136,8 @@ note with its first words, an event, a checklist that can be ticked in place, a 
 folder, a place, code in a fixed-width face with a copy button, a sum.
 
 **Drop.** Everything that can be dropped, in three parts: what is there already (photos, videos, files, folder, music,
-contact), what is taken now (camera, paper, a code, voice, the screen, a place), and what is written (note, checklist, drawing,
-reminder, for later, Wi-Fi). "Send it to" picks all devices or some: a thing sent
+contact), what is taken now (camera, paper, a code, voice, the screen, a place, the parked car, a shop card), and what is written (note, checklist, drawing,
+reminder, for later, Wi-Fi, timer, birthday, diary, spending, secret). "Send it to" picks all devices or some: a thing sent
 to one device shows only there and here. "Hide it" and "Remove it after a day" apply to what is dropped next.
 Several things picked together go in as one group with one note.
 - Place: where this device is, or the pin moved anywhere on the map, or a link or two numbers from another maps app. Its page
@@ -145,6 +145,13 @@ Several things picked together go in as one group with one note.
   first time and keeps the answer, unless that is turned off there. A place that is copied or shared carries its name and a link to a map.
 - Scan a code: any code. What it says is shown first; nothing opens or is kept by itself.
 - Wi-Fi: its name and password, shown as a code that a guest's camera joins with. The password stands nowhere in the chat.
+- Parked car: keeps where this device is as "Car", with a word like "level 3" if wanted. "@directions car" leads back.
+- Shop card: its number, read by the camera or written. Its page shows the bars or the code large, for the till.
+- Timer: a reminder that rings once, in so many minutes or hours.
+- Birthday: whose and which day. It rings every year at 9:00.
+- Diary: one note for each day. Every line has its time, and what is added on two devices is all there.
+- Spending: an amount and what for, with the receipts and in their totals.
+- Secret: words that are hidden from the start. It asks for the PIN first, and locks again after it.
 - Contact: its page calls, writes, shows the way, and saves it to the phone's contacts.
 - Record screen: Android and computers record in yfme. On iPhone it says "Start it from Control Centre. It lands
   here when you stop", and yfme takes the newest recording when it opens.

@@ -20,6 +20,13 @@ enum At {
   note(['note'], 'Note', Ph.notePencil, 'an idea'),
   later(['later'], 'For later', Ph.hourglass, 'a word to yourself'),
   wifi(['wifi', 'wi-fi'], 'Wi-Fi', Ph.wifiHigh, 'name password'),
+  timer(['timer'], 'Timer', Ph.timer, '10 minutes pasta', DropWay.timer),
+  diary(['diary', 'journal'], 'Diary', Ph.book, 'swam in the lake', DropWay.diary),
+  spent(['spent', 'expense'], 'Spending', Ph.coins, '12.50 lunch', DropWay.spent),
+  birthday(['birthday'], 'Birthday', Ph.cake, 'Ana 3 May', DropWay.birthday),
+  car(['parked', 'car'], 'Parked car', Ph.car, 'level 3, by the lift', DropWay.car),
+  card(['card'], 'Shop card', Ph.barcode, 'the shop and its number', DropWay.card),
+  secret(['secret'], 'Secret', Ph.lockKey, 'what to hide', DropWay.secret),
   photos(['photos', 'photo'], 'Photos', Ph.image, '', DropWay.photos),
   camera(['camera'], 'Camera', Ph.camera, '', DropWay.camera),
   files(['files', 'file'], 'Files', Ph.file, '', DropWay.files),
@@ -46,6 +53,9 @@ enum At {
   final DropWay? opens;
 
   String get name => names.first;
+
+  /// Whether words belong behind it. The others open at once.
+  bool get takesWords => opens == null || example.isNotEmpty;
 
   static At? named(String name) {
     final n = name.toLowerCase();

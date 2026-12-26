@@ -8,17 +8,18 @@ import '../core/live.dart';
 import '../system/codes.dart';
 import '../system/maps.dart';
 import '../system/next_drop.dart';
-import '../system/pick.dart';
-import '../system/ring.dart';
 import '../system/shopping.dart';
 import '../system/spot_sheet.dart';
 import '../system/way_there.dart';
 import '../system/wifi_sheet.dart';
-import '../ui/explain.dart';
 import '../ui/when_field.dart';
 import '../ui/when_text.dart';
 import 'at.dart';
 import 'drop_ways.dart';
+import 'keep_here.dart';
+import 'new_ways.dart';
+
+export 'keep_here.dart' show tagOf;
 
 /// What the time reader makes of the words of a reminder.
 Future<Understood> readReminder(CoreApi core, String text) async => text.trim().isEmpty
@@ -52,7 +53,7 @@ Future<bool> doAt(BuildContext context, WidgetRef ref, AtCall call) async {
         if (at == null || u.text.trim().isEmpty || u.every == null && !at.isAfter(Clock.now())) {
           return await page('/remind', {if (rest.isNotEmpty) 'text': rest});
         }
-        final what = _capital(u.text.trim());
+        final what = capital(u.text.trim());
         final id = await ref.dropNext(
           Drop(
             kind: 'event',
@@ -62,20 +63,12 @@ Future<bool> doAt(BuildContext context, WidgetRef ref, AtCall call) async {
         );
         if (id == null || !context.mounted) return id != null;
         showYfToast(context, 'It rings ${_inside(whenText(at))}');
-        await askToRing(
-          ref,
-          explain: () => explain(
-            context,
-            icon: Ph.bell,
-            title: 'Let it ring',
-            text: 'yfme shows a notification when a reminder is due, and for nothing you did not ask for.',
-          ),
-        );
+        await mayRing(context, ref);
         return true;
       case At.todo:
         if (rest.isEmpty) return await page('/remind');
         if (!stays()) return false;
-        final what = _capital(rest);
+        final what = capital(rest);
         return await ref.dropNext(
               Drop(
                 kind: 'event',
@@ -85,7 +78,9 @@ Future<bool> doAt(BuildContext context, WidgetRef ref, AtCall call) async {
             ) !=
             null;
       case At.place:
-        return await _place(context, ref, rest);
+        return rest.isEmpty
+            ? await goIn(context, ref, DropWay.place)
+            : await keepHere(context, ref, rest);
       case At.way:
         if (rest.isEmpty) return await page('/collections/places');
         final to =
@@ -100,13 +95,13 @@ Future<bool> doAt(BuildContext context, WidgetRef ref, AtCall call) async {
         return await ref.dropNext(
               Drop(
                 kind: 'list',
-                title: title.isEmpty ? null : _capital(title),
-                text: items.map(_capital).join('\n'),
+                title: title.isEmpty ? null : capital(title),
+                text: items.map(capital).join('\n'),
               ),
             ) !=
             null;
       case At.shopping:
-        final items = itemsIn(rest).items.map(_capital);
+        final items = itemsIn(rest).items.map(capital);
         final done = await addToShopping(core, items);
         if (!context.mounted) return true;
         if (rest.isEmpty) return await page('/thing/${done.list}');
@@ -144,67 +139,11 @@ Future<bool> doAt(BuildContext context, WidgetRef ref, AtCall call) async {
   }
 }
 
-/// Where this device is, under the name that was written. Without a name, and where the system does not say, it is asked for
-/// on a map.
-Future<bool> _place(BuildContext context, WidgetRef ref, String name) async {
-  if (name.isEmpty) return goIn(context, ref, DropWay.place);
-  final picker = ref.read(pickerProvider);
-  var may = await picker.mayLocate;
-  if (!may) {
-    if (!context.mounted) return false;
-    may = await explain(
-      context,
-      icon: Ph.mapPin,
-      title: 'Keep where you are',
-      text: 'yfme asks for your place only now. It stays on your devices.',
-      no: 'Choose on the map',
-    );
-  }
-  if (!context.mounted) return false;
-  final called = _capital(name);
-  Place? at;
-  if (may) {
-    showYfToast(context, 'Looking where you are…');
-    try {
-      at = (await picker.here()).copyWith(name: called);
-    } on AppFailure {
-      // Then it is chosen on the map.
-    }
-    if (!context.mounted) return false;
-  }
-  var said = (name: called, more: '', place: at);
-  if (at == null) {
-    final got = await showYfSheet<ChosenSpot>(
-      context,
-      builder: (_) => SpotSheet(name: called, more: ''),
-    );
-    if (got == null) return false;
-    said = got;
-  }
-  final tag = tagOf(name);
-  final id = await ref.dropNext(
-    Drop(
-      kind: 'place',
-      title: said.name,
-      text: said.more.isEmpty ? null : said.more,
-      more: {
-        if (said.place != null) 'place': said.place!.toJson(),
-        if (tag != null) 'tag/$tag': true,
-      },
-    ),
-  );
-  if (id == null || !context.mounted) return id != null;
-  if (at != null) {
-    showYfToast(context, '“$called” is kept, give or take ${at.metres} metres');
-  }
-  return true;
-}
-
 /// Where somebody wants to go and yfme does not know yet. It stays in the chat, for the next time. No map knows whose home is
 /// meant, so that is asked for once.
 Future<MapSpot?> _new(BuildContext context, WidgetRef ref, String where) async {
   final own = _own.firstMatch(where.trim())?[1];
-  ChosenSpot said = (name: _capital(own ?? where.trim()), more: '', place: null);
+  ChosenSpot said = (name: capital(own ?? where.trim()), more: '', place: null);
   if (own != null) {
     final got = await showYfSheet<ChosenSpot>(
       context,
@@ -245,12 +184,6 @@ final _own = RegExp(
   caseSensitive: false,
 );
 
-/// One or two words are a tag too. A sentence is only a name.
-String? tagOf(String name) {
-  final tag = name.trim().toLowerCase().replaceAll(RegExp(r'[#/,]+'), ' ').trim();
-  return tag.isEmpty || tag.split(RegExp(r'\s+')).length > 2 ? null : tag;
-}
-
 /// A place in the chat by its name, so that `@directions home` needs no address. The newest one with a pin, or else with words
 /// only.
 Future<MapSpot?> keptPlace(CoreApi core, String name) async {
@@ -270,5 +203,4 @@ Future<MapSpot?> keptPlace(CoreApi core, String name) async {
   return words;
 }
 
-String _capital(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 String _inside(String s) => s.startsWith(RegExp('Today|Tomorrow')) ? 't${s.substring(1)}' : s;

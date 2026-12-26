@@ -135,7 +135,7 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
   }
 
   Future<void> _pick(At a) async {
-    if (a.opens == null) return _put('@${a.name} ');
+    if (a.takesWords) return _put('@${a.name} ');
     _put('');
     final note = _text.text.trim();
     if (await goIn(context, ref, a.opens!, note: note) && mounted) _text.clear();

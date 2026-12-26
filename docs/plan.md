@@ -495,6 +495,19 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 ---
 
+## V: speaking to it, and more to keep
+
+### [x] V1: More to keep
+
+**Files:** `lib/chat/new_ways.dart`, `lib/chat/said_amounts.dart`, `lib/chat/diary.dart`, `lib/ui/bar_code.dart`, `lib/thing/note/shop_card.dart`
+
+- [x] Under the plus and with an @: a timer, a birthday, a diary, spending, a secret, a shop card, the parked car. They are made of the kinds that are there already, so every device and an older chat can show them.
+- [x] The bars of a shop card are drawn by yfme: EAN-13, UPC-A, EAN-8 and Code 128, else a QR code.
+
+**Tests:** `test/chat/new_ways_test.dart`, `test/chat/said_amounts_test.dart`, `test/ui/bar_code_test.dart`; the amounts and times in words; a cancelled PIN keeps nothing open.
+
+---
+
 ## Z: finish and ship
 
 ### [x] Z1: When things go wrong

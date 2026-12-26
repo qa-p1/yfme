@@ -164,6 +164,8 @@ themselves), `rings` (reminders ring there).
 - `link`: `{url, host, creator, caption, sound, posted}`.
 - `save`: `{state: wait, saving, done, failed; code}`.
 - `contact`, `event`, `place`: what those kinds hold.
+- `card`: of a `code` that is a shop card: `bars` or `qr`, how its page shows it.
+- `diary`: of a `note`: the day it is about, `yyyy-mm-dd`. There is one for each day.
 - `clip`, `app`, `colour`: of a `clip`: its kind (`text`, `link`, `code`, `colour`, `picture`, `files`), the app it came from, a colour.
 
 #### What was found in it

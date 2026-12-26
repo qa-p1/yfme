@@ -321,6 +321,15 @@ class ThingBody extends StatelessWidget {
         ),
       ];
     }
+    if (isShopCard(t)) {
+      return [
+        _Tile(
+          leading: _badge(context, Ph.barcode),
+          title: t.title.trim().isEmpty ? 'A shop card' : t.title,
+          detail: 'Tap to show it at the till',
+        ),
+      ];
+    }
     final copy = card.on.copy;
     return [
       YfPress(

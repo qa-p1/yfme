@@ -17,11 +17,14 @@ import '../system/scanner.dart';
 import '../system/screen_recorder.dart';
 import '../system/spot_sheet.dart';
 import '../system/wifi_sheet.dart';
+import '../ui/ask_sheet.dart';
 import '../ui/explain.dart';
 import '../ui/night.dart';
 import '../ui/plain_field.dart';
 import '../ui/say.dart';
 import 'camera.dart';
+import 'keep_here.dart';
+import 'new_ways.dart';
 
 /// The ways in on Drop, in the order of the page. The name is what `/drop?way=` takes.
 enum DropWay {
@@ -37,12 +40,19 @@ enum DropWay {
   voice('Voice', Ph.microphone, DropPart.now),
   screen('Record screen', Ph.monitorPlay, DropPart.now),
   place('Place', Ph.mapPin, DropPart.now),
+  car('Parked car', Ph.car, DropPart.now),
+  card('Shop card', Ph.barcode, DropPart.now),
   note('Note', Ph.notePencil, DropPart.write),
   list('Checklist', Ph.listChecks, DropPart.write),
   drawing('Drawing', Ph.scribbleLoop, DropPart.write),
   reminder('Reminder', Ph.bell, DropPart.write),
   later('For later', Ph.hourglass, DropPart.write),
-  wifi('Wi-Fi', Ph.wifiHigh, DropPart.write);
+  wifi('Wi-Fi', Ph.wifiHigh, DropPart.write),
+  timer('Timer', Ph.timer, DropPart.write),
+  birthday('Birthday', Ph.cake, DropPart.write),
+  diary('Diary', Ph.book, DropPart.write),
+  spent('Spending', Ph.coins, DropPart.write),
+  secret('Secret', Ph.lockKey, DropPart.write);
 
   const DropWay(this.label, this.icon, this.part);
   final String label;
@@ -128,6 +138,21 @@ Future<bool> goIn(BuildContext context, WidgetRef ref, DropWay way, {String note
         return await _place(context, ref, note);
       case DropWay.contact:
         return await _contact(context, ref, note);
+      case DropWay.car:
+        return await keepHere(context, ref, 'car', note: note);
+      case DropWay.card:
+        return await dropShopCard(context, ref, note);
+      case DropWay.timer:
+        return mayWait(context, ref.read(nextDropProvider)) && await dropTimer(context, ref, note);
+      case DropWay.birthday:
+        return mayWait(context, ref.read(nextDropProvider)) &&
+            await dropBirthday(context, ref, note);
+      case DropWay.diary:
+        return await dropDiary(context, ref, note);
+      case DropWay.spent:
+        return await dropSpent(context, ref, note);
+      case DropWay.secret:
+        return await dropSecret(context, ref, note);
     }
   } on Object catch (e) {
     if (context.mounted) showFailure(context, e);
@@ -309,7 +334,7 @@ class _GroupSheetState extends State<_GroupSheet> {
   void _done() => Navigator.of(context).pop(_note.text);
 
   @override
-  Widget build(BuildContext context) => _Sheet(
+  Widget build(BuildContext context) => AskSheet(
     title: '${sayNumber(widget.files.length)} things as one',
     children: [
       PlainField(controller: _note, label: 'Why you keep them', onSubmitted: _done),
@@ -353,7 +378,7 @@ class _ContactSheetState extends State<_ContactSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => _Sheet(
+  Widget build(BuildContext context) => AskSheet(
     title: 'A contact',
     children: [
       PlainField(
@@ -404,7 +429,7 @@ class _SystemScreenState extends ConsumerState<_SystemScreen> {
   Widget build(BuildContext context) {
     final p = context.yf;
     final iphone = ref.now((s) => s.me.kind == DeviceKind.iphone || s.me.kind == DeviceKind.ipad);
-    return _Sheet(
+    return AskSheet(
       title: 'Record the screen',
       text: iphone ? 'Start it from Control Centre. It lands here when you stop.' : 'This desktop lets only its own recorder see the screen. Drop the film here when it is done.',
       children: [
@@ -444,28 +469,6 @@ class _SystemScreenState extends ConsumerState<_SystemScreen> {
               }
             },
           ),
-      ],
-    );
-  }
-}
-
-class _Sheet extends StatelessWidget {
-  const _Sheet({required this.title, this.text, required this.children});
-  final String title;
-  final String? text;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.yf;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: YfSpace.m,
-      children: [
-        Text(title, style: YfType.heading.copyWith(color: p.ink)),
-        if (text != null) Text(text!, style: YfType.body.copyWith(color: p.inkSoft)),
-        ...children,
       ],
     );
   }

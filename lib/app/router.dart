@@ -58,7 +58,7 @@ final _alone = <String, _Make>{
   '/pair': (_, q) => PairPage(tab: q['tab']),
   '/share': (_, _) => const Night(child: SharePage()),
   '/scan': (_, _) => const Night(child: ScanPage()),
-  '/code': (_, _) => const Night(child: ScanCodePage()),
+  '/code': (_, q) => Night(child: ScanCodePage(only: q['card'] != null)),
   '/popup': (_, _) => const PopupPage(
     things: ChatThings(shelf: Shelf.all, short: true),
     box: ChatBox(paste: false),

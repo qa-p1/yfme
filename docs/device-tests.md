@@ -407,3 +407,11 @@ Look at: `tool/measure.dart`, `docs/progress/Z2.md`.
 2. Drop a Wi-Fi. A phone without yfme joins it with its camera on the code.
 3. Drop a contact. Call, Message and Mail open the phone's own apps. "Save to my contacts" offers to save it.
 4. Music opens the files of the iPhone, without a question about the music library.
+
+### 50. Shop cards, timers and the car (Android, iPhone, iPad)
+
+1. Drop, Shop card: scan the bars of a real card. Open it with the screen bright and let a till or another phone's scanner read it.
+   The number must be the same.
+2. Write "@timer 1 minute" and lock the phone. It rings after a minute.
+3. Outside, Drop, Parked car. Walk away and write "@directions car": the maps app leads back to it.
+4. With a PIN set, Drop, Secret: it asks for the PIN, takes the words, and is locked again after it. The words are nowhere in the chat.

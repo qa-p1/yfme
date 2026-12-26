@@ -19,7 +19,10 @@ import '../ui/code_finder.dart';
 /// The camera on any code: a link, a Wi-Fi, a contact, a place, or what stands on a packet. Nothing is opened or kept by
 /// itself.
 class ScanCodePage extends ConsumerStatefulWidget {
-  const ScanCodePage({super.key});
+  const ScanCodePage({super.key, this.only = false});
+
+  /// Gives what the code says to the page that asked, and does nothing else with it.
+  final bool only;
 
   @override
   ConsumerState<ScanCodePage> createState() => _ScanCodePageState();
@@ -33,6 +36,10 @@ class _ScanCodePageState extends ConsumerState<ScanCodePage> {
 
   void _found(String text) {
     if (_said != null || text.trim().isEmpty) return;
+    if (widget.only) {
+      _said = CodeSaidText(text);
+      return Navigator.of(context).pop(text);
+    }
     setState(() => _said = CodeSaid.of(text));
   }
 
@@ -133,7 +140,9 @@ class _ScanCodePageState extends ConsumerState<ScanCodePage> {
             ),
           ),
           Text(
-            'A link, a Wi-Fi, a contact, a place or a packet. Nothing opens by itself.',
+            widget.only
+                ? 'Hold the code on the card in front of the camera.'
+                : 'A link, a Wi-Fi, a contact, a place or a packet. Nothing opens by itself.',
             textAlign: TextAlign.center,
             style: YfType.body.copyWith(color: p.inkSoft),
           ),
