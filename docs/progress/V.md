@@ -51,7 +51,11 @@ What was built in this part, and what the next person must know.
 - `cargo test -p yfme_core --test copy`: 11 pass. A chat is copied, its data folder is thrown away, and a new device brings it back in place; a chat of before is not
   written over; hidden words leave the copy; a folder that was taken away is said, and nothing is made up.
 - `flutter test test/more/phone_copy_test.dart`: 18 pass, on phones that are made up.
-- `.github/phone_test.sh` runs `integration_test/phone_test.dart` on an Android 14 in CI, deletes yfme in between, and brings the chat back. No real phone and no iPhone
+- `.github/phone_test.sh` runs `integration_test/phone_test.dart` on an emulator with Android 14 in CI, deletes yfme in between, and brings the chat back. It passed on
+  2026-12-26 (Test run 52003675349), and so did the start of the release package (Build run 52003683515). No real phone and no iPhone
   has done it: `docs/device-tests.md`, 52.
 - `Own.before` in `copy.rs` must never name the folder that is written now. A test found that turning the copy on again after its folder was deleted took the new one away.
 - Everything an iPhone does here goes through `Outside` in `Phone.swift`. Its folder is only open after `outside {what: at}` was asked, on every start.
+- That first run on an Android found that the packages of 1.0.0 could not start there: `docs/findings.md`.
+- Two older faults came out on the way and are fixed, each with a test: a damaged copy counted as good when it was changed in the moment of its saving, and a thing
+  was called whole for an instant before its file was in it.
