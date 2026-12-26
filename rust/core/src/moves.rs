@@ -424,6 +424,11 @@ impl Mover {
             s.dirty.keys().take(200).cloned().collect()
         };
         for t in due {
+            // Out of the list before it is looked at: a piece that comes while it is counted puts it in again. The other way round
+            // the last piece could go unnoticed, and the other devices would never hear that this one has the whole file.
+            let Some(since) = held(&self.state).dirty.remove(&t) else {
+                continue;
+            };
             let all = keep::here(&self.node.files, &t)
                 .map(|(on, _)| on.is_some_and(|o| o.all))
                 .unwrap_or(false);
@@ -432,6 +437,7 @@ impl Mover {
                 .get(&t)
                 .is_some_and(|x| now.duration_since(*x) < minute);
             if waits && !all {
+                held(&self.state).dirty.insert(t, since);
                 continue;
             }
             match keep::count(&self.node.files, &t) {
@@ -443,7 +449,6 @@ impl Mover {
                 Ok(false) => {}
                 Err(e) => log::warn!("moves: count: {}", e.code()),
             }
-            held(&self.state).dirty.remove(&t);
         }
         held(&self.state)
             .counted

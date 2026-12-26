@@ -416,7 +416,8 @@ async fn folders_come_whole() {
         ])
         .unwrap();
     a.node.nudge();
-    until(Duration::from_secs(30), || {
+    // 122 files, each written to the disk for good. A slow Windows machine took over 30 seconds.
+    until(Duration::from_secs(120), || {
         yfme_core::keep::here(&b.files, &id(9)).unwrap().1 == 1.0 && b.files.whole(&got.root).unwrap()
     })
     .await;
@@ -450,4 +451,47 @@ async fn folders_come_whole() {
         .unwrap();
     assert!(b.files.used().unwrap() - before < 20_000);
     let _ = How::Copy;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_last_piece_is_noticed_also_when_it_comes_while_the_others_are_counted() {
+    let b = dev("b").await;
+    let bytes: Vec<u8> = (0..PIECE as u32 + 1000)
+        .map(|i| (i * 31 + i / 977) as u8)
+        .collect();
+    let list: Vec<u8> = bytes
+        .chunks(PIECE)
+        .flat_map(|p| *blake3::hash(p).as_bytes())
+        .collect();
+    let (root, size) = (yfme_core::files::root_of(&list), bytes.len() as u64);
+    let files = json!([{ "role": "main", "name": "film.bin", "root": root, "size": size }]);
+    b.log
+        .set_all(&[
+            (id(1), "kind".into(), json!("file")),
+            (id(1), "files".into(), files),
+        ])
+        .unwrap();
+    b.files.expect(&root, size, &list, "film.bin").unwrap();
+    b.files.put_piece(&root, 0, &bytes[..PIECE]).unwrap();
+    // The mover tells this right after it counted. The rest of the file comes in this moment, once.
+    let (f, m, r, once) = (
+        b.files.clone(),
+        b.mover.clone(),
+        root.clone(),
+        std::sync::Once::new(),
+    );
+    b.mover.on(std::sync::Arc::new(move |_| {
+        once.call_once(|| {
+            f.put_piece(&r, 1, &bytes[PIECE..]).unwrap();
+            assert!(f.finish(&r).unwrap());
+            m.dirty([id(1)]);
+        });
+    }));
+    b.mover.dirty([id(1)]);
+    b.mover.poke();
+    let on = format!("on/{}", b.node.id());
+    until(Duration::from_secs(10), || {
+        b.log.get(&id(1), &on).unwrap().is_some_and(|v| v["all"] == true)
+    })
+    .await;
 }

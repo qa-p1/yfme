@@ -59,3 +59,5 @@ What was built in this part, and what the next person must know.
 - That first run on an Android found that the packages of 1.0.0 could not start there: `docs/findings.md`.
 - Two older faults came out on the way and are fixed, each with a test: a damaged copy counted as good when it was changed in the moment of its saving, and a thing
   was called whole for an instant before its file was in it.
+- A third: the last piece of a file could come while the mover counted the others, and then no device ever heard that the file is there. `moves.rs` takes a thing out of
+  its list before it counts. The test in `link.rs` lets the piece come in just that moment.

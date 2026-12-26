@@ -6,6 +6,7 @@ What changed in each version of yfme, newest first.
 
 - **Deleting yfme no longer deletes your chat.** On Android it is kept in `Documents/yfme` by itself, with your files, and a new yfme offers "Bring your chat back". On an iPhone you pick a folder for it once, under Backup. This copy has no password.
 - yfme starts on Android. A library was missing from the packages of 1.0.0, so its core could not be loaded there.
+- A file that has arrived on another device is now always shown as being there. Before, one could stay marked as missing.
 - A paired computer now keeps everything, big files too, while its disk has more than 5 GB free.
 - yfme says from the first day when there is only one copy of your chat.
 - Tap the microphone and say what to do: "save my current location as home", "start a scan", "set a reminder". Hold it to record a voice note.
