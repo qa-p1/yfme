@@ -4,7 +4,7 @@ on:
   push:
     branches: ['**']
     tags: ['v*']
-    paths-ignore: ['docs/**', 'reference/**', 'prototype/**', '*.md']
+    paths-ignore: ['docs/**', 'reference/**', 'prototype/**', '*.md', 'test/**', 'integration_test/**', 'rust/*/tests/**', '.github/workflows/test.yml', '.github/phone_test.sh']
   # Alone, when only one system has to be looked at again.
   workflow_dispatch:
     inputs:
