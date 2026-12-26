@@ -102,3 +102,6 @@ the spec's platform lists.
 - 2026-12-23, `whisper.cpp` is made for exactly the processor of the machine that builds it (`GGML_NATIVE`), which on GitHub can be a server with AVX-512: on most
   PCs the app would have ended with "illegal instruction" at the first voice note. `.cargo/config.toml` turns that off. It now needs AVX2, FMA, F16C and BMI2
   (Intel since 2013, AMD since 2015), and `speech::can_hear` looks for them, so that an older computer says it cannot do that instead of ending.
+
+- 2026-12-26, the version. The rules say "No 1.1". Version 1.0.0 was published on 25 December 2026, and `build.yml` never replaces what people already have. The
+  maker asked for a new draft after that, so it is 1.1.0, with build number 2, which Android needs to install it over the first.
