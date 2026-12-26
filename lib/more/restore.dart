@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
+import '../core/log.dart';
 import '../core/live.dart';
+import '../system/outside.dart';
 import '../ui/amounts.dart';
 import '../ui/button_row.dart';
 import '../ui/kind.dart';
@@ -14,6 +16,7 @@ import '../ui/say.dart';
 import 'backup.dart';
 import 'backup_sheets.dart';
 import 'long_work.dart';
+import 'phone_copy.dart';
 
 /// Brings a chat back from a disk, with the password or the recovery words.
 class RestorePage extends ConsumerStatefulWidget {
@@ -32,11 +35,82 @@ class _RestorePageState extends ConsumerState<RestorePage> {
   bool _busy = false;
   String? _problem;
 
+  /// The folder is this phone's own, where its copy lies.
+  bool _here = false;
+
+  /// This phone has a chat from before, and yfme may not read it yet.
+  bool _hidden = false;
+
   /// What the backup holds, once it opened.
   Map<String, Object?>? _holds;
 
   /// The words that are no recovery words, by their place.
   List<int> _bad = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _lookHere().ignore();
+  }
+
+  /// Looks for the newest chat of an earlier yfme on this phone, so that nobody has to look for a folder.
+  Future<void> _lookHere() async {
+    final outside = ref.read(outsideProvider);
+    final found = await outside.found();
+    if (found.isEmpty || !mounted) return;
+    final core = ref.read(coreProvider);
+    var hidden = false;
+    (int, String)? best;
+    for (final f in found) {
+      try {
+        final a = await core.ask(Ask('copy_look', {'folder': f}));
+        if (yes(a['hidden'])) hidden = true;
+        final at = whole(a['at']);
+        if (at > 0 && !yes(a['mine']) && at > (best?.$1 ?? 0)) best = (at, f);
+      } on Object catch (e) {
+        // One that is damaged does not hide the others.
+        Log.error('restore: a copy cannot be looked at', e);
+      }
+    }
+    if (!mounted || _folder != null) return;
+    if (best == null) return setState(() => _hidden = hidden);
+    setState(() => (_folder = best!.$2, _here = true, _hidden = false));
+    await _openWithout();
+  }
+
+  Future<void> _allow() async {
+    final at = await askOutside(
+      context,
+      ref,
+      why: 'yfme reads your chat from the folder Documents.',
+    );
+    if (at == null || !mounted) return;
+    await _lookHere();
+    if (mounted && _folder == null) {
+      showYfToast(context, 'There is no whole chat in “${outsideName(at.folder)}”.');
+    }
+  }
+
+  /// A copy of a phone has no password. False when this one has.
+  Future<bool> _openWithout() async {
+    setState(() => _busy = true);
+    try {
+      final a = await ref.read(coreProvider).ask(Ask('restore_look', {'folder': _folder}));
+      if (mounted) setState(() => _holds = a);
+      return true;
+    } on Object catch (e) {
+      final code = failureOf(e).code;
+      if (mounted && code != 'wrong_password') setState(() => _problem = _says(failureOf(e)));
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static String _says(AppFailure f) => switch (f.code) {
+    'not_found' => 'There is no yfme backup in this folder. Pick the one that holds “yfme-backup”.',
+    _ => f.text,
+  };
 
   @override
   void dispose() {
@@ -49,9 +123,13 @@ class _RestorePageState extends ConsumerState<RestorePage> {
   String? get _w => _byWords ? _words.text.trim().toLowerCase() : null;
 
   Future<void> _pick() async {
+    final outside = ref.read(outsideProvider);
     final to = await pickFolder(context, ref, 'yfme reads your backup from the folder you pick.');
     if (to == null || !mounted) return;
-    setState(() => (_folder = to, _holds = null, _problem = null));
+    final own = await outside.found();
+    if (!mounted) return;
+    setState(() => (_folder = to, _here = own.contains(to), _holds = null, _problem = null));
+    await _openWithout();
   }
 
   /// Names a wrong word while it is written, but not the one that is still being typed.
@@ -94,9 +172,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
       final f = failureOf(e);
       _problem = switch (f.code) {
         'wrong_password' => _byWords ? 'These are the words of another backup.' : f.text,
-        'not_found' =>
-          'There is no yfme backup in this folder. Pick the one that holds “yfme-backup”.',
-        _ => f.text,
+        _ => _says(f),
       };
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -127,12 +203,23 @@ class _RestorePageState extends ConsumerState<RestorePage> {
                     : work.problem!.text,
               ),
             ),
+          if (_hidden && folder == null)
+            YfCard(
+              child: ButtonRow(
+                icon: Ph.clockCounterClockwise,
+                title: 'A chat from before is on this phone',
+                detail: 'Android wants to know first whether yfme may read it',
+                button: YfQuietButton(label: 'Open', expand: false, onTap: _allow),
+              ),
+            ),
           YfCard(
             child: ButtonRow(
-              icon: Ph.hardDrive,
+              icon: _here ? Ph.folderOpen : Ph.hardDrive,
               title: folder == null ? 'The disk with your backup' : '“${folderName(folder)}”',
               detail: folder == null
                   ? 'Connect it, then pick the folder'
+                  : _here
+                  ? 'On this phone, from before'
                   : 'The folder with your backup',
               button: YfQuietButton(
                 label: folder == null ? 'Pick' : 'Change',
@@ -146,8 +233,9 @@ class _RestorePageState extends ConsumerState<RestorePage> {
             _Holds(
               holds: _holds!,
               more: ref.now((s) => s.setUp),
-              onGo: () =>
-                  ref.read(_work.notifier).start(RestoreBackup(folder!, password: _p, words: _w)),
+              onGo: () => ref
+                  .read(_work.notifier)
+                  .start(RestoreBackup(folder!, password: _p, words: _w, here: _here)),
             ),
         ],
       ],

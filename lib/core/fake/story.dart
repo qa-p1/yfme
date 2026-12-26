@@ -12,6 +12,19 @@ const pc = 'pc';
 const server = 'server';
 const ipad = 'ipad';
 
+/// The rest of what the core says about the copy outside of the app.
+const noCopy = <String, Object?>{
+  'folder': null,
+  'files': false,
+  'moving': false,
+  'at': null,
+  'bytes': 0,
+  'things': 0,
+  'away': 0,
+  'problem': null,
+  'running': false,
+};
+
 /// The story of the prototype: all that its pictures show, on one Thursday morning. `FakeCore` changes it.
 ///
 /// Ids are words (`pasta`, `studio`), so that a test reads like the picture. `docs/progress/F3.md` lists them.
@@ -64,6 +77,10 @@ class Story {
   List<Map<String, Object?>> watched = [];
   List<Map<String, Object?>> plugins = [];
   Map<String, Object?> backup = {'folder': null, 'running': null};
+
+  /// The copy outside of the app, and chats of an earlier yfme by their folder.
+  Map<String, Object?> copy = {'on': false, 'off': false, ...noCopy};
+  Map<String, Map<String, Object?>> before = {};
 
   /// Bytes on this device by kind, and what other devices are sure to have too.
   Map<String, (int n, int bytes)> space = {};

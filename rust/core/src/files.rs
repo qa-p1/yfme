@@ -191,7 +191,13 @@ impl Files {
             taken_in: std::sync::Mutex::default(),
             opened: std::sync::Mutex::default(),
         };
-        me.ready()?;
+        if let Err(e) = me.ready() {
+            // A folder the person chose may be out of reach, as after a right was taken back. The chat opens without its files.
+            if me.dir().starts_with(me.log.folder()) {
+                return Err(e);
+            }
+            log::warn!("files: the folder of the files cannot be used: {}", e.code());
+        }
         Ok(me)
     }
 
@@ -393,6 +399,23 @@ impl Files {
                 })
             })
             .optional()?)
+    }
+
+    /// Counts a file as here that lies in yfme's folder from before, as after yfme was deleted and installed again. False when it is
+    /// not what it was, and then nobody touches it.
+    pub fn adopt(&self, root: &str, path: &Path, size: u64, name: &str) -> Result<bool> {
+        let at = match stamp(path) {
+            Ok(s) if s.0 == size => s.1,
+            Ok(_) => return Ok(false),
+            Err(CoreError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(e),
+        };
+        let (list, size) = hash(&mut File::open(path)?, None)?;
+        if root_of(&list) != root {
+            return Ok(false);
+        }
+        self.note(&list, size, path, name, false, at, None)?;
+        Ok(true)
     }
 
     /// Takes in bytes that come from somewhere else than a file, like an Android address.
@@ -838,6 +861,26 @@ impl Files {
                 self.log
                     .lock()
                     .execute("DELETE FROM pieces WHERE root=?1", [&root])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The person deleted the folder of the files. It is made again, and what lay in it no longer counts as here, so that another
+    /// device can send it.
+    pub fn begin_again(&self) -> Result<()> {
+        let dir = self.dir();
+        std::fs::create_dir_all(dir.join("coming"))?;
+        std::fs::write(dir.join(MARK), b"")?;
+        let all: Vec<(String, String)> = {
+            let db = self.log.lock();
+            let mut q = db.prepare("SELECT root, path FROM files WHERE whole=1 AND stays=0")?;
+            let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        for (root, path) in all {
+            if !Path::new(&path).exists() {
+                self.lost(&root)?;
             }
         }
         Ok(())

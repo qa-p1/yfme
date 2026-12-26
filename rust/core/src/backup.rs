@@ -3,6 +3,9 @@
 //!
 //! `<folder>/yfme-backup/`: `keys.json`, `head.json`, `log/<n>`, `files/<first two>/<name>`. Names are BLAKE3 with
 //! the backup's key, so the disk shows nothing.
+//!
+//! One without a password is the copy that stays when yfme is deleted (`copy.rs`): its key lies in `keys.json`, and files that lie
+//! next to it in yfme's own folder are named there and not written twice.
 use crate::engine::Engine;
 use crate::files::{Files, PIECE};
 use crate::log::{Have, Log, Op, DAY};
@@ -21,12 +24,19 @@ use std::time::Instant;
 const FOLDER: &str = "yfme-backup";
 /// After this many parts the log is written anew, so what is gone for good is gone here too.
 const PARTS: usize = 40;
+/// Parts below this size are put together.
+const SMALL_PART: u64 = 100 * 1024;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Keys {
     v: u32,
-    password: Wrapped,
-    words: Wrapped,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    password: Option<Wrapped>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    words: Option<Wrapped>,
+    /// The key as it is, of one without a password.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    open: Option<String>,
 }
 
 /// What `head.json` holds, sealed.
@@ -49,6 +59,12 @@ pub struct Head {
     /// The chat's key, or the key as the PIN opens it.
     pub key: Option<String>,
     pub wrapped: Option<Wrapped>,
+    /// Files that lie as they are next to `yfme-backup`: the root, the path from there and the size.
+    pub beside: BTreeMap<String, (String, u64)>,
+    /// When the log in it was written anew, and what was hidden or pinned then. Without a password no word may stay in it that
+    /// is hidden by now.
+    pub anew: u64,
+    pub marks: (u64, u64),
 }
 
 /// What this device knows about its backup. In the data folder, readable by the owner only.
@@ -84,6 +100,8 @@ pub fn place(folder: &Path) -> PathBuf {
 pub struct Backup {
     at: PathBuf,
     key: [u8; 32],
+    /// It has no password.
+    pub open: bool,
 }
 
 /// Makes the keys of a new backup. Gives the twelve words, which are shown once and can be shown again here.
@@ -104,11 +122,46 @@ pub fn make(folder: &Path, password: &str) -> Result<(Backup, String)> {
         .to_string();
     let k = Keys {
         v: 1,
-        password: wrap(&key, password)?,
-        words: wrap(&key, &words)?,
+        password: Some(wrap(&key, password)?),
+        words: Some(wrap(&key, &words)?),
+        open: None,
     };
     write_private(&at.join("keys.json"), &serde_json::to_vec_pretty(&k)?)?;
-    Ok((Backup { at, key }, words))
+    Ok((Backup { at, key, open: false }, words))
+}
+
+/// Makes one without a password, for the copy that this device keeps by itself.
+pub fn make_open(folder: &Path) -> Result<Backup> {
+    let at = place(folder);
+    std::fs::create_dir_all(at.join("log"))?;
+    std::fs::create_dir_all(at.join("files"))?;
+    let key: [u8; 32] = rand::random();
+    let k = Keys {
+        v: 1,
+        password: None,
+        words: None,
+        open: Some(hex(&key)),
+    };
+    // Never over one that is there, also when this device was not allowed to see it.
+    let mut f = File::options()
+        .write(true)
+        .create_new(true)
+        .open(at.join("keys.json"))?;
+    f.write_all(&serde_json::to_vec_pretty(&k)?)?;
+    f.sync_all()?;
+    Ok(Backup { at, key, open: true })
+}
+
+/// Opens one that has no password. `None` when it has one.
+pub fn open_without(folder: &Path) -> Result<Option<Backup>> {
+    let (at, k) = keys(folder)?;
+    let Some(key) = k.open else {
+        return Ok(None);
+    };
+    let key = unhex(&key)
+        .and_then(|k| k.try_into().ok())
+        .ok_or(CoreError::Damaged)?;
+    Ok(Some(Backup { at, key, open: true }))
 }
 
 /// Which of twelve words cannot be right, counted from 0. Empty and `true` when they fit together.
@@ -128,8 +181,9 @@ pub fn check_words(text: &str) -> (Vec<usize>, bool) {
 pub fn open_with_password(folder: &Path, password: &str) -> Result<Backup> {
     let (at, k) = keys(folder)?;
     Ok(Backup {
-        key: unwrap(&k.password, password)?,
+        key: unwrap(k.password.as_ref().ok_or(CoreError::WrongPassword)?, password)?,
         at,
+        open: false,
     })
 }
 
@@ -140,8 +194,12 @@ pub fn open_with_words(folder: &Path, words: &str) -> Result<Backup> {
     }
     let (at, k) = keys(folder)?;
     Ok(Backup {
-        key: unwrap(&k.words, &words.join(" "))?,
+        key: unwrap(
+            k.words.as_ref().ok_or(CoreError::WrongPassword)?,
+            &words.join(" "),
+        )?,
         at,
+        open: false,
     })
 }
 
@@ -153,7 +211,7 @@ pub fn open_with_key(folder: &Path, key: &str) -> Result<Backup> {
     let key = unhex(key)
         .and_then(|k| k.try_into().ok())
         .ok_or(CoreError::Damaged)?;
-    Ok(Backup { at, key })
+    Ok(Backup { at, key, open: false })
 }
 
 fn keys(folder: &Path) -> Result<(PathBuf, Keys)> {
@@ -219,6 +277,11 @@ impl Backup {
         self.at.join("files").join(&name[..2]).join(name)
     }
 
+    /// The folder that `yfme-backup` lies in.
+    pub fn beside(&self) -> PathBuf {
+        self.at.parent().map(Path::to_path_buf).unwrap_or_default()
+    }
+
     pub fn head(&self) -> Result<Option<Head>> {
         match std::fs::read(self.at.join("head.json")) {
             Ok(b) => Ok(Some(serde_json::from_slice(&unseal(&self.key, &b, b"head")?)?)),
@@ -252,6 +315,10 @@ impl Backup {
             .iter()
             .all(|(d, n)| mine.get(d).copied().unwrap_or(0) >= *n);
         let apart = !old.have.is_empty() && old.have.keys().all(|d| !mine.contains_key(d));
+        if self.open && !knows {
+            // It lies beside the files of another chat. They are brought back first, or the new one goes somewhere else.
+            return Err(CoreError::Refused("another chat"));
+        }
         if apart && (old.key != head.key || old.wrapped != head.wrapped) && old.hides {
             // Another chat with another key. One backup cannot open the hidden things of both.
             return Err(CoreError::Refused("another chat"));
@@ -275,13 +342,33 @@ impl Backup {
             ..head
         };
         let of: u64 = all.values().sum();
+        if self.open {
+            new.marks = marks(log)?;
+        }
+        let beside = self.beside();
+        for (root, (path, size)) in &old.beside {
+            // It still lies there, though this device does not count it as here, as after a bringing back that was stopped.
+            let there = beside.join(path).metadata().is_ok_and(|m| m.len() == *size);
+            if !all.contains_key(root) && there && files.speaks_of(root)? {
+                new.beside.insert(root.clone(), (path.clone(), *size));
+                new.bytes += size;
+            }
+        }
         let mut done = 0;
         // Files first: a log that speaks of files that are not there would be no backup.
         let mut written: Vec<String> = vec![];
         for (root, size) in &all {
+            new.bytes += size;
+            if self.open {
+                let at = files.known(root)?.filter(|k| k.whole).map(|k| k.path);
+                if let Some(p) = at.as_deref().and_then(|p| path_from(&beside, p)) {
+                    new.beside.insert(root.clone(), (p, *size));
+                    done += size;
+                    continue;
+                }
+            }
             let name = self.name(root);
             new.files.insert(name.clone(), (root.clone(), *size));
-            new.bytes += size;
             let to = self.file(&name);
             if to.metadata().is_ok_and(|m| m.len() == sealed_size(*size)) {
                 done += size;
@@ -302,7 +389,18 @@ impl Backup {
             written.push(name);
         }
         // The log: only what came since, or all of it now and then.
-        let anew = (old.logs.len() >= PARTS && knows) || old.logs.is_empty();
+        let anew = old.logs.is_empty()
+            || if self.open {
+                new.marks != old.marks || new.at.saturating_sub(old.anew) > 7 * DAY
+            } else {
+                old.logs.len() >= PARTS && knows
+            };
+        new.anew = if anew { new.at } else { old.anew };
+        let clips = if self.open {
+            loose_clips(log)?
+        } else {
+            HashSet::new()
+        };
         let mut have = if anew { Have::new() } else { old.have.clone() };
         new.logs = if anew { vec![] } else { old.logs.clone() };
         let turn = old
@@ -314,7 +412,7 @@ impl Backup {
         let mut n = turn;
         let mut fresh = vec![];
         loop {
-            let ops = log.missing(&have, 2000)?;
+            let mut ops = log.missing(&have, 2000)?;
             if ops.is_empty() {
                 break;
             }
@@ -322,23 +420,45 @@ impl Backup {
                 let h = have.entry(o.dev.clone()).or_default();
                 *h = o.seq.max(*h);
             }
+            // What was only copied goes by itself after some days. Nothing of it is written where no password protects it.
+            for o in ops.iter_mut().filter(|o| clips.contains(&o.item)) {
+                if !matches!(o.field.as_str(), "removed" | "until") {
+                    o.value = Value::Null;
+                }
+            }
             n += 1;
-            let name = n.to_string();
-            std::fs::create_dir_all(self.at.join("log"))?;
-            write_private(
-                &self.at.join("log").join(&name),
-                &seal(&self.key, &serde_json::to_vec(&ops)?, name.as_bytes())?,
-            )?;
-            fresh.push(name);
+            fresh.push(self.write_part(n, &ops)?);
             if !go(done, of) {
                 return Err(stopped());
             }
         }
-        new.logs.extend(fresh);
+        if self.open && !anew {
+            // It is written after every change. Many small parts become one.
+            let small = |l: &String| {
+                self.at
+                    .join("log")
+                    .join(l)
+                    .metadata()
+                    .is_ok_and(|m| m.len() < SMALL_PART)
+            };
+            let tail = new.logs.iter().rev().take_while(|l| small(l)).count();
+            if tail >= PARTS {
+                let mut all = vec![];
+                for l in new.logs.split_off(new.logs.len() - tail) {
+                    all.extend(self.log_part(&l)?);
+                }
+                n += 1;
+                let name = self.write_part(n, &all)?;
+                self.log_part(&name)?;
+                new.logs.push(name);
+            }
+        }
+        // Read back: the whole log, and one piece in 50 of what was written now. The copy that is written all day reads only what
+        // is new, and all of it once a week.
+        new.logs.extend(fresh.iter().cloned());
         new.have = have;
         new.things = log.counts()?.things;
-        // Read back: the whole log, and one piece in 50 of what was written now.
-        for l in &new.logs {
+        for l in if self.open && !anew { &fresh } else { &new.logs } {
             self.log_part(l)?;
         }
         let mut at = blake3::hash(new.at.to_string().as_bytes()).as_bytes()[0] as u64 % 50;
@@ -433,7 +553,17 @@ impl Backup {
         unseal(&self.key, &b, &about(name.as_bytes(), i))
     }
 
-    fn log_part(&self, name: &str) -> Result<Vec<Op>> {
+    fn write_part(&self, n: u64, ops: &[Op]) -> Result<String> {
+        let name = n.to_string();
+        std::fs::create_dir_all(self.at.join("log"))?;
+        write_private(
+            &self.at.join("log").join(&name),
+            &seal(&self.key, &serde_json::to_vec(ops)?, name.as_bytes())?,
+        )?;
+        Ok(name)
+    }
+
+    pub fn log_part(&self, name: &str) -> Result<Vec<Op>> {
         let b = std::fs::read(self.at.join("log").join(name))?;
         Ok(serde_json::from_slice(&unseal(&self.key, &b, name.as_bytes())?)?)
     }
@@ -468,6 +598,33 @@ impl Backup {
         }
         let names = names_of(&files.log)?;
         let (mut done, mut bad) = (0, vec![]);
+        let beside = self.beside();
+        for (root, (path, size)) in &head.beside {
+            if !files.whole(root)? {
+                let from = beside.join(path);
+                let name = names.get(root).cloned().unwrap_or_else(|| {
+                    let own = from.file_name().map(|n| n.to_string_lossy().into_owned());
+                    own.unwrap_or_else(|| "file".into())
+                });
+                let there = if path.split('/').any(|p| p == "..") {
+                    false
+                } else if from.starts_with(files.dir()) {
+                    files.adopt(root, &from, *size, &name)?
+                } else if from.metadata().is_ok_and(|m| m.len() == *size) {
+                    // It was carried to another device, and stays whole there.
+                    files.keep(&from, &name, crate::files::How::Copy)?.root == *root
+                } else {
+                    false
+                };
+                if !there {
+                    bad.push(root.clone());
+                }
+            }
+            done += size;
+            if !go(done, head.bytes) {
+                return Err(CoreError::Refused("stopped"));
+            }
+        }
         for (name, (root, size)) in &head.files {
             if !files.whole(root)? {
                 let tmp = files.scratch();
@@ -512,6 +669,30 @@ impl Backup {
     }
 }
 
+/// Like `2026-03/Rent contract.pdf`, for a file that lies in `folder` or below.
+fn path_from(folder: &Path, file: &Path) -> Option<String> {
+    let rest = file.strip_prefix(folder).ok()?;
+    let parts: Option<Vec<&str>> = rest.iter().map(|p| p.to_str()).collect();
+    parts.map(|p| p.join("/"))
+}
+
+/// How many things are hidden, and how many copies are pinned.
+fn marks(log: &Log) -> Result<(u64, u64)> {
+    Ok(log.lock().query_row(
+        "SELECT (SELECT COUNT(*) FROM things WHERE hidden>0), (SELECT COUNT(*) FROM things WHERE kind='clip' AND pinned=1)",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?)
+}
+
+/// Copies that nobody pinned.
+fn loose_clips(log: &Log) -> Result<HashSet<String>> {
+    let db = log.lock();
+    let mut q = db.prepare("SELECT id FROM things WHERE kind='clip' AND pinned=0")?;
+    let rows = q.query_map([], |r| r.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 fn about(name: &[u8], i: u64) -> Vec<u8> {
     [name, b"/", i.to_string().as_bytes()].concat()
 }
@@ -548,16 +729,23 @@ impl Engine {
         write_private(&self.dir.join("backup.json"), &serde_json::to_vec_pretty(o)?)
     }
 
-    /// Says two things about copies, each until the person took note of it (the setting `note`): that the last backup is more
-    /// than 14 days old, and once, after a week with one device and no backup, that there is one copy of everything.
+    /// Says four things about copies, each until the person took note of it (the setting `note`): that the last backup is more
+    /// than 14 days old; that the copy outside of the app does not go on; once, as soon as there is something to lose, that there is one copy of everything; and once, after a
+    /// week, that the chat and its copy are on the same phone.
     pub fn backup_note(&self, now: u64) -> Result<()> {
         let number = |k: &str| self.settings.get(&self.log, k).as_u64().unwrap_or(0);
         let (seen, told) = (number("backup_seen"), number("note_at"));
         let alone = self.log.others()?.is_empty();
         let says = self.settings.get(&self.log, "note");
+        let mut copy = self.own_copy();
+        let copied = copy.at > 0 && copy.problem.is_none();
         let still = match says.as_str() {
             Some("old_backup") => now.saturating_sub(seen) > 14 * DAY,
-            Some("one_copy") => alone && seen == 0,
+            Some("one_copy") => alone && seen == 0 && !copied,
+            Some("one_phone") => alone && seen == 0,
+            Some("copy_stands") => self.copy_stands(),
+            // The app said this one: a chat from before lies on this phone.
+            Some("old_chat") => true,
             _ => false,
         };
         if still {
@@ -567,10 +755,25 @@ impl Engine {
             .log
             .lock()
             .query_row("SELECT COALESCE(MIN(hlc),0)>>16 FROM ops WHERE item IN (SELECT id FROM things WHERE kind<>'clip' AND removed=0)", [], |r| r.get(0))?;
-        let new = if seen > 0 && now.saturating_sub(seen.max(told)) > 14 * DAY {
+        let new = if self.copy_stands() && !copy.said {
+            copy.said = true;
+            self.keep_copy(&copy)?;
+            Some("copy_stands")
+        } else if seen > 0 && now.saturating_sub(seen.max(told)) > 14 * DAY {
             Some("old_backup")
-        } else if seen == 0 && told == 0 && alone && first > 0 && now.saturating_sub(first) > 7 * DAY {
+        } else if seen == 0 && told == 0 && alone && first > 0 && !copied {
             Some("one_copy")
+        } else if seen == 0
+            && copy.told == 0
+            && alone
+            && first > 0
+            && copied
+            && now.saturating_sub(first) > 7 * DAY
+        {
+            // The copy on the phone stays when yfme is deleted. It does not when the phone is lost.
+            copy.told = now;
+            self.keep_copy(&copy)?;
+            Some("one_phone")
         } else {
             None
         };
@@ -589,7 +792,7 @@ impl Engine {
     pub fn backup_state(&self) -> Result<Value> {
         let o = self.own_backup();
         if o.folder.is_empty() {
-            return Ok(json!({ "folder": null, "running": Value::Null }));
+            return Ok(json!({ "folder": null, "running": Value::Null, "copy": self.copy_state() }));
         }
         let there = place(Path::new(&o.folder)).join("keys.json").is_file();
         let fresh = if there {
@@ -603,6 +806,7 @@ impl Engine {
         Ok(json!({
             "folder": o.folder, "there": there, "at": if o.at > 0 { Some(o.at) } else { None }, "bytes": o.bytes, "away": o.away, "fresh": fresh,
             "nightly": o.nightly, "words": o.words, "written": o.written, "problem": o.problem, "running": running,
+            "copy": self.copy_state(),
         }))
     }
 
@@ -662,9 +866,10 @@ impl Engine {
         Ok(json!({ "running": true, "words": words }))
     }
 
-    fn backup_now(&self, b: Backup, mut o: Own) {
+    /// What a backup says about this chat before anything is in it.
+    pub(crate) fn head_now(&self) -> Head {
         let wrapped = self.seal.wrapped(&self.log).ok().flatten();
-        let head = Head {
+        Head {
             device: self.node.name(),
             key: if wrapped.is_none() {
                 self.seal.key().ok().map(|k| hex(&k))
@@ -673,7 +878,11 @@ impl Engine {
             },
             wrapped,
             ..Default::default()
-        };
+        }
+    }
+
+    fn backup_now(&self, b: Backup, mut o: Own) {
+        let head = self.head_now();
         let mut told = Instant::now();
         let out = b.run(&self.files, head, |a, of| {
             *held(&self.backup.now) = Some((a, of));
@@ -729,6 +938,9 @@ impl Engine {
 
     fn open_backup(&self, folder: &str, password: Option<&str>, words: Option<&str>) -> Result<Backup> {
         let at = Path::new(folder);
+        if let Some(b) = open_without(at)? {
+            return Ok(b);
+        }
         match (password, words) {
             (_, Some(w)) if !w.trim().is_empty() => open_with_words(at, w),
             (Some(p), _) => open_with_password(at, p),
@@ -744,12 +956,19 @@ impl Engine {
             .ok_or(CoreError::Missing)?;
         let free = crate::files::free_space(&self.files.dir());
         Ok(
-            json!({ "at": h.at, "things": h.things, "bytes": h.bytes, "files": h.files.len(), "device": h.device, "away": h.away, "free": free }),
+            json!({ "at": h.at, "things": h.things, "bytes": h.bytes, "files": h.files.len() + h.beside.len(), "device": h.device, "away": h.away, "free": free }),
         )
     }
 
     /// Brings a chat back from a disk. This device keeps its own key; the others wait on the list for "remove or keep".
-    pub async fn restore(&self, folder: &str, password: Option<&str>, words: Option<&str>) -> Result<Value> {
+    /// `here`: the folder is the one this phone keeps its copy in. Its files stay where they lie, and the copy goes on.
+    pub async fn restore(
+        &self,
+        folder: &str,
+        password: Option<&str>,
+        words: Option<&str>,
+        here: bool,
+    ) -> Result<Value> {
         let b = self.open_backup(folder, password, words)?;
         let own_hidden = self.log.counts()?.hidden;
         let me = self.clone();
@@ -778,36 +997,55 @@ impl Engine {
                     None => {}
                 }
             }
-            if crate::files::free_space(&me.files.dir()).is_some_and(|f| f < h.bytes) {
+            // What lies in this phone's own folder stays where it is and takes no room.
+            let here = here && b.open;
+            if here {
+                me.files_to(&b.beside())?;
+            }
+            let more: u64 = if here {
+                h.files.values().map(|f| f.1).sum()
+            } else {
+                h.bytes
+            };
+            if crate::files::free_space(&me.files.dir()).is_some_and(|f| f < more) {
                 return Err(std::io::Error::from(std::io::ErrorKind::StorageFull).into());
             }
             let mut told = Instant::now();
-            b.restore(&me.files, |a, of| {
+            let out = b.restore(&me.files, |a, of| {
                 if told.elapsed().as_millis() > 300 || a == of {
                     told = Instant::now();
                     me.event(json!({ "t": "restoring", "done": a, "of": of }));
                 }
                 !me.backup.stop.load(Ordering::Relaxed)
-            })
+            })?;
+            if here {
+                me.copy_goes_on(&b)?;
+            }
+            Ok(out)
         })
         .await
         .map_err(link)??;
-        self.log.add_device(&self.log.me, &self.node.name())?;
-        self.log.set(
-            &format!("device:{}", self.log.me),
-            "kind",
-            json!(self.node.kind()),
-        )?;
-        // The old devices, for "remove or keep".
-        let others: HashSet<String> = self.log.others()?.into_iter().collect();
-        self.settings.set(&self.log, "old_devices", json!(others))?;
+        let others = self.came_anew()?;
         let me = self.clone();
         tokio::task::spawn_blocking(move || crate::keep::sweep(&me.files).and_then(|_| me.count_all()))
             .await
             .map_err(link)??;
         self.emit(json!({ "e": "lists" }));
         self.changed(vec!["all".into()]);
-        Ok(json!({ "things": head.things, "damaged": bad.len(), "devices": others.len() }))
+        Ok(json!({ "things": head.things, "damaged": bad.len(), "devices": others }))
+    }
+
+    /// This device takes its place in a chat that was here before it. Gives how many old devices wait for "remove or keep".
+    pub(crate) fn came_anew(&self) -> Result<usize> {
+        self.log.add_device(&self.log.me, &self.node.name())?;
+        self.log.set(
+            &format!("device:{}", self.log.me),
+            "kind",
+            json!(self.node.kind()),
+        )?;
+        let others: HashSet<String> = self.log.others()?.into_iter().collect();
+        self.settings.set(&self.log, "old_devices", json!(others))?;
+        Ok(others.len())
     }
 
     /// Writes down anew how much of each thing is here.

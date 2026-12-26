@@ -162,7 +162,26 @@ pub enum Command {
         password: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         words: Option<String>,
+        /// The folder is the one where this phone keeps its copy: its files stay there.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        here: bool,
     },
+    /// The copy that stays when yfme is deleted. `copy.rs` says what each means.
+    #[serde(rename = "copy.on")]
+    CopyOn {
+        folder: String,
+        #[serde(default)]
+        files: bool,
+        #[serde(default)]
+        sees: bool,
+        #[serde(default)]
+        beside: bool,
+    },
+    #[serde(rename = "copy.off")]
+    CopyOff,
+    /// The app goes to the back: what is not copied yet is copied now.
+    #[serde(rename = "copy.now")]
+    CopyNow,
     #[serde(rename = "bring")]
     Bring { path: String },
     #[serde(rename = "bring.undo")]

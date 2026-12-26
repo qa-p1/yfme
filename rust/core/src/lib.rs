@@ -5,6 +5,7 @@ pub mod backup;
 pub mod bring;
 pub mod clip;
 pub mod commands;
+pub mod copy;
 pub mod engine;
 pub mod facts;
 pub mod files;

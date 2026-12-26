@@ -68,6 +68,7 @@ sealed class CoreEvent extends Json {
     'sat_down' => const SatDown(),
     'rates' => const RatesCame(),
     'backed_up' => BackedUp(problem: j['problem'] as String?),
+    'copied_out' => CopiedOut(first: yes(j['first']), problem: j['problem'] as String?),
     'toast' => Toast(str(j['text'])),
     'translating' => LongStep('translating', (real(j['part']) * 100).round(), 100),
     final t => LongStep(str(t), whole(j['done']), whole(j['of'])),
@@ -223,6 +224,19 @@ final class BackedUp extends CoreEvent {
   final String? problem;
   @override
   Map<String, Object?> toJson() => {'t': 'backed_up', if (problem != null) 'problem': problem};
+}
+
+/// The copy outside of the app was written, for the first time or again, or it did not work.
+final class CopiedOut extends CoreEvent {
+  const CopiedOut({this.first = false, this.problem});
+  final bool first;
+  final String? problem;
+  @override
+  Map<String, Object?> toJson() => {
+    't': 'copied_out',
+    'first': first,
+    if (problem != null) 'problem': problem,
+  };
 }
 
 /// Something long goes on: `bringing`, `taking_out`, `restoring`, `gift_coming`, `moving_files`, `translating`.

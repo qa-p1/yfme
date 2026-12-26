@@ -1,5 +1,5 @@
 {
-  "all": 9538181,
+  "all": 9288325,
   "all_kinds": {
     "file": 9009051,
     "folder": 90273,
@@ -8,13 +8,14 @@
     "reel": 2080,
     "voice": 96044
   },
-  "chat": 249856,
+  "chat": 266240,
   "could_go": 99056,
-  "disk_free": 12449472512,
+  "disk_free": 24724332544,
   "files": 288377,
   "keep": {
+    "auto": true,
     "limit": 0,
-    "mode": "small",
+    "mode": "all",
     "up_to": 52428800
   },
   "kinds": {
@@ -44,5 +45,5 @@
     }
   },
   "twice": 1,
-  "used": 538233
+  "used": 554617
 }

@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
 import android.telephony.TelephonyManager
@@ -58,6 +59,8 @@ class Phone(private val context: Context) : MethodChannel.MethodCallHandler {
                 Yfme.kept(context).edit().putBoolean("watch", on).apply()
                 result.success(null)
             }
+            "view" -> result.success(Clip.view(context, call.argument<Any?>("path") as? String ?: ""))
+            "outside" -> result.success(outside())
             // Only iPhones keep a second copy of them.
             "lists" -> result.success(null)
             "secure" -> {
@@ -70,6 +73,20 @@ class Phone(private val context: Context) : MethodChannel.MethodCallHandler {
             }
             else -> result.notImplemented()
         }
+    }
+
+    /** The folder of the phone that stays when an app is deleted, and how much of it yfme may use now. */
+    private fun outside(): Map<String, Any?> {
+        val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+        val new = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val all = if (new) {
+            Environment.isExternalStorageManager()
+        } else {
+            context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+        // From Android 11 on an app may always write its own files there. What an earlier yfme wrote belongs to nobody, and reading
+        // that needs the right to all files.
+        return mapOf("folder" to folder.path, "sees" to all, "writes" to (all || new))
     }
 
     private fun one(on: Boolean, missing: String? = null) = mapOf("on" to on, "missing" to missing)

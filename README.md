@@ -35,6 +35,7 @@ yfme is built and tested by machines, and some things have not been tried on rea
 
 - **Flutter** draws every screen on every device.
 - **A core in Rust** holds the chat, the files, syncing, search and the jobs that read and understand things. It runs inside the app.
+- **It outlives the app:** on Android the chat and its files are kept in `Documents/yfme`, which stays when yfme is deleted. A new yfme offers to bring it back. On an iPhone you pick a folder for that once, under Backup. A paired computer keeps everything too. The copy on the phone has no password, so whoever can read the files of the phone can read it.
 - **No server:** each device has the whole log of changes, and any device can bring any other up to date. The link between them is encrypted, straight or through a sealed relay.
 - **The saver** (Python, with yt-dlp) gets the real video behind a link.
 - **Reading and hearing** happen on your devices.

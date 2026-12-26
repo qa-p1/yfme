@@ -710,9 +710,8 @@ async fn a_person_hears_of_one_copy_once_and_of_an_old_backup() {
     a.core.backup_note(ahead(30)).unwrap();
     assert_eq!(note(), json!(null), "there is nothing to lose yet");
     a.drop(json!({ "text": "the only one" })).await;
-    a.core.backup_note(ahead(6)).unwrap();
-    assert_eq!(note(), json!(null));
-    a.core.backup_note(ahead(8)).unwrap();
+    // From the first day: nobody should have to lose a chat to learn that there was one of it.
+    a.core.backup_note(ahead(0)).unwrap();
     assert_eq!(note(), json!("one_copy"));
     a.run(json!({ "t": "setting", "name": "note", "value": null }))
         .await
@@ -738,4 +737,64 @@ async fn a_person_hears_of_one_copy_once_and_of_an_old_backup() {
         .unwrap();
     a.core.backup_note(ahead(16)).unwrap();
     assert_eq!(note(), json!(null));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_that_copies_itself_is_told_later_that_it_is_still_one_phone() {
+    let out = tempfile::tempdir().unwrap();
+    let a = app_on("Phone", "android").await;
+    let note = || a.core.state()["settings"]["note"].clone();
+    let ahead = |days: u64| a.core.log.now() + days * DAY;
+    a.drop(json!({ "text": "the only one" })).await;
+    a.core.backup_note(ahead(0)).unwrap();
+    assert_eq!(note(), json!("one_copy"));
+    a.run(json!({ "t": "copy.on", "folder": out.path().join("yfme"), "files": true, "sees": true }))
+        .await
+        .unwrap();
+    a.wait("the copy", || !a.events("copied_out").is_empty()).await;
+    a.core.backup_note(ahead(1)).unwrap();
+    assert_eq!(note(), json!(null), "there are two now");
+    a.core.backup_note(ahead(8)).unwrap();
+    assert_eq!(note(), json!("one_phone"));
+    a.run(json!({ "t": "setting", "name": "note", "value": null }))
+        .await
+        .unwrap();
+    a.core.backup_note(ahead(100)).unwrap();
+    assert_eq!(note(), json!(null), "once");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_computer_keeps_everything_by_itself_as_long_as_there_is_room() {
+    let a = app_on("Desk PC", "linux").await;
+    let keep = yfme_core::keep::keep_of(&a.core.log, &a.core.log.me).unwrap();
+    assert_eq!((keep.mode.as_str(), keep.by_itself), ("all", true));
+    // Three files that another device has: one is too big for every disk.
+    for (i, size) in [900u64 << 50, 60 << 20, 1 << 20].into_iter().enumerate() {
+        let root = format!("{i}").repeat(64);
+        let id = format!("{i}").repeat(32);
+        let files = json!([{ "root": root, "size": size, "name": format!("{i}.bin"), "role": "main" }]);
+        a.core
+            .log
+            .set_all(&[
+                (id.clone(), "kind".into(), json!("file")),
+                (id, "files".into(), files),
+            ])
+            .unwrap();
+    }
+    let wants = |k: &yfme_core::keep::Keep| -> Vec<u64> {
+        let all = yfme_core::keep::wanted(&a.core.files, k, 10).unwrap();
+        let mut s: Vec<u64> = all.iter().map(|w| w.size).collect();
+        s.sort_unstable();
+        s
+    };
+    assert_eq!(wants(&keep), [1 << 20, 60 << 20]);
+    // What the person chose is done as they said.
+    a.run(json!({ "t": "device.keep", "id": a.core.log.me, "keep": { "mode": "small" } }))
+        .await
+        .unwrap();
+    let keep = yfme_core::keep::keep_of(&a.core.log, &a.core.log.me).unwrap();
+    assert_eq!(wants(&keep), [1 << 20]);
+    let b = app_on("Phone", "android").await;
+    let keep = yfme_core::keep::keep_of(&b.core.log, &b.core.log.me).unwrap();
+    assert_eq!((keep.mode.as_str(), keep.by_itself), ("small", false));
 }

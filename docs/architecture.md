@@ -230,7 +230,8 @@ up to 1 GB is copied (as a clone where the disk can, which takes no space); larg
 that stayed was moved or changed, its pieces fail their check, and the thing says it and offers another device that has it.
 
 **Who keeps what** (`keep.rs`). Each device has one: `small` (up to a size, 50 MB at first, and everything it made), `recent`
-(30 days and what is pinned) or `all`, with a limit in bytes. Phones start with `small`, a Home device with `all`. "Keep all of it on
+(30 days and what is pinned) or `all`, with a limit in bytes. Phones start with `small`, computers and a Home device with `all`. A computer
+where nobody chose it (`auto`) fetches files over `up_to` by itself only while 5 GB stay free on its disk. "Keep all of it on
 this phone" on a collection adds to it. What is not kept shows its thumbnail, which is always kept.
 
 **Freeing space, without ever losing the last copy.** A device may let go of a file only like this:
@@ -381,7 +382,8 @@ All are immutable, with `copyWith`, `==`, `toJson`, `fromJson`. JSON names are t
   (`clip.take`: from a phone), `NextCopy` (`clip.next`), `SetShortcuts` (`clip.keys`: gives `{works, bad}`)
 - Reminders and hidden things: `RemindDone(thing)`, `RemindLater(thing, at)` (`remind.done`, `remind.later`), `SetPin(pin)`,
   `Unlock({pin, key})`, `LockNow` (`lock.pin`, `lock.open`, `lock.close`)
-- Long work: `Backup(folder, {password})`, `BackupSet`, `RestoreBackup` (`backup.run`, `.set`, `.restore`), `Bring(path)`, `UndoBring(batch)`
+- Long work: `Backup(folder, {password})`, `BackupSet`, `RestoreBackup` (`backup.run`, `.set`, `.restore`), `CopyOn(folder, {files, sees, beside})`,
+  `CopyOff`, `CopyNow` (`copy.on`: `{folder, other}`, `copy.off`, `copy.now`), `Bring(path)`, `UndoBring(batch)`
   (`bring`, `bring.undo`), `TakeOut(to, {hidden})` (`take_out`), `StopLong` (`long.stop`)
 - A friend: `Give(thing, far)`, `StopGiving`, `TakeGift(link)` (`gift.start`, `gift.stop`, `gift.take`)
 - Understanding: `JobOn(job, on)` (`job.on`), `ReadLines(thing, lines)` (`read`: the system's own reader), `Frames(thing, paths)` (`frames`)
@@ -400,7 +402,7 @@ All are immutable, with `copyWith`, `==`, `toJson`, `fromJson`. JSON names are t
 - **text**: `when {text, now}`, `facts {text}`, `code {text}`, `sum {text}`, `warranty {bought, months}`, `languages`, `translate {text, from, to}`.
 - **reminders**: `reminders`: `{coming, later, todo}`; `plan`: `{rings, places, on}`, what this device rings by itself.
 - **rules, folders, plugins**: `rules`, `rules_try {rule}`, `watched`: also those of the other devices, with `device`; `may_watch {path}`, `plugins`.
-- **coming and going**: `backup`, `restore_look {folder, password, words}`, `check_words {words}`, `bring_look {path}`: `{from, things, left_out}`; `near`: `{port, words}`, what a phone announces; `key`: the chat's key for the system's safe, while open.
+- **coming and going**: `backup`, with `copy` in it, `copy_look {folder}`: `{at, things, bytes, device, mine}`, `{hidden}` when the system does not let yfme read it yet, or null; `restore_look {folder, password, words}`, `check_words {words}`, `bring_look {path}`: `{from, things, left_out}`; `near`: `{port, words}`, what a phone announces; `key`: the chat's key for the system's safe, while open.
 - **tools**: `may_paste {ask}`: `{may}`, whether the picker may press the paste keys in other apps; `ask` lets a Mac ask its person; `to_read`: `{thing, path, pdf}`, the next picture for the system's own reader, `thing` null when there is none; `edit_picture {thing or path, steps, type, quality}`, `picture_size {path}`, `pdf {do, things or paths, …}`, where `do` is `count`, `order`, `join`, `stamp` or `from_pictures`, `paper {path}`, `scan_page {path, corners, look}` (`clean` when none is given), `scan_pdf {pages}`, `hear {path, from, lang, hint}`: `{said, until}`, the words in a sound that is still being recorded and how far it was heard, in milliseconds; `no_model` without the model. `lang` is its language, else it is found. `hint` is text with words that are likely, for a short command: it is then heard in less than half the time.
 
 **Events:** `do_open {thing, ms, from}`, `do_ring {from}`, `do_done {thing}`, `do_print {thing, from, problem}`, `pair_ask {name, theirs, ours}`, `paired {device}`,
@@ -500,5 +502,26 @@ the disk shows nothing. Pieces already there are skipped. After writing, 1 in 50
 stopped halfway leaves the last good one usable: `head.json` is replaced last. A file stays in it as long as a thing speaks of it, also when this device
 has it no more, and as long as this device does not know every change that is in there. So several devices can use one disk.
 
-The setting `note` of a device is `old_backup` when the last one, by any device (`backup_seen`), is over 14 days old, and once `one_copy`: a week with one device and
-no backup. The chat shows it until the person took note, which sets it to `null`.
+The setting `note` of a device is `old_backup` when the last one, by any device (`backup_seen`), is over 14 days old; `copy_stands` when the copy below does not
+go on; once `one_copy`: something in the chat, one device, no backup and no such copy; once `one_phone`: a week with one phone and its copy; and `old_chat`, which the app
+sets when a chat from before lies on the phone. The chat shows it until the person took note, which sets it to `null`.
+
+### The copy that stays when yfme is deleted
+
+`copy.rs`. It is a backup without a password: `keys.json` holds the key as it is (`open`), and `restore` opens it without asking. What this device knows about it
+is in `copy.json` in the data folder.
+
+- **Android:** the folder is `Documents/yfme` (`Documents/yfme 2` when a chat of an earlier yfme lies in the first). `files_dir` is moved there, so each file is there once.
+  `head.json` names those files in `beside`: root, path and size. `.nomedia` keeps them out of the gallery. From Android 11 on an app may write its own files in
+  Documents without asking, so the copy begins by itself with the first thing. What an earlier installation wrote belongs to nobody: its folders can be seen and its
+  files cannot, until the person gives the right to all files. `sees` tells the core which of the two it is, and `keys.json` is only ever made with `create_new`.
+- **iPhone:** the person picks a folder. Swift keeps a security-scoped bookmark, opens it on each start, and the app tells the core its path of today with `copy.on`.
+  The files are copied into the backup, because only the app's own folder is always there.
+- **When:** 3 seconds after a change, then a rest of 60 times as long as it took, 10 seconds at least and 10 minutes at most. `copy.now` ends the rest when the app goes to
+  the back. Only new parts of the log are written and read back. More than 40 small ones become one. The whole log is written anew once a week, and when the
+  number of hidden things or of pinned copies changed, so that hidden words leave it. Copies that nobody pinned are in it without their content.
+- **Back:** `backup.restore` with `here` sets `files_dir` to the folder, reads each file there once and counts it as here (`Files::adopt`), and goes on with the same
+  copy. A file that is not what it was is named and left alone. The device has a new identity, as after every restore.
+- **Another chat:** a copy is only written when this device knows every change that is in it. Otherwise `copy.on` says `other` and does nothing, or takes the next folder.
+- **Kept data:** `hasFragileUserData` lets Android 10 and later offer to keep the app's data. The key in the phone's safe goes all the same, so `Engine::start` takes a new
+  place in the chat when the log has no change of this device.

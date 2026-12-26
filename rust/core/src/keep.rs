@@ -13,6 +13,8 @@ use std::sync::Mutex;
 pub const SMALL: u64 = 50 * 1024 * 1024;
 /// A copy checked longer ago than this is read again before another device may count on it.
 const FRESH: u64 = 7 * DAY;
+/// What a computer that keeps everything by itself leaves free on its disk.
+pub const RESERVE: u64 = 5 * 1024 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -22,6 +24,13 @@ pub struct Keep {
     pub up_to: u64,
     /// In bytes. 0: no limit.
     pub limit: u64,
+    /// Nobody chose it. A computer keeps everything by itself then, and leaves room on its disk.
+    #[serde(
+        skip_deserializing,
+        rename = "auto",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub by_itself: bool,
 }
 
 impl Default for Keep {
@@ -30,6 +39,7 @@ impl Default for Keep {
             mode: "small".into(),
             up_to: SMALL,
             limit: 0,
+            by_itself: false,
         }
     }
 }
@@ -43,8 +53,14 @@ pub fn keep_of(log: &Log, dev: &str) -> Result<Keep> {
         return Ok(k);
     }
     let home = truthy(log.get(&item, "home")?.as_ref());
+    let kind = log.get(&item, "kind")?;
+    let computer = matches!(
+        kind.as_ref().and_then(Value::as_str),
+        Some("windows" | "macos" | "linux")
+    );
     Ok(Keep {
-        mode: if home { "all" } else { "small" }.into(),
+        mode: if home || computer { "all" } else { "small" }.into(),
+        by_itself: computer && !home,
         ..Default::default()
     })
 }
@@ -227,20 +243,28 @@ pub fn wanted(files: &Files, k: &Keep, max: usize) -> Result<Vec<Want>> {
     }
     let mut room = room(files, k)?;
     let rule = policy(k, log.now());
+    // Big files come by themselves only as long as the disk has room for them. Small ones always do.
+    let mut spare = if k.by_itself {
+        crate::files::free_space(&files.dir()).map_or(u64::MAX >> 1, |f| f.saturating_sub(RESERVE))
+    } else {
+        u64::MAX >> 1
+    };
+    let big = spare.max(k.up_to);
     let sql = format!(
         "SELECT root, size, item, role, tree FROM (
            SELECT r.root AS root, r.size AS size, r.item AS item, r.role AS role, r.tree AS tree, t.at AS at, '' AS p
              FROM roots r JOIN things t ON t.id=r.item LEFT JOIN files f ON f.root=r.root
-             WHERE COALESCE(f.whole,0)=0 AND t.removed=0 AND r.role<>'thumb' AND r.tree=0 AND {rule}
+             WHERE COALESCE(f.whole,0)=0 AND t.removed=0 AND r.role<>'thumb' AND r.tree=0 AND r.size<={big} AND {rule}
            UNION ALL
            SELECT e.root, e.size, r.item, 'in', 0, t.at, e.p
              FROM trees e JOIN roots r ON r.root=e.tree JOIN things t ON t.id=r.item LEFT JOIN files f ON f.root=e.root
-             WHERE COALESCE(f.whole,0)=0 AND t.removed=0 AND {rule})
+             WHERE COALESCE(f.whole,0)=0 AND t.removed=0 AND e.size<={big} AND {rule})
          ORDER BY at DESC, item, p LIMIT ?2"
     );
     for r in rows(log, &sql, params![log.me, max as i64])? {
-        if r.size <= room {
+        if r.size <= room && (r.size <= spare || r.size <= k.up_to) {
             room -= r.size;
+            spare = spare.saturating_sub(r.size);
             push(&mut out, r, false, false)?;
         }
     }

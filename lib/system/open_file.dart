@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/failure.dart';
 import '../core/log.dart';
+import 'phone_extras.dart';
 
 /// Hands files and links to the system: opens them in their own app, or shows a file in its folder.
 abstract interface class FileOpener {
@@ -37,6 +38,15 @@ class SystemOpener implements FileOpener {
       // The package goes through `cmd`, which would run what stands after an & in a name.
       if (await launchUrl(Uri.file(file, windows: true))) return;
       throw const AppFailure('not_supported', why: 'no app');
+    }
+    if (Platform.isAndroid) {
+      // The package wants the right to all files for one in Documents, where the files of the chat are. yfme owns them and can hand
+      // on the one without it.
+      return switch (await PhoneChannel().view(file)) {
+        'done' => null,
+        'gone' => throw const AppFailure('not_found'),
+        _ => throw const AppFailure('not_supported', why: 'no app'),
+      };
     }
     final done = await OpenFilex.open(file);
     switch (done.type) {

@@ -64,17 +64,26 @@ enum KeepMode {
 /// What a device keeps, how large a small thing may be, and how much space it may use. 0 is no limit.
 @immutable
 class Keep extends Json {
-  const Keep({this.mode = KeepMode.small, this.upTo = 52428800, this.limit = 0});
+  const Keep({this.mode = KeepMode.small, this.upTo = 52428800, this.limit = 0, this.auto = false});
   factory Keep.fromJson(Map<String, Object?> j) => Keep(
     mode: j['mode'] == null ? KeepMode.small : KeepMode.of(j['mode']),
     upTo: j['up_to'] == null ? 52428800 : whole(j['up_to']),
     limit: whole(j['limit']),
+    auto: yes(j['auto']),
   );
   final KeepMode mode;
   final int upTo;
   final int limit;
+
+  /// Nobody chose it: a computer keeps everything by itself, as long as its disk has room.
+  final bool auto;
   @override
-  Map<String, Object?> toJson() => {'mode': mode.code, 'up_to': upTo, 'limit': limit};
+  Map<String, Object?> toJson() => {
+    'mode': mode.code,
+    'up_to': upTo,
+    'limit': limit,
+    if (auto) 'auto': true,
+  };
   Keep copyWith({KeepMode? mode, int? upTo, int? limit}) =>
       Keep(mode: mode ?? this.mode, upTo: upTo ?? this.upTo, limit: limit ?? this.limit);
 }

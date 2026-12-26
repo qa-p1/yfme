@@ -16,6 +16,7 @@ import '../system/background.dart';
 import '../system/film_pictures.dart';
 import '../system/look_at.dart';
 import '../system/notify.dart';
+import '../system/outside.dart';
 import '../system/pick.dart';
 import '../system/plugin_keys.dart';
 import '../system/save_again.dart';
@@ -102,6 +103,7 @@ class AppServices {
     );
     final watching = Watching(core, SystemSenses(), onBack: saver.tryAgain);
     final activity = Activity(core);
+    final outside = CopyOutside(core, SystemOutside());
     final notify = await systemNotify(core);
     final life = phone
         ? PhoneLife(
@@ -117,6 +119,7 @@ class AppServices {
         Service('reminders', start: notify.start, stop: notify.dispose),
         // A computer says itself when somebody sits down. A phone was taken in the hand when yfme comes to the front.
         if (phone) atFront('reminders here', () => notify.satDown()),
+        if (phone) ...[Service('outside', start: outside.start, stop: outside.dispose)],
         Service('around', start: watching.start, stop: watching.dispose),
         if (life != null) following(life),
         Service(

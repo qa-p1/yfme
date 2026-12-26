@@ -513,6 +513,7 @@ impl Engine {
             }
             "plugins" => json!({ "plugins": self.plugins.list(self) }),
             "backup" => self.backup_state()?,
+            "copy_look" => self.copy_look(&s("folder"))?,
             "restore_look" => self.restore_look(&s("folder"), o("password"), o("words"))?,
             "check_words" => {
                 let (bad, ok) = backup::check_words(&s("words"));

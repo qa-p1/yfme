@@ -49,6 +49,9 @@ sealed class Command extends Json {
     'backup.run' => Backup.fromJson(j),
     'backup.set' => BackupSet.fromJson(j),
     'backup.restore' => RestoreBackup.fromJson(j),
+    'copy.on' => CopyOn.fromJson(j),
+    'copy.off' => const CopyOff(),
+    'copy.now' => const CopyNow(),
     'bring' => Bring.fromJson(j),
     'bring.undo' => UndoBring.fromJson(j),
     'take_out' => TakeOut.fromJson(j),
@@ -511,22 +514,72 @@ final class BackupSet extends Command {
 
 @immutable
 final class RestoreBackup extends Command {
-  const RestoreBackup(this.folder, {this.password, this.words});
+  const RestoreBackup(this.folder, {this.password, this.words, this.here = false});
   factory RestoreBackup.fromJson(Map<String, Object?> j) => RestoreBackup(
     str(j['folder']),
     password: j['password'] as String?,
     words: j['words'] as String?,
+    here: yes(j['here']),
   );
   final String folder;
   final String? password;
   final String? words;
+
+  /// It is the folder where this phone keeps its copy. The files stay there, and the copy goes on.
+  final bool here;
   @override
   Map<String, Object?> toJson() => {
     't': 'backup.restore',
     'folder': folder,
     if (password != null) 'password': password,
     if (words != null) 'words': words,
+    if (here) 'here': true,
   };
+}
+
+/// Keeps a copy of the chat outside of the app, which stays when yfme is deleted. `{folder, other}`: `other` when the chat of an
+/// earlier yfme lies in [folder] already. Then nothing happens, or with [beside] a folder next to it is taken.
+@immutable
+final class CopyOn extends Command {
+  const CopyOn(this.folder, {this.files = false, this.sees = false, this.beside = false});
+  factory CopyOn.fromJson(Map<String, Object?> j) => CopyOn(
+    str(j['folder']),
+    files: yes(j['files']),
+    sees: yes(j['sees']),
+    beside: yes(j['beside']),
+  );
+  final String folder;
+
+  /// The files of the chat live there too, so that nothing takes room twice.
+  final bool files;
+
+  /// yfme may read what others wrote there: what it does not see is not there.
+  final bool sees;
+  final bool beside;
+  @override
+  Map<String, Object?> toJson() => {
+    't': 'copy.on',
+    'folder': folder,
+    'files': files,
+    'sees': sees,
+    'beside': beside,
+  };
+}
+
+/// Brings the files back into the app and takes the copy away.
+@immutable
+final class CopyOff extends Command {
+  const CopyOff();
+  @override
+  Map<String, Object?> toJson() => {'t': 'copy.off'};
+}
+
+/// Copies what is not copied yet at once: the app goes to the back.
+@immutable
+final class CopyNow extends Command {
+  const CopyNow();
+  @override
+  Map<String, Object?> toJson() => {'t': 'copy.now'};
 }
 
 /// A chat export, bookmarks, or a folder.

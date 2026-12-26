@@ -531,6 +531,17 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 **Tests:** `rust/core/tests/when.txt`; `rust/core/tests/odd.rs`: nothing written or brought in stops yfme; `test/chat/new_ways_test.dart`.
 
+### [x] V5: A chat outlives the app
+
+**Files:** `rust/core/src/{copy,backup,files,keep}.rs`, `rust/core/tests/copy.rs`, `lib/system/outside.dart`, `lib/more/{phone_copy,backup,restore}.dart`, `lib/chat/{backup_note,welcome}.dart`, `android/app/src/main/kotlin/io/github/qap1/yfme/{Phone,Clip}.kt`, `ios/Runner/Phone.swift`, `integration_test/phone_test.dart`, `.github/phone_test.sh`
+
+- [x] A phone keeps the chat and its files in a folder outside of the app, by itself, without a password.
+- [x] A new yfme finds it, brings it back in place, and the copy goes on. A chat of before is never written over.
+- [x] A computer keeps everything by itself while its disk has room.
+- [x] One copy is said from the first day.
+
+**Tests:** `rust/core/tests/{copy,asked}.rs`; `test/more/phone_copy_test.dart`; `integration_test/phone_test.dart` on an Android in CI, which deletes yfme in between.
+
 ---
 
 ## Z: finish and ship

@@ -60,7 +60,8 @@ extension _Asks on FakeCore {
       'watched' => {'folders': story.watched},
       'may_watch' => _mayWatch(s('path')),
       'plugins' => {'plugins': story.plugins},
-      'backup' => {...story.backup, 'running': now.backup?.toJson()},
+      'backup' => {...story.backup, 'running': now.backup?.toJson(), 'copy': story.copy},
+      'copy_look' => story.before[s('folder')] ?? const <String, Object?>{},
       'restore_look' => _look(s('folder'), s('password'), s('words')),
       'check_words' => _checkWords(s('words')),
       'bring_look' => {'from': _source(s('path')), 'things': 3, 'left_out': 0},
@@ -538,6 +539,9 @@ extension _Asks on FakeCore {
       : const {'ok': true};
 
   Map<String, Object?> _look(String folder, String password, String words) {
+    if (story.before[folder] case final a?) {
+      return {'bytes': 0, 'files': 0, 'away': 0, 'free': 3 * tb, ...a};
+    }
     _openBackup(password, words);
     return {
       'at': DateTime(2026, 4, 1, 23, 10).millisecondsSinceEpoch,

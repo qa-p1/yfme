@@ -194,10 +194,32 @@ extension _Runs on FakeCore {
       case BackupSet(:final nightly, :final written):
         story.backup = {...story.backup, 'nightly': ?nightly, 'written': ?written};
         _tell();
-      case RestoreBackup(:final password, :final words):
-        _openBackup(password ?? '', words ?? '');
-        _become(Story.full(on: me));
+      case RestoreBackup(:final folder, :final password, :final words, :final here):
+        if (!story.before.containsKey(folder)) _openBackup(password ?? '', words ?? '');
+        final copy = here
+            ? {...noCopy, 'on': true, 'off': false, 'folder': folder, 'at': _ms}
+            : story.copy;
+        _become(Story.full(on: me)..copy = copy);
         return const {'things': 4218, 'damaged': 0, 'devices': 3};
+      case CopyOn(:final folder, :final beside):
+        final other = story.before.containsKey(folder);
+        if (other && !beside) return const {'other': true};
+        final at = other ? '$folder 2' : folder;
+        story.copy = {
+          ...noCopy,
+          'on': true,
+          'off': false,
+          'folder': at,
+          'at': _ms,
+          'bytes': 1.2 * gb ~/ 1,
+        };
+        _tell();
+        return {'folder': at, 'other': other};
+      case CopyOff():
+        story.copy = {'on': false, 'off': true, ...noCopy};
+        _tell();
+      case CopyNow():
+        break;
       case Bring(:final path):
         return _bring(path);
       case UndoBring(:final batch):

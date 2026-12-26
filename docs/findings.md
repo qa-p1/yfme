@@ -105,3 +105,8 @@ the spec's platform lists.
 
 - 2026-12-26, the version. The rules say "No 1.1". Version 1.0.0 was published on 25 December 2026, and `build.yml` never replaces what people already have. The
   maker asked for a new draft after that, so it is 1.1.0, with build number 2, which Android needs to install it over the first.
+
+- 2026-12-26, `open_filex` refuses files in Documents without the right to all files, also those that yfme wrote itself. On Android yfme opens files through its own
+  `FileProvider` now (`Clip.view`), which needs no right.
+- 2026-12-26, the rule of the spec that big files stay where they were dropped lost chats: a phone that was deleted took its big files along, though a computer was
+  paired. Computers keep everything by themselves now.

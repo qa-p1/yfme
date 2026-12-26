@@ -9,8 +9,10 @@ import '../ui/amounts.dart';
 import '../ui/explain.dart';
 import '../ui/say.dart';
 import '../system/folders.dart';
+import '../system/outside.dart';
 import 'backup_sheets.dart';
 import 'bring_in.dart';
+import 'phone_copy.dart';
 import 'restore.dart';
 import 'take_out.dart';
 
@@ -88,6 +90,11 @@ Future<String?> pickFolder(BuildContext context, WidgetRef ref, String why) asyn
   }
 }
 
+/// Counts the copies outside of the app, so that the page says when the last one was.
+final _copiedProvider = StreamProvider.autoDispose<CoreEvent>(
+  (ref) => ref.watch(coreProvider).events.where((e) => e is CopiedOut),
+);
+
 class _BackupTab extends ConsumerWidget {
   const _BackupTab();
 
@@ -95,6 +102,7 @@ class _BackupTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(_copiedProvider, (_, _) => ref.invalidate(askProvider(_ask)));
     final answer = ref.watch(askProvider(_ask));
     final running = ref.now((s) => s.backup);
     // The answer hangs on the disk and not on the things, so it is asked again when a backup ends.
@@ -127,6 +135,11 @@ class _BackupTab extends ConsumerWidget {
       spacing: YfSpace.blocks,
       children: [
         if (OldDevices.of(ref).isNotEmpty) const OldDevices(),
+        if (ref.watch(outsideProvider).can)
+          PhoneCopyCard(
+            copy: object(a['copy']),
+            onChanged: () => ref.invalidate(askProvider(_ask)),
+          ),
         if (folder.isEmpty) const _First() else _Last(answer: a, running: running),
         if (folder.isNotEmpty)
           YfCard.rows([

@@ -18,7 +18,12 @@ const _gb = 1024 * 1024 * 1024;
     'The last 30 days, plus what you pin.',
     'Older things show and open when you tap them.',
   ),
-  KeepMode.all => ('A full copy, like the Home device.', 'Everything opens at once, also offline.'),
+  KeepMode.all => (
+    'A full copy, like the Home device.',
+    k.auto
+        ? 'Everything opens at once, also offline. Big files stop coming by themselves when less than 5 GB are free.'
+        : 'Everything opens at once, also offline.',
+  ),
 };
 
 /// How much space a device may use, and for another device also what it keeps.

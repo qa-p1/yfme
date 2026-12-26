@@ -7,6 +7,7 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../system/outside.dart';
 
 /// The welcome, until there is a chat.
 class WelcomePage extends ConsumerStatefulWidget {
@@ -18,6 +19,20 @@ class WelcomePage extends ConsumerStatefulWidget {
 
 class _WelcomePageState extends ConsumerState<WelcomePage> {
   bool _busy = false;
+
+  /// A chat of an earlier yfme lies on this phone.
+  bool _before = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _look().ignore();
+  }
+
+  Future<void> _look() async {
+    final found = await ref.read(outsideProvider).found();
+    if (mounted && found.isNotEmpty) setState(() => _before = true);
+  }
 
   Future<void> _start() async {
     setState(() => _busy = true);
@@ -78,6 +93,15 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
                             busy: _busy,
                             onTap: _start,
                           ),
+                          if (_before) ...[
+                            const SizedBox(height: YfSpace.blocks),
+                            YfQuietButton(
+                              label: 'Bring your chat back',
+                              icon: Ph.clockCounterClockwise,
+                              onPage: true,
+                              onTap: () => context.push('/backup?tab=restore').ignore(),
+                            ),
+                          ],
                           const SizedBox(height: YfSpace.blocks),
                           YfQuietButton(
                             label: 'I use yfme on another device',

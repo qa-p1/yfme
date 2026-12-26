@@ -146,6 +146,8 @@ class PhoneLife {
 
   /// Android may stop the notification too. It comes back when yfme is opened.
   Future<void> behind() async {
+    // It may be the last moment before the app is deleted, or stopped.
+    if (_core.now.setUp) _core.run(const CopyNow()).ignore();
     if (_stays) return;
     // An iPhone stops an app that does not end its connections in time.
     if (iphone) return _rest();

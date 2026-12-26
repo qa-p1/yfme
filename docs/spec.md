@@ -22,8 +22,10 @@ device and needs it on another, or moves files too big for a chat app.
 
 ## Rules for every feature
 
-- **Every device shows everything.** Small things are copied everywhere. Big files stay where they were dropped
-  and on the Home device, and come when tapped. What counts as big can be changed for each device in Space.
+- **Every device shows everything.** Small things are copied everywhere. A computer keeps everything, as long as its disk
+  has room: big files stop coming by themselves when less than 5 GB are free. On a phone big files that were dropped elsewhere
+  come when tapped. What each device keeps, and what counts as big, can be changed in Space.
+- **A chat outlives the app.** Deleting yfme from a phone does not delete the chat. See "Backup".
 - Any file, any size, original quality. The only limit is the disk.
 - It works offline. Dropping, reading, searching and changing never wait for another device.
 - Everything between devices is encrypted. Nobody in between can read it.
@@ -288,7 +290,12 @@ downloads before it does.
 **Sites.** Signing in happens on the site itself. The sign-in stays on this device. yfme never asks for a
 password in a page of its own. The video saver's date, and Check.
 
-**Backup.** Three tabs. Backup: to a disk or folder, locked with a password, only what is new, every night when the
+**Backup.** Three tabs. On a phone, first the copy that stays: Android deletes everything of an app with the app, and so does an iPhone,
+so yfme keeps the chat in a folder outside of it, by itself, a few seconds after each change. On Android that is `Documents/yfme`,
+where the files lie once, as they are, with the chat next to them. On an iPhone it is a folder the person picks in Files, and the files are
+copied there. It has no password, and the page says so. A new yfme finds that folder on Android and offers "Bring your chat back"; on an
+iPhone the person picks it again. A chat that was begun meanwhile is put together with it, and nothing is written over. When the
+app is deleted, Android 10 and later may also ask whether to keep its data. Backup: to a disk or folder, locked with a password, only what is new, every night when the
 disk is there, checked after writing. Recovery words. Restore on a new device from disk and password, or disk and
 words. Bring in: WhatsApp exports, Telegram exports, browser bookmarks, any folder, with their dates. Take out:
 folders by month, notes as text, and an `index.html` that opens in any browser.
@@ -350,4 +357,9 @@ device if there is one, and to the charger if not.
 - iPhones sync mostly while yfme is open.
 - Away from home, speed depends on the networks at both ends. The public relays are shared by many and slow for
   big files, so big files wait for a direct way unless you tap "Send it anyway".
-- With one device and no backup there is one copy. After a week yfme says so once.
+- With one device and no backup there is one copy. yfme says so as soon as there is something in the chat, until the copy on the phone is
+  made. After a week it says once that the chat and that copy are on the same phone: when the phone is lost, only another device or
+  a backup helps.
+- Android asks for the right to all files before a new yfme may read what an old one wrote. An iPhone needs the folder picked once.
+- The copy on a phone can be read by whoever can read the phone's files. Hidden things in it are as safe as the PIN, and without a PIN
+  they are not.

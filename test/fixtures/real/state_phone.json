@@ -1,7 +1,7 @@
 {
   "backup": null,
   "clip": {
-    "at": 1797982632261,
+    "at": 1798312624723,
     "by": "pc",
     "clip": "text",
     "colour": null,
@@ -38,18 +38,19 @@
   "devices": [
     {
       "bytes": 0,
-      "checked": 1797982632798,
-      "clock": -1,
+      "checked": 1798312625447,
+      "clock": 0,
       "home": false,
       "id": "pc",
       "keep": {
+        "auto": true,
         "limit": 0,
-        "mode": "small",
+        "mode": "all",
         "up_to": 52428800
       },
       "kind": "linux",
       "name": "Desk PC",
-      "seen": 1797982632911,
+      "seen": 1798312625611,
       "things": 0,
       "waiting": 0,
       "wants": {
@@ -125,7 +126,7 @@
     "albums": [],
     "away": false,
     "background": true,
-    "backup_seen": 1797982632777,
+    "backup_seen": 1798312625405,
     "big_from": 52428800,
     "big_on_wifi": true,
     "blur": true,
@@ -177,18 +178,6 @@
   "taking": {},
   "transfers": [
     {
-      "done": 9319,
-      "files": 1,
-      "from": "pc",
-      "id": "photo",
-      "size": 9319,
-      "speed": 0,
-      "state": "done",
-      "thing": "photo",
-      "title": "Kitchen.png",
-      "way": "nearby"
-    },
-    {
       "done": 90005,
       "files": 2,
       "from": "pc",
@@ -198,30 +187,6 @@
       "state": "done",
       "thing": "folder",
       "title": "Studio",
-      "way": "nearby"
-    },
-    {
-      "done": 9051,
-      "files": 1,
-      "from": "pc",
-      "id": "pdf",
-      "size": 9051,
-      "speed": 0,
-      "state": "done",
-      "thing": "pdf",
-      "title": "Lease.pdf",
-      "way": "nearby"
-    },
-    {
-      "done": 96044,
-      "files": 1,
-      "from": "pc",
-      "id": "voice",
-      "size": 96044,
-      "speed": 0,
-      "state": "done",
-      "thing": "voice",
-      "title": "Voice.wav",
       "way": "nearby"
     },
     {
@@ -237,6 +202,18 @@
       "way": "nearby"
     },
     {
+      "done": 9319,
+      "files": 1,
+      "from": "pc",
+      "id": "photo",
+      "size": 9319,
+      "speed": 0,
+      "state": "done",
+      "thing": "photo",
+      "title": "Kitchen.png",
+      "way": "nearby"
+    },
+    {
       "done": 38029,
       "files": 2,
       "from": "pc",
@@ -246,6 +223,30 @@
       "state": "done",
       "thing": "photos",
       "title": "Garden.png",
+      "way": "nearby"
+    },
+    {
+      "done": 96044,
+      "files": 1,
+      "from": "pc",
+      "id": "voice",
+      "size": 96044,
+      "speed": 0,
+      "state": "done",
+      "thing": "voice",
+      "title": "Voice.wav",
+      "way": "nearby"
+    },
+    {
+      "done": 9051,
+      "files": 1,
+      "from": "pc",
+      "id": "pdf",
+      "size": 9051,
+      "speed": 0,
+      "state": "done",
+      "thing": "pdf",
+      "title": "Lease.pdf",
       "way": "nearby"
     },
     {

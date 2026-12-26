@@ -52,6 +52,14 @@ import 'widgets.dart';
 // `lists {}` → null
 //     iPhones: the files of the keyboard changed, bring them into the app group.
 //
+// `view {path: String}` → 'done' | 'gone' | 'no_app'
+//     Android: opens a file in the app the person has for it.
+//
+// `outside {what: 'at'|'pick'|'forget'}` → map or null
+//     Android: `{folder, sees, writes}`: the phone's Documents, whether yfme may read what others wrote there, and whether it may
+//     write its own files there without being asked. iPhones: `{folder}` of the folder the person picked, `{gone: true}` when it
+//     cannot be reached any more, null when none was picked. `pick` lets the person pick it. `forget` lets go of it.
+//
 // `secure {on: bool}` → null
 //     `FLAG_SECURE` on Android; on iPhones a blurred view over the app while it is not in front.
 //
@@ -240,6 +248,15 @@ class PhoneChannel implements PhoneExtras {
   /// False when the phone does not watch places by itself.
   Future<bool> places(List<Map<String, Object?>> all) async =>
       await _ask<bool>('places', {'places': all}) ?? false;
+
+  /// Opens a file in the app that this Android phone has for it: `done`, `gone` or `no_app`.
+  Future<String?> view(String path) => _ask<String>('view', {'path': path});
+
+  /// The folder outside of the app: `at`, or on an iPhone `pick` and `forget`.
+  Future<Map<String, Object?>?> outside(String what) async {
+    final got = await _ask<Map<Object?, Object?>>('outside', {'what': what});
+    return got == null ? null : object(got);
+  }
 
   /// The files of the keyboard changed.
   Future<void> lists() => _ask<void>('lists');

@@ -7,6 +7,6 @@ fn says_its_version() {
         .arg("--version")
         .output()
         .unwrap();
-    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "yfme 1.0.0");
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "yfme 1.1.0");
     assert!(out.status.success());
 }

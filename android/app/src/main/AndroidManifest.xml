@@ -32,8 +32,9 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
-    <!-- A backup goes into any folder or stick the person picks, as plain files. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+    <!-- A backup goes into any folder or stick the person picks, as plain files. The copy in Documents/yfme, which stays when yfme
+         is deleted, is read back with it. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
@@ -43,6 +44,8 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <application
         android:allowBackup="false"
+        android:hasFragileUserData="true"
+        android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="true"
         android:label="yfme"
         android:name=".YfmeApp"

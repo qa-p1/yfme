@@ -4,6 +4,9 @@ What changed in each version of yfme, newest first.
 
 ## 1.1.0
 
+- **Deleting yfme no longer deletes your chat.** On Android it is kept in `Documents/yfme` by itself, with your files, and a new yfme offers "Bring your chat back". On an iPhone you pick a folder for it once, under Backup. This copy has no password.
+- A paired computer now keeps everything, big files too, while its disk has more than 5 GB free.
+- yfme says from the first day when there is only one copy of your chat.
 - Tap the microphone and say what to do: "save my current location as home", "start a scan", "set a reminder". Hold it to record a voice note.
 - Timers, birthdays, a diary, spending, secrets, shop cards for the till, and where the car stands, under the plus.
 - Times are understood as they are said: "at six thirty", "in twenty-five minutes", "the first of every month". Waking up is in the morning.

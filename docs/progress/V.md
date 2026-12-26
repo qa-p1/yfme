@@ -44,3 +44,14 @@ What was built in this part, and what the next person must know.
 - "Alarm at 7" without a day is the next 7 o'clock, morning or evening. With a day, an alarm is in the morning from 4 on. "Wake me" always is, unless
   "pm" or a part of the day is said.
 - A birthday on 29 February begins at the last one, with `remind_done` set, so it does not ring for the past. Between leap years it is on the 28th.
+
+## V5: a chat outlives the app
+
+- Commit: `feat: a chat stays when yfme is deleted`.
+- `cargo test -p yfme_core --test copy`: 11 pass. A chat is copied, its data folder is thrown away, and a new device brings it back in place; a chat of before is not
+  written over; hidden words leave the copy; a folder that was taken away is said, and nothing is made up.
+- `flutter test test/more/phone_copy_test.dart`: 18 pass, on phones that are made up.
+- `.github/phone_test.sh` runs `integration_test/phone_test.dart` on an Android 14 in CI, deletes yfme in between, and brings the chat back. No real phone and no iPhone
+  has done it: `docs/device-tests.md`, 52.
+- `Own.before` in `copy.rs` must never name the folder that is written now. A test found that turning the copy on again after its folder was deleted took the new one away.
+- Everything an iPhone does here goes through `Outside` in `Phone.swift`. Its folder is only open after `outside {what: at}` was asked, on every start.

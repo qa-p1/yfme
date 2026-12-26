@@ -17,7 +17,7 @@ use crate::thing::{
 };
 use crate::time::{when, Habits, Zone};
 use crate::{
-    backup, clip, facts, folder, gift, held, hex, hidden, jobs, link, plugins, sums, unhex, versions,
+    backup, clip, copy, facts, folder, gift, held, hex, hidden, jobs, link, plugins, sums, unhex, versions,
     CoreError, Result,
 };
 use iroh::SecretKey;
@@ -78,6 +78,7 @@ pub struct Inner {
     pub gifts: gift::Gifts,
     pub plugins: plugins::Plugins,
     pub backup: backup::Running,
+    pub copy: copy::Copying,
     pub clips: clip::Clips,
     /// Nothing goes for good before this moment: the clock had jumped.
     hold: Mutex<Option<std::time::Instant>>,
@@ -178,6 +179,12 @@ impl Engine {
             .unwrap_or_else(|| dir.join("files"));
         let files = Arc::new(Files::new(log.clone(), at)?);
         files.mend()?;
+        // Android can keep the data of a deleted app, but never the key that lay in its safe. Then this is a new device with a chat
+        // that was here before it.
+        let anew = {
+            let have = log.have()?;
+            !have.is_empty() && !have.contains_key(&log.me)
+        };
         let seal = Arc::new(Seal::start(&dir, &log)?);
         let node = Node::start(Setup {
             log: log.clone(),
@@ -208,6 +215,7 @@ impl Engine {
             plugins: plugins::Plugins::new(dir.join("plugins")),
             gifts: Default::default(),
             backup: Default::default(),
+            copy: Default::default(),
             clips: Default::default(),
             hold: Mutex::default(),
             fresh: Mutex::default(),
@@ -257,11 +265,15 @@ impl Engine {
             tokio::spawn(me.clone().telling()),
             tokio::spawn(me.clone().keeping()),
             tokio::spawn(me.clone().looking_after()),
+            tokio::spawn(me.clone().copying()),
             tokio::spawn(jobs::Jobs::run(me.clone())),
         ]);
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         me.start_computer()?;
         me.take_up()?;
+        if anew {
+            me.came_anew()?;
+        }
         Ok(me)
     }
 
@@ -288,6 +300,7 @@ impl Engine {
     pub fn changed(&self, ids: Vec<String>) {
         let ids: Vec<String> = ids.into_iter().collect::<HashSet<_>>().into_iter().collect();
         self.changes.fetch_add(1, Ordering::SeqCst);
+        self.copy.changed.notify_one();
         if !ids.is_empty() {
             self.emit(json!({ "e": "changed", "ids": ids }));
         }
@@ -649,6 +662,7 @@ impl Engine {
         for p in all {
             let _ = std::fs::remove_file(p);
         }
+        self.copy_forget();
         let _ = self.log.leave();
         empty_dirs(&self.files.dir());
         let _ = std::fs::remove_dir_all(self.dir.join("files"));
@@ -663,6 +677,7 @@ impl Engine {
             "log.db",
             "cookies.txt",
             "backup.json",
+            "copy.json",
             "yfme.sock",
         ] {
             let _ = std::fs::remove_file(self.dir.join(f));
@@ -689,6 +704,7 @@ impl Engine {
         self.jobs.stop();
         self.gifts.stop();
         self.backup.stop.store(true, Ordering::SeqCst);
+        self.copy.stop.store(true, Ordering::SeqCst);
         self.after.notify_waiters();
         self.mover.stop();
         self.node.stop().await;
@@ -1390,8 +1406,11 @@ impl Engine {
                 folder,
                 password,
                 words,
+                here,
             } => {
-                return self.restore(&folder, password.as_deref(), words.as_deref()).await;
+                return self
+                    .restore(&folder, password.as_deref(), words.as_deref(), here)
+                    .await;
             }
             Command::PageSave { thing, url } => {
                 let out = self.save_page(&thing, &url).await;
@@ -1612,6 +1631,17 @@ impl Engine {
             Command::ClipKeys => return self.set_shortcuts(),
             Command::BackupRun { folder, password } => return self.backup_run(&folder, password.as_deref()),
             Command::BackupSet { nightly, written } => self.backup_set(nightly, written)?,
+            Command::CopyOn {
+                folder,
+                files,
+                sees,
+                beside,
+            } => return self.copy_on(&folder, files, sees, beside),
+            Command::CopyOff => self.copy_off()?,
+            Command::CopyNow => {
+                self.copy.changed.notify_one();
+                self.copy.soon.notify_one();
+            }
             Command::Bring { path } => return self.bring(Path::new(&path)),
             Command::BringUndo { batch } => return self.bring_undo(&batch).map(Value::from),
             Command::TakeOut { to, hidden } => return self.take_out(Path::new(&to), hidden),
@@ -2235,7 +2265,7 @@ pub(crate) fn trim(t: &mut Thing) {
     t.f.retain(|k, _| !k.starts_with("ver/") && !k.starts_with("vec/") && k != "boxes");
 }
 
-fn empty_dirs(top: &Path) {
+pub(crate) fn empty_dirs(top: &Path) {
     for e in std::fs::read_dir(top).into_iter().flatten().flatten() {
         if e.file_type().is_ok_and(|t| t.is_dir()) {
             empty_dirs(&e.path());

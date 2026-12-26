@@ -45,6 +45,7 @@ pub struct Applied {
 }
 
 pub struct Log {
+    folder: std::path::PathBuf,
     pub me: String,
     pub(crate) db: Mutex<Connection>,
     last: AtomicU64,
@@ -140,6 +141,7 @@ impl Log {
         )?;
         let last: u64 = db.query_row("SELECT COALESCE(MAX(hlc),0) FROM fields", [], |r| r.get(0))?;
         Ok(Log {
+            folder: file.parent().map(Path::to_path_buf).unwrap_or_default(),
             me: me.into(),
             db: Mutex::new(db),
             last: AtomicU64::new(last),
@@ -149,6 +151,11 @@ impl Log {
 
     pub(crate) fn lock(&self) -> MutexGuard<'_, Connection> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Where it lies: the data folder.
+    pub fn folder(&self) -> &Path {
+        &self.folder
     }
 
     #[doc(hidden)]

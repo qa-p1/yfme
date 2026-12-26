@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
@@ -65,6 +66,24 @@ object Clip {
         val out = ClipData(ClipDescription(OWN, kinds), ClipData.Item(uris.first()))
         for (u in uris.drop(1)) out.addItem(ClipData.Item(u))
         return out
+    }
+
+    /** Opens a file in the app that the person has for it: `done`, `gone` or `no_app`. */
+    fun view(context: Context, path: String): String {
+        val f = File(path)
+        if (!f.isFile) return "gone"
+        return try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", f)
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, mimeOf(f.name))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            "done"
+        } catch (e: Exception) {
+            Yfme.warn("no app for a file", e)
+            "no_app"
+        }
     }
 
     private fun mimeOf(name: String) =

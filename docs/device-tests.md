@@ -425,3 +425,20 @@ Look at: `tool/measure.dart`, `docs/progress/Z2.md`.
 4. Say a sentence that is no command: it stands in the box. Tap the cross while you speak: nothing happens.
 5. Hold the microphone: it records a voice note as before.
 6. Tap it, speak, and lock the phone: the microphone goes off, and the words are in the box.
+
+### 52. Deleting yfme and getting the chat back (Android and iPhone)
+
+1. **Android 11 or later:** drop a note, a photo, a video and a PDF. Wait a minute. Backup says "In Documents/yfme" with a size. The files app shows the
+   same files there, and the gallery does not show them a second time.
+2. Open the PDF in another app from its page, and share the photo. Both work without a question from Android.
+3. Delete yfme. If Android asks whether to keep the data, say no. Install it again. The welcome shows "Bring your chat back". Tap it, tap Open, allow
+   the access on Android's page, go back, and bring it all back. Everything is there, and Backup goes on in the same folder.
+4. The same once more, but tap Start first and drop a note. The chat says that a chat from before is on the phone. After bringing it back both are one,
+   and `Documents/yfme 2` is gone.
+5. The same once more, and keep the data when Android asks. The chat is there at once. The devices of before are asked about, and pairing works.
+6. Update from 1.0.0 with several GB in the chat. The files move to `Documents/yfme` while yfme is used. Close it in the middle: it goes on at the next start.
+7. **Android 7 to 10:** the chat says that there is one copy. Tap it, turn on "A copy that stays on this phone", allow the storage, then steps 3 and 4.
+8. **iPhone:** under Backup turn it on, make a folder "yfme" under On My iPhone and pick it. Drop something, start the phone again, drop something more. Backup
+   shows the new time. Delete yfme, install it, "I use yfme on another device", "Bring a backup back", pick the folder. Turn the copy on again with the same folder.
+9. Delete `Documents/yfme` by hand while yfme is closed. yfme opens, says that the copy does not go on, and "Set it up again" helps. What only lay there is gone
+   and is shown as not here.

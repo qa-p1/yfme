@@ -90,6 +90,14 @@ final class Phone: NSObject {
                 Self.bring()
                 DispatchQueue.main.async { result(nil) }
             }
+        case "outside":
+            switch a["what"] as? String {
+            case "pick": Outside.shared.pick(result)
+            case "forget":
+                Outside.shared.forget()
+                result(nil)
+            default: result(Outside.shared.at())
+            }
         case "places": result(Places.shared.watch(a["places"] as? [[String: Any]] ?? []))
         default: result(FlutterMethodNotImplemented)
         }
@@ -141,6 +149,69 @@ final class Phone: NSObject {
         shield = []
         PasteOffer.shared.look()
         Drags.shared.listen()
+    }
+}
+
+/// The folder outside of yfme that the person picked for the copy of the chat. Everything inside an app goes when it is deleted, and
+/// an app may write into another place only where a person let it. The iPhone gives a bookmark for that, which is kept.
+final class Outside: NSObject, UIDocumentPickerDelegate {
+    static let shared = Outside()
+    private static let key = "outside.bookmark"
+    private var open: URL?
+    private var waits: FlutterResult?
+
+    /// Its path, once the iPhone let yfme in again. Nil when none was picked, or when it is gone.
+    func at() -> [String: Any]? {
+        if let open { return ["folder": open.path] }
+        guard let kept = UserDefaults.standard.data(forKey: Self.key) else { return nil }
+        var old = false
+        guard let url = try? URL(resolvingBookmarkData: kept, bookmarkDataIsStale: &old),
+              url.startAccessingSecurityScopedResource()
+        else { return ["gone": true] }
+        open = url
+        if old { keep(url) }
+        return ["folder": url.path]
+    }
+
+    func pick(_ result: @escaping FlutterResult) {
+        guard waits == nil, let top = Self.top() else { return result(nil) }
+        waits = result
+        let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+        p.delegate = self
+        top.present(p, animated: true)
+    }
+
+    func forget() {
+        UserDefaults.standard.removeObject(forKey: Self.key)
+        open?.stopAccessingSecurityScopedResource()
+        open = nil
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard let url = urls.first, url.startAccessingSecurityScopedResource() else { return done(nil) }
+        // The one before stays open: the core may still write into it, and lets go of it by itself.
+        open = url
+        keep(url)
+        done(["folder": url.path])
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { done(nil) }
+
+    private func done(_ what: [String: Any]?) {
+        waits?(what)
+        waits = nil
+    }
+
+    private func keep(_ url: URL) {
+        guard let b = try? url.bookmarkData() else { return }
+        UserDefaults.standard.set(b, forKey: Self.key)
+    }
+
+    private static func top() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        var at = scene?.windows.first { $0.isKeyWindow }?.rootViewController
+        while let next = at?.presentedViewController { at = next }
+        return at
     }
 }
 

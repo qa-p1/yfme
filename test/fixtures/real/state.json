@@ -1,7 +1,7 @@
 {
   "backup": null,
   "clip": {
-    "at": 1797982632261,
+    "at": 1798312624723,
     "by": "pc",
     "clip": "text",
     "colour": null,
@@ -49,7 +49,7 @@
       },
       "kind": "android",
       "name": "My phone",
-      "seen": 1797982632912,
+      "seen": 1798312625561,
       "things": 0,
       "waiting": 0,
       "wants": {},
@@ -64,7 +64,7 @@
     "sent": 0,
     "size": 9319,
     "thing": "photo",
-    "url": "http://192.0.2.2:37543/159d0032d478ed5d93c0c3544b339d39/"
+    "url": "http://192.0.2.2:35347/5861383fbaef6f9e1fb352ff6f2c04e8/"
   },
   "jobs": {
     "meaning": {
@@ -107,13 +107,14 @@
   },
   "me": {
     "bytes": 0,
-    "checked": 1797982632798,
+    "checked": 1798312625447,
     "clock": 0,
     "home": false,
     "id": "pc",
     "keep": {
+      "auto": true,
       "limit": 0,
-      "mode": "small",
+      "mode": "all",
       "up_to": 52428800
     },
     "kind": "linux",
@@ -128,9 +129,9 @@
   },
   "nearby": [],
   "offer": {
-    "code": "172138",
-    "link": "https://qa-p1.github.io/yfme/#p=eyJhIjpbIjE5Mi4wLjIuMjozMzc5MiJdLCJpZCI6ImY5MTNjMjc4YWIzY2RkNTdhNjkxMDhlMTRkYmUxZDc4MWZmM2Q2ODEwMGMzZjllMzZlODdmMWRlYWNhOGE0NTAiLCJrIjoiZDM3YTRlYmE0ODAxOTkwMDdjMjFlMTVlMzY2MjNmMjZhMjM1Mzc1MDg1OTRkNGFlMTYxOTQxYzAzYTExYmZlNyIsIm4iOiJEZXNrIFBDIiwiciI6bnVsbCwidiI6MSwieCI6MTc5Nzk4MjkzMjk1Nn0",
-    "until": 1797982932956
+    "code": "006406",
+    "link": "https://qa-p1.github.io/yfme/#p=eyJhIjpbIjE5Mi4wLjIuMjozNzIyMiJdLCJpZCI6IjYwZmExZjk2ZDczOWE0MjA0NjY0NDM1NDZkOTkwNTEwZmJiZWUwY2VkYjMyYjgxNzk5OGQ4NmUwYjJmZTE5MTkiLCJrIjoiNjkyODU3Nzk0NjEwNWE3M2I4YWFmOGU0MmE4YzFjZjIyOTBjNzAyNDZiMDMyYTI1MTQwM2M4MThlMzY3ZTI2ZCIsIm4iOiJEZXNrIFBDIiwiciI6bnVsbCwidiI6MSwieCI6MTc5ODMxMjkyNTYxMn0",
+    "until": 1798312925612
   },
   "paused": false,
   "problem": null,
@@ -138,7 +139,7 @@
     "albums": [],
     "away": false,
     "background": true,
-    "backup_seen": 1797982632777,
+    "backup_seen": 1798312625405,
     "big_from": 52428800,
     "big_on_wifi": true,
     "blur": true,

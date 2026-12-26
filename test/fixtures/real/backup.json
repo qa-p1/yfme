@@ -1,13 +1,26 @@
 {
-  "at": 1797982632777,
+  "at": 1798312625405,
   "away": 0,
   "bytes": 288325,
+  "copy": {
+    "at": null,
+    "away": 0,
+    "bytes": 0,
+    "files": false,
+    "folder": null,
+    "moving": false,
+    "off": false,
+    "on": false,
+    "problem": null,
+    "running": false,
+    "things": 0
+  },
   "folder": "/home/me/stick",
   "fresh": 0,
   "nightly": true,
   "problem": null,
   "running": null,
   "there": true,
-  "words": "tiger number drill general render essence rocket clay duty stem stage clog",
+  "words": "flip zoo orient render glad apart heart concert box fiscal hockey warm",
   "written": false
 }
