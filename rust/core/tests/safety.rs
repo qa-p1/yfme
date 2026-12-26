@@ -50,7 +50,13 @@ fn a_damaged_copy_here_is_no_reason_to_throw_a_good_one_away() {
         .keep(&write(d.path(), "in/a.bin", &[7; 100_000]), "a.bin", How::Copy)
         .unwrap();
     // The same length, so that only its bytes tell.
-    std::fs::write(f.known(&got.root).unwrap().unwrap().path, vec![8; 100_000]).unwrap();
+    let ours = f.known(&got.root).unwrap().unwrap().path;
+    let at = std::fs::metadata(&ours).unwrap().modified().unwrap();
+    std::fs::write(&ours, vec![8; 100_000]).unwrap();
+    // And at the same moment as far as the disk can tell, because it was only just written.
+    let w = std::fs::File::options().write(true).open(&ours).unwrap();
+    w.set_modified(at).unwrap();
+    drop(w);
     let again = write(d.path(), "in/b.bin", &[7; 100_000]);
     f.keep(&again, "b.bin", How::Take).unwrap();
     assert!(f.verify(&got.root).unwrap(), "the good one was removed");

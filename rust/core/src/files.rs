@@ -500,7 +500,9 @@ impl Files {
             .lock()
             .prepare_cached("SELECT mtime FROM files WHERE root=?1")?
             .query_row([root], |r| r.get(0))?;
-        if stamp(&k.path).is_ok_and(|s| s == (k.size, was)) {
+        // A time says nothing about a change right after it: disks count in steps of up to two seconds.
+        let settled = k.checked as i64 - was > 2000;
+        if settled && stamp(&k.path).is_ok_and(|s| s == (k.size, was)) {
             return Ok(true);
         }
         self.verify(root)
