@@ -798,3 +798,36 @@ async fn a_computer_keeps_everything_by_itself_as_long_as_there_is_room() {
     let keep = yfme_core::keep::keep_of(&b.core.log, &b.core.log.me).unwrap();
     assert_eq!((keep.mode.as_str(), keep.by_itself), ("small", false));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thing_is_not_whole_before_its_file_is_in_it() {
+    let a = app("Desk PC").await;
+    let file = a.dir.path().join("a list.csv");
+    std::fs::write(&file, b"a,b").unwrap();
+    // Asked without a pause, because the moment between the two is short.
+    for _ in 0..150 {
+        let id = a
+            .core
+            .drop(yfme_core::thing::Drop {
+                files: vec![yfme_core::thing::DropFile {
+                    path: Some(file.to_string_lossy().into()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        loop {
+            let page = a.core.things(&Default::default(), None, 1).unwrap();
+            for t in page.things.into_iter().chain(a.core.thing(&id).unwrap()) {
+                assert!(
+                    t.here < 1.0 || t.f.contains_key("files"),
+                    "whole without its file"
+                );
+            }
+            if a.core.thing(&id).unwrap().unwrap().here >= 1.0 {
+                break;
+            }
+        }
+    }
+}

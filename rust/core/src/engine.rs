@@ -164,6 +164,11 @@ fn free_in(taken: &mut HashSet<(String, String)>, role: &str, name: String) -> S
     out
 }
 
+/// How much of a thing is here while its files are taken in, as (done, all). Never all of it.
+fn part_of((n, of): (u64, u64)) -> f64 {
+    n as f64 / of.max(1) as f64 * 0.999
+}
+
 impl Engine {
     pub async fn start(c: Config) -> Result<Engine> {
         let dir = PathBuf::from(&c.dir);
@@ -942,12 +947,14 @@ impl Engine {
                 })
                 .count() as u32
         };
-        if let Some((n, of)) = held(&self.taking).get(&t.id) {
-            t.here = *n as f64 / (*of).max(1) as f64 * 0.999;
+        if let Some(done) = held(&self.taking).get(&t.id) {
+            t.here = part_of(*done);
         }
     }
 
     pub fn things(&self, q: &crate::thing::Query, before: Option<&str>, limit: usize) -> Result<Page> {
+        // Asked before the things are read: one whose files came right after that is without them here, and not whole.
+        let taking = held(&self.taking).clone();
         let mut page = self.log.things(q, before, limit)?;
         let have = self.having()?;
         if q.hidden {
@@ -962,12 +969,16 @@ impl Engine {
         }
         for t in &mut page.things {
             self.dress(t, &have);
+            if let Some(done) = taking.get(&t.id) {
+                t.here = t.here.min(part_of(*done));
+            }
             trim(t);
         }
         Ok(page)
     }
 
     pub fn thing(&self, id: &str) -> Result<Option<Thing>> {
+        let taking = held(&self.taking).get(id).copied(); // as in `things`
         let Some(mut t) = self.log.thing(id)? else {
             return Ok(None);
         };
@@ -978,6 +989,9 @@ impl Engine {
             }
         }
         self.dress(&mut t, &self.having()?);
+        if let Some(done) = taking {
+            t.here = t.here.min(part_of(done));
+        }
         Ok(Some(t))
     }
 
