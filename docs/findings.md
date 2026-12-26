@@ -110,3 +110,6 @@ the spec's platform lists.
   `FileProvider` now (`Clip.view`), which needs no right.
 - 2026-12-26, the rule of the spec that big files stay where they were dropped lost chats: a phone that was deleted took its big files along, though a computer was
   paired. Computers keep everything by themselves now.
+- 2026-12-26, the packages of 1.0.0 for Android had no `libc++_shared.so`, which `whisper-rs` links to, so Android refused to load the core ("yfme could not start"). It was
+  seen on an emulator with Android 14, in the first test that ran the whole app on one; none of the four packages had the file. Cargokit takes it from the NDK now.
+  `.github/apk_libs.py` looks in each package for what its libraries need, and `.github/apk_start.sh` starts the package that people get.

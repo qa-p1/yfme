@@ -50,6 +50,17 @@ class BuildGradle {
           File(lib.path).copySync(path.join(outputDir, lib.finalFileName));
         }
       }
+      // yfme: whisper is C++ and needs the runtime of the NDK beside it. Nothing else brings it along, and without it Android
+      // refuses to load the core.
+      const runtime = 'libc++_shared.so';
+      final lib = target.rust.replaceFirst('armv7', 'arm');
+      final host = Platform.isMacOS ? 'darwin-x86_64' : (Platform.isLinux ? 'linux-x86_64' : 'windows-x86_64');
+      File(
+        path.joinAll([
+          Environment.sdkPath, 'ndk', Environment.ndkVersion, //
+          'toolchains', 'llvm', 'prebuilt', host, 'sysroot', 'usr', 'lib', lib, runtime,
+        ]),
+      ).copySync(path.join(outputDir, runtime));
     }
   }
 }

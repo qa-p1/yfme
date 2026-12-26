@@ -34,7 +34,12 @@ class RealApp {
       Start(
         key: ValueKey(_starts++),
         boot: () async {
-          await boot.startRust();
+          try {
+            await boot.startRust();
+          } on Object catch (e) {
+            debugPrint('The core was not loaded: $e');
+            rethrow;
+          }
           return core = await RealCore.start({
             ...await boot.config(),
             'dir': dir.path,

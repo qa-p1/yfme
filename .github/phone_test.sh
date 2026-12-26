@@ -2,6 +2,7 @@
 # The chat outlives the app: `integration_test/phone_test.dart` on the Android that is connected. Each part installs yfme, and the
 # app is deleted with all its data after it, as a person would.
 set -euo pipefail
+trap 'adb logcat -d | grep -iE "yfme|flutter|AndroidRuntime" | tail -80' ERR
 app=io.github.qap1.yfme
 adb shell rm -rf /sdcard/Documents/yfme '/sdcard/Documents/yfme\ 2' /sdcard/Documents/yfme-asks
 flutter test integration_test/phone_test.dart -d emulator-5554 --dart-define=PART=1

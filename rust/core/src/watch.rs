@@ -331,6 +331,7 @@ impl Engine {
     }
 
     /// Forgets what was seen in folders that are not watched any more.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn forget_watched(&self, all: &[Watched]) -> Result<()> {
         let db = self.log.lock();
         let old: Vec<String> = {

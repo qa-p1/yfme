@@ -4,6 +4,7 @@
 
 - **Keeps anything.** Share a reel or a link to yfme and the video itself is kept, with its creator and caption. Photos, files of any size, voice notes, drawings, scanned pages and places go in the same chat.
 - **Is on all your devices.** They talk to each other directly and sealed. Pair them by scanning a code. A computer that stays on can keep a full copy, as your Home device.
+- **Outlives the app.** Deleting yfme from your phone does not delete your chat. On Android it stays in `Documents/yfme` and a new yfme brings it back; on an iPhone you pick a folder for it once. This copy has no password.
 - **Finds it again.** By words, by the text in a photo, by date, place or kind, and by what is said in a video when you turn that on. All of it is worked out on your own devices.
 - **Copies between them.** Copy on the computer, paste on the phone.
 - **Reminds you** at a time or at a place.
