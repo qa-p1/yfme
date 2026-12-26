@@ -47,6 +47,9 @@ class FakeCore implements CoreApi {
     _timer = null;
   }
 
+  /// For tests: what the next questions `hear` answer, the last one again and again.
+  List<String> says = ['Call the dentist on Friday.'];
+
   static const _beat = Duration(milliseconds: 500);
 
   final _states = StreamController<CoreState>.broadcast();

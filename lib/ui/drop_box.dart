@@ -6,10 +6,15 @@ import 'package:yf_kit/yf_kit.dart';
 import 'say.dart';
 import 'sound_wave.dart';
 
-/// What is recorded while the microphone is held.
+/// What is recorded while the microphone is held, or listened to after a tap on it.
 @immutable
 class Recording {
-  const Recording({this.time = Duration.zero, this.levels = const [], this.away = false});
+  const Recording({
+    this.time = Duration.zero,
+    this.levels = const [],
+    this.away = false,
+    this.held = true,
+  });
   final Duration time;
 
   /// The newest sound levels, 0 to 1.
@@ -17,6 +22,9 @@ class Recording {
 
   /// The finger slid far enough to throw it away.
   final bool away;
+
+  /// A finger holds it, so it can be slid away.
+  final bool held;
 }
 
 /// The one loud thing in the chat: write and press Enter, paste, hold the microphone, or open all other ways in.
@@ -56,7 +64,7 @@ class DropBox extends StatefulWidget {
   /// Shows everything copied, after a long press on the paste button.
   final VoidCallback? onCopies;
 
-  /// Opens the page that records without holding.
+  /// Listens to what shall be done. Another tap ends it.
   final VoidCallback? onVoice;
   final VoidCallback? onHold;
 
@@ -155,8 +163,10 @@ class _DropBoxState extends State<DropBox> {
                 _Held(
                   height: size,
                   icon: Ph.microphone,
-                  label: 'Record a voice note',
-                  hint: widget.onHold == null ? null : 'Hold to record, let go to drop',
+                  label: recording != null && !recording.held ? 'Done speaking' : 'Speak to yfme',
+                  hint: widget.onHold == null
+                      ? null
+                      : 'Hold to record a voice note, let go to drop it',
                   on: recording != null,
                   onTap: widget.onVoice,
                   onHold: widget.onHold,
@@ -348,7 +358,7 @@ class _Records extends StatelessWidget {
                   )
                 : SoundWave(levels: r.levels),
           ),
-          if (!r.away) ...[
+          if (r.held && !r.away) ...[
             Icon(Ph.caretLeft, size: 14, color: p.inkSoft),
             Flexible(
               child: Text(

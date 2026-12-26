@@ -219,7 +219,7 @@ void main() {
     });
 
     testWidgets('its buttons lead on', (t) async {
-      for (final (icon, to) in [(Ph.plus, '/drop'), (Ph.microphone, '/voice')]) {
+      for (final (icon, to) in [(Ph.plus, '/drop')]) {
         await show(t);
         await t.tap(find.byIcon(icon).last);
         await settle(t);

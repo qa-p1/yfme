@@ -24,6 +24,8 @@ class AtStrip extends ConsumerStatefulWidget {
     required this.onPick,
     required this.onDevice,
     required this.onPlain,
+    this.spoken,
+    this.onSilence,
     required this.child,
   });
 
@@ -37,6 +39,12 @@ class AtStrip extends ConsumerStatefulWidget {
   final ValueChanged<At> onPick;
   final ValueChanged<Device> onDevice;
   final VoidCallback onPlain;
+
+  /// What is being said, while the microphone listens: its icon, its name, and a line below.
+  final (IconData, String, String)? spoken;
+
+  /// The person takes back what they said.
+  final VoidCallback? onSilence;
 
   /// The box.
   final Widget child;
@@ -157,9 +165,25 @@ class _AtStripState extends ConsumerState<AtStrip> {
   Widget _strip(double room) => ListenableBuilder(
     listenable: widget.text,
     builder: (context, _) {
+      if (widget.spoken case (final icon, final name, final line)) {
+        return _box(context, room, [
+          _says(context, icon, name, line, 'Forget what I said', widget.onSilence),
+        ]);
+      }
       if (widget.off) return const SizedBox.shrink();
       final call = AtCall.of(widget.text.text);
-      if (call != null && widget.can(call.what)) return _box(context, room, [_call(context, call)]);
+      if (call != null && widget.can(call.what)) {
+        return _box(context, room, [
+          _says(
+            context,
+            call.what.icon,
+            call.what.label,
+            _line(call),
+            'Keep it as plain text',
+            widget.onPlain,
+          ),
+        ]);
+      }
       final now = atBeingWritten(widget.text.value);
       if (now == null) return const SizedBox.shrink();
       final begin = now.begin.toLowerCase();
@@ -247,23 +271,31 @@ class _AtStripState extends ConsumerState<AtStrip> {
     );
   }
 
-  Widget _call(BuildContext context, AtCall c) {
+  /// What will come of the words, with a cross to take that back.
+  Widget _says(
+    BuildContext context,
+    IconData icon,
+    String name,
+    String line,
+    String cross,
+    VoidCallback? onCross,
+  ) {
     final p = context.yf;
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: YfSpace.s),
       child: Row(
         spacing: YfSpace.m,
         children: [
-          Icon(c.what.icon, size: 22, color: p.accentText),
+          Icon(icon, size: 22, color: p.accentText),
           Expanded(
             child: Semantics(
               liveRegion: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(c.what.label, style: YfType.strong.copyWith(color: p.ink)),
+                  Text(name, style: YfType.strong.copyWith(color: p.ink)),
                   Text(
-                    _line(c),
+                    line,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: YfType.caption.copyWith(color: p.inkSoft),
@@ -272,7 +304,7 @@ class _AtStripState extends ConsumerState<AtStrip> {
               ),
             ),
           ),
-          YfIconButton(icon: Ph.x, label: 'Keep it as plain text', onTap: widget.onPlain),
+          YfIconButton(icon: Ph.x, label: cross, onTap: onCross),
         ],
       ),
     );

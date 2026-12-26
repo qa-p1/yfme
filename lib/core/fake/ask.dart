@@ -25,7 +25,9 @@ extension _Asks on FakeCore {
         now.on('speech') && now.job('speech').ready
             ? {
                 'said': [
-                  {'ms': whole(a['from']), 'text': 'Call the dentist on Friday.'},
+                  if ((says.length > 1 ? says.removeAt(0) : says.single) case final said
+                      when said.isNotEmpty)
+                    {'ms': whole(a['from']), 'text': said},
                 ],
                 'until': whole(a['from']) + 4000,
               }

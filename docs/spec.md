@@ -117,13 +117,21 @@ the search bar, chips for each kind, the chat, the drop box.
 - Each thing shows what it is, the note, when, the device it came from if not this one, and a number: how many
   devices have all of it. A thing on its way shows its progress as the tide.
 - Tap opens it. Long press opens Hold. Swipe right to remind, left to pin.
-- The drop box: write and press Enter, paste, or hold the mic to record. The plus opens Drop. A link
+- The drop box: write and press Enter, paste, tap the mic to say what to do, or hold it to record. The plus opens Drop. A link
   written or pasted is saved like a shared one.
 - An @ in the drop box says what to do with the words: `@reminder call Mum tomorrow at 5`, `@location home` (keeps where
   this device is, named Home and with that tag), `@todo`, `@list`, `@shopping`, `@directions home`, `@find`, `@note`, `@later`,
   `@wifi`, `@timer 10 minutes`, `@diary`, `@spent 12.50 on lunch`, `@birthday Ana 3 May`, `@car`, `@card`, `@secret`, every way in of Drop, and a device's name for "only there". `@directions` to a new address keeps it as a place, and asks
   once where home or work is. While an @ is written, a list lies over the chat, right above the box, and shows what fits; once it is a command, one line says what will come of it, with a cross to keep the words as plain text.
   What is missing is asked for: `@location` alone opens the map. An @ with a name yfme does not know is only text.
+- **The mic.** A tap listens to one sentence and does it: "save my current location as home", "take me home", "start a scan", "remind me to
+  call Mum tomorrow at 5", "set a timer for 10 minutes", "add milk and eggs to my shopping list", "find the train ticket", "open my clipboard",
+  "ring my phone", "undo that". Whatever an @ can do and every page can be asked for, in English and in one's own words. "What can I say" shows
+  examples. It ends by itself when nobody speaks any more, or with a second tap; the cross forgets it.
+  While it listens, the line above the box shows the words and what will come of them. What is no command comes into the box as text. What is
+  missing is asked for, and when nothing came of a command its words stand in the box. The sound is understood on this device and not kept; only
+  when it could not be read, it is kept as a voice note. The first tap offers the 57 MB download that this needs, or to record a voice note.
+  "Undo" removes the newest thing from this device, says which, and can bring it back.
 - On a phone the keyboard goes away with a tap beside what is written, with scrolling, and when another page opens. This
   holds on every page.
 - Copies made on a device within the same hour are one line, "Copied on Desk PC", showing the newest.
@@ -327,7 +335,7 @@ chat themselves if none runs.
 All of it happens on your devices.
 
 - **Words in photos, screenshots, scans, PDFs**: On by default.
-- **Words said in videos and voice notes**: After a 57 MB download, once.
+- **Words said in videos and voice notes, and to the mic in the chat**: After a 57 MB download, once.
 - **Meaning, and what is in a picture**: After a download of about 270 MB, on computers and newer phones.
 - **Translate**: After a download of about 100 MB for each language.
 - **Dates, totals, warranties, seats, codes, ingredients, places**: On by default.

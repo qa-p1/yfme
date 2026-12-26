@@ -506,6 +506,22 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 **Tests:** `test/chat/new_ways_test.dart`, `test/chat/said_amounts_test.dart`, `test/ui/bar_code_test.dart`; the amounts and times in words; a cancelled PIN keeps nothing open.
 
+### [x] V2: Hear a short command
+
+**Files:** `rust/core/src/jobs/speech.rs`, `rust/core/tests/models.rs`, `tool/say_commands.sh`, `.github/workflows/models.yml`
+
+- [x] The question `hear` takes the language and a hint. A short command is heard in less than half the time, once, and never out of an empty room.
+
+**Tests:** `commands_are_heard_soon` with the real model and 20 spoken commands; a hiss gives nothing; units for what goes round in a circle.
+
+### [x] V3: The mic does what it is told
+
+**Files:** `lib/chat/{hush,listen,spoken,spoken_do,box,at_strip}.dart`, `lib/ui/drop_box.dart`
+
+- [x] As under "The mic" in the spec. Holding records a voice note as before, and the plus has Voice.
+
+**Tests:** `test/chat/{hush,spoken,speak}_test.dart`: what each sentence means, sentences that only sound like commands, silence, no microphone, no model, the app out of sight.
+
 ---
 
 ## Z: finish and ship

@@ -12,6 +12,7 @@ The first yfme: one chat with yourself, on Android, iPhone, iPad, Windows, macOS
 - Copy on one device, paste on another.
 - Reminders at a time or at a place.
 - Write @ in the chat: "@reminder call Mum tomorrow at 5", "@location home", "@list milk, eggs" and more.
+- Tap the microphone and say what to do: "save my current location as home", "start a scan", "set a reminder". Hold it to record a voice note.
 - Timers, birthdays, a diary, spending, secrets, shop cards for the till, and where the car stands, under the plus.
 - Places open in Google Maps, Apple Maps, Waze or any maps app you like, and can be picked on a map or from a link.
 - Wi-Fi with a code for guests, contacts that call and write with a tap, and any code read by the camera.

@@ -148,7 +148,7 @@ class _DropPageState extends ConsumerState<DropPage> {
         ], gap: 6),
         Text(
           'Any file, any size, original quality. No limit but your disk. Faster still: write @ in the chat, like '
-          '“@reminder call Mum at 5” or “@location home”.',
+          '“@reminder call Mum at 5”, or tap the microphone there and say it.',
           style: YfType.caption.copyWith(color: p.inkSoft),
         ),
       ],

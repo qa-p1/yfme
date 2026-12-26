@@ -32,6 +32,16 @@ abstract interface class Recorder {
   Stream<double> get levels;
 }
 
+/// Removes a recording that was only made to be understood.
+void forgetSound(String? file) {
+  if (file == null) return;
+  try {
+    File(file).deleteSync();
+  } on FileSystemException {
+    // It is gone already, or the system clears it with the other temporary files.
+  }
+}
+
 final recorderProvider = Provider<Recorder>((ref) {
   final recorder = MicRecorder();
   ref.onDispose(recorder.dispose);

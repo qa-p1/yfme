@@ -12,3 +12,25 @@ What was built in this part, and what the next person must know.
 - Each line of the diary is a field of its own (`p/<id>`), so lines written on two devices on one day are all there. Two devices that both begin the
   day before they meet make two notes of it.
 - `dropSecret` unlocks before it asks for the words. The other way round, a PIN that is not given would lose what was written.
+
+## V2: hear a short command
+
+- Commit: `feat: short commands are heard faster, and with a hint`.
+- `cargo test -p yfme_core --lib speech`: 6 pass. `commands_are_heard_soon` with the real model, 20 commands spoken by two synthetic voices of flite:
+  15 word for word, and the other 5 differ in digits ("at 5" for "at five"), a missing "a" and a missing "s". All 20 mean the right thing to
+  `Spoken.of`. Without the hint it was 9 word for word.
+- Time for one command on a virtual machine with 4 cores, build without `--release`: 3.3 s with the whole window of the model, 1.3 to 1.9 s with 768 of its 1500 parts.
+  Fewer than that repeated sentences. No phone has been measured and no person has been recorded for this: `docs/device-tests.md`, 51.
+- With a hint the model finds those very words in a hiss. `spoken` looks first whether anybody speaks.
+- `rust/core/tests/commands/hint.txt` is `spokenHint` of `lib/chat/spoken.dart`. A test in Dart fails when they differ.
+
+## V3: the mic does what it is told
+
+- Commit: `feat: tap the microphone and say what to do`.
+- `flutter test test/chat test/core`: 414 pass.
+- `Listening` reads the words while they are said, and once more in the first moment of silence, so the answer is mostly there when the pause is long
+  enough to be the end. Where a reading takes over 1.5 s it reads only in pauses.
+- `Hush` learns how loud the room is from its quietest moment in 3 seconds. The levels come from the recorder ten times a second.
+- To teach it a sentence, add a line to `test/chat/spoken_test.dart` and a rule to `_rules`. The first rule that fits wins, so the certain ones stand
+  first. Add sentences that only sound alike, too.
+- Commands are English, as all of yfme is. On a device in another language the language of what is said is found by the model, without the hint.

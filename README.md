@@ -14,6 +14,7 @@ Free, open source, no account, no ads. Android, iPhone and iPad, Windows, Mac an
 - **Copies between them:** copy on the computer, paste on the phone.
 - **Reminds you:** at a time or at a place.
 - **Does what you write:** type @ in the chat, like `@reminder call Mum tomorrow at 5`, `@location home` or `@list milk, eggs`.
+- **Does what you say:** tap the microphone and say "save my current location as home" or "start a scan". It is understood on your device, after one download of 57 MB.
 - **Works on it:** notes, drawings, photos, videos and PDFs.
 - **Hands a thing to a friend:** with a link that works once.
 

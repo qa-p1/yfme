@@ -8,6 +8,7 @@
 - **Copies between them.** Copy on the computer, paste on the phone.
 - **Reminds you** at a time or at a place.
 - **Does what you write.** Type @ in the chat: `@reminder call Mum tomorrow at 5`, `@location home`, `@list milk, eggs`.
+- **Does what you say.** Tap the microphone in the chat: "save my current location as home", "start a scan", "set a reminder". It is understood on your device, after one download of 57 MB.
 - **Shows you the way** to a place in Google Maps, Apple Maps, Waze or the maps app you like.
 - **Works on it:** notes, drawings, photos, videos and PDFs.
 - **Hands a thing to a friend** with a link that works once.

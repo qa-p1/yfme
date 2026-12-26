@@ -415,3 +415,13 @@ Look at: `tool/measure.dart`, `docs/progress/Z2.md`.
 2. Write "@timer 1 minute" and lock the phone. It rings after a minute.
 3. Outside, Drop, Parked car. Walk away and write "@directions car": the maps app leads back to it.
 4. With a PIN set, Drop, Secret: it asks for the PIN, takes the words, and is locked again after it. The words are nowhere in the chat.
+
+### 51. Telling it what to do (every device with a microphone)
+
+1. Tap the microphone in the chat. The first time it offers the download. When that is done, tap again and say "Save my current location as
+   home". The words appear while you speak, it ends by itself, and Home is in the chat. Write down how long it took after the last word.
+2. Say "start a scan", "set a reminder", "take me home", "add milk and eggs to my shopping list", "open my clipboard", "undo that", each after a tap.
+3. In a street, in a car and beside music: it ends after the last word, and does nothing when nobody speaks.
+4. Say a sentence that is no command: it stands in the box. Tap the cross while you speak: nothing happens.
+5. Hold the microphone: it records a voice note as before.
+6. Tap it, speak, and lock the phone: the microphone goes off, and the words are in the box.
