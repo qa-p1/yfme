@@ -215,3 +215,31 @@ en_GB | Dec 24 at 6pm | 2026-12-24 18:00 | |
 en_GB | in five minutes tea | 2026-03-12 10:05 | | tea
 en_GB | monthly on 15 April | 2026-04-15 09:00 | month |
 en_GB | at 12:00 | 2026-03-12 12:00 | |
+# As it is said, and not written.
+en_GB | alarm tomorrow at six thirty | 2026-03-13 06:30 | | alarm
+en_GB | call Sam tomorrow at three forty-five | 2026-03-13 15:45 | | call Sam
+en_GB | call Sam in twenty five minutes | 2026-03-12 10:25 | | call Sam
+en_GB | call Sam in twenty-five minutes | 2026-03-12 10:25 | | call Sam
+en_GB | call Sam in fourteen days | 2026-03-26 09:00 | | call Sam
+en_GB | wake up tomorrow at quarter to seven | 2026-03-13 06:45 | | wake up
+en_GB | wake me at 6 | 2026-03-13 06:00 | | wake me
+en_GB | wake up at 8 | 2026-03-13 08:00 | | wake up
+en_GB | wake up at 5 pm | 2026-03-12 17:00 | | wake up
+en_GB | alarm tomorrow at 6 | 2026-03-13 06:00 | | alarm
+en_GB | alarm at 7 | 2026-03-12 19:00 | | alarm
+de_DE | morgen um 6 aufstehen | 2026-03-13 06:00 | | aufstehen
+en_GB | pay rent on the first of April | 2026-04-01 09:00 | | pay rent
+en_GB | Ana's party on the twenty-first of June | 2026-06-21 09:00 | | Ana's party
+en_GB | Ana's party on May the third at 6 | 2026-05-03 18:00 | | Ana's party
+en_GB | pay rent on the first of every month | 2026-04-01 09:00 | month | pay rent
+en_GB | pay rent on the 15th of every month at 10 | 2026-03-15 10:00 | month | pay rent
+en_GB | the first thing I do | - | |
+en_GB | I may first call Sam | - | |
+en_GB | give me a second | - | |
+en_GB | buy twenty five apples | - | |
+en_GB | take 2 every month | 2026-03-13 09:00 | month | take 2
+en_GB | fire alarm check tomorrow at 5 | 2026-03-13 17:00 | | fire alarm check
+en_GB | wakeboard with Sam tomorrow at 5 | 2026-03-13 17:00 | | wakeboard with Sam
+en_GB | pay rent on the 12th of every month | 2026-04-12 09:00 | month | pay rent
+en_GB | pay rent on the 12th of every month at 3 pm | 2026-03-12 15:00 | month | pay rent
+en_GB | Ana's birthday on 29 February | 2028-02-29 09:00 | | Ana's birthday

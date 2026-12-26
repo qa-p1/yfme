@@ -522,6 +522,15 @@ error states. Test: `shoot` in light and dark (or dark only, as `design.md` says
 
 **Tests:** `test/chat/{hush,spoken,speak}_test.dart`: what each sentence means, sentences that only sound like commands, silence, no microphone, no model, the app out of sight.
 
+### [x] V4: Times as they are said
+
+**Files:** `rust/core/src/time.rs`, `rust/core/tests/{when.txt,odd.rs}`, `lib/chat/{new_ways,camera}.dart`, `lib/more/{later_sheet,remind}.dart`, `lib/core/fake/{ask,words}.dart`
+
+- [x] "At six thirty", "in twenty-five minutes", "the first of April" and "the first of every month" are understood. Waking up is in the morning. A birthday on 29 February stays there.
+- [x] A page that was closed meanwhile is not touched any more.
+
+**Tests:** `rust/core/tests/when.txt`; `rust/core/tests/odd.rs`: nothing written or brought in stops yfme; `test/chat/new_ways_test.dart`.
+
 ---
 
 ## Z: finish and ship

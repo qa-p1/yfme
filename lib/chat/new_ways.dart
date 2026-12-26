@@ -158,6 +158,12 @@ Future<bool> dropBirthday(BuildContext context, WidgetRef ref, String words) asy
   final now = Clock.now();
   var at = DateTime(now.year, said.day.month, said.day.day, 9);
   if (!at.isAfter(now)) at = DateTime(now.year + 1, said.day.month, said.day.day, 9);
+  // Counted from the last one, or it would be the 1st of March, or be left out until the next.
+  final leap = said.day.month == 2 && said.day.day == 29;
+  if (leap) {
+    at = [for (var y = now.year; y > now.year - 9; y--) DateTime(y, 2, 29, 9)]
+        .firstWhere((d) => d.day == 29 && !d.isAfter(now));
+  }
   final who = capital(said.name);
   final title = '$who’s birthday';
   final id = await ref.dropNext(
@@ -165,7 +171,7 @@ Future<bool> dropBirthday(BuildContext context, WidgetRef ref, String words) asy
       kind: 'event',
       title: title,
       remind: Remind(at: at, every: 'year', text: title),
-      more: const {'tag/birthday': true},
+      more: {'tag/birthday': true, if (leap) 'remind_done': now.millisecondsSinceEpoch},
     ),
   );
   if (id == null || !context.mounted) return id != null;

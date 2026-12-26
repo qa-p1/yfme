@@ -355,8 +355,11 @@ extension _Asks on FakeCore {
     for (var n = 1; next.millisecondsSinceEpoch <= after; n++) {
       next = switch (r.every) {
         'week' => DateTime(at.year, at.month, at.day + 7 * n, at.hour, at.minute),
-        'month' => DateTime(at.year, at.month + n, at.day, at.hour, at.minute),
-        'year' => DateTime(at.year + n, at.month, at.day, at.hour, at.minute),
+        // The 31st is the last day of a shorter month, as in the core.
+        'month' || 'year' => () {
+          final last = DateTime(at.year, at.month + (r.every == 'year' ? 12 * n : n) + 1, 0);
+          return DateTime(last.year, last.month, min(at.day, last.day), at.hour, at.minute);
+        }(),
         _ => DateTime(at.year, at.month, at.day + n, at.hour, at.minute),
       };
       if (r.every == 'weekdays' && next.weekday > 5) continue;

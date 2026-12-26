@@ -34,3 +34,13 @@ What was built in this part, and what the next person must know.
 - To teach it a sentence, add a line to `test/chat/spoken_test.dart` and a rule to `_rules`. The first rule that fits wins, so the certain ones stand
   first. Add sentences that only sound alike, too.
 - Commands are English, as all of yfme is. On a device in another language the language of what is said is found by the model, without the hint.
+
+## V4: times as they are said
+
+- Commit: `fix: times are understood as they are said`.
+- `cargo test -p yfme_core --lib time::`: 4 pass. 25 lines came to `when.txt`, and sentences that only sound like a time are among them.
+- `cargo test -p yfme_core --test odd`: 1 pass, 4,000 made-up sentences through everything that reads words. `YFME_ROUNDS` and `YFME_DICE` make it longer
+  and other. 450,000 sentences on three seeds stopped nothing.
+- "Alarm at 7" without a day is the next 7 o'clock, morning or evening. With a day, an alarm is in the morning from 4 on. "Wake me" always is, unless
+  "pm" or a part of the day is said.
+- A birthday on 29 February begins at the last one, with `remind_done` set, so it does not ring for the past. Between leap years it is on the 28th.

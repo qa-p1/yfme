@@ -217,6 +217,8 @@ enum T {
     Weekend,
     Often(&'static str),
     Num(i64),
+    /// A place in a row: "first". Only a month makes a day of it.
+    Nth(i64),
     Clock(i64, i64),
     Date(i64, i64, Option<i64>),
     Am,
@@ -376,13 +378,56 @@ const EN: Dict = &[
     ("ten", T::Num(10)),
     ("eleven", T::Num(11)),
     ("twelve", T::Num(12)),
+    ("thirteen", T::Num(13)),
+    ("fourteen", T::Num(14)),
     ("fifteen", T::Num(15)),
+    ("sixteen", T::Num(16)),
+    ("seventeen", T::Num(17)),
+    ("eighteen", T::Num(18)),
+    ("nineteen", T::Num(19)),
     ("twenty", T::Num(20)),
     ("thirty", T::Num(30)),
     ("forty", T::Num(40)),
     ("forty-five", T::Num(45)),
     ("fifty", T::Num(50)),
+    ("first", T::Nth(1)),
+    ("second", T::Nth(2)),
+    ("third", T::Nth(3)),
+    ("fourth", T::Nth(4)),
+    ("fifth", T::Nth(5)),
+    ("sixth", T::Nth(6)),
+    ("seventh", T::Nth(7)),
+    ("eighth", T::Nth(8)),
+    ("ninth", T::Nth(9)),
+    ("tenth", T::Nth(10)),
+    ("eleventh", T::Nth(11)),
+    ("twelfth", T::Nth(12)),
+    ("thirteenth", T::Nth(13)),
+    ("fourteenth", T::Nth(14)),
+    ("fifteenth", T::Nth(15)),
+    ("sixteenth", T::Nth(16)),
+    ("seventeenth", T::Nth(17)),
+    ("eighteenth", T::Nth(18)),
+    ("nineteenth", T::Nth(19)),
+    ("twentieth", T::Nth(20)),
+    ("thirtieth", T::Nth(30)),
 ];
+
+/// What makes somebody get up is in the morning, unless they say more.
+const WAKING: &[&str] = &[
+    " wake ",
+    " get up ",
+    " aufstehen",
+    " wecken",
+    " weck mich",
+    " despert",
+    " levantar",
+    " réveil",
+    " me lever",
+    " acordar",
+    " svegli",
+];
+const ALARM: &[&str] = &["alarm ", "wecker ", "sveglia "];
 const DE: Dict = &[
     ("übermorgen", T::Day(2)),
     ("morgen früh", T::Day(1)),
@@ -1121,6 +1166,22 @@ fn numeric(word: &str, h: &Habits) -> Option<T> {
     small(w).map(T::Num)
 }
 
+/// `twenty five`, `twenty-five` or `twenty-first` at the start of `s`, and how long that is.
+fn tens(s: &str) -> Option<(usize, T)> {
+    let (ten, n) = [("twenty", 20), ("thirty", 30), ("forty", 40), ("fifty", 50)]
+        .into_iter()
+        .find(|(w, _)| s.starts_with(w))?;
+    let rest = s[ten.len()..].strip_prefix([' ', '-'])?;
+    let word = rest.split(|c: char| !c.is_alphabetic()).next().unwrap_or("");
+    let one = EN.iter().find(|(w, _)| *w == word)?.1;
+    let t = match one {
+        T::Num(x @ 1..=9) => T::Num(n + x),
+        T::Nth(x @ 1..=9) => T::Nth(n + x),
+        _ => return None,
+    };
+    Some((ten.len() + 1 + word.len(), t))
+}
+
 fn date(d: i64, m: i64, y: Option<i64>) -> Option<T> {
     let good = (1..=12).contains(&m)
         && d >= 1
@@ -1172,6 +1233,9 @@ fn tokens(text: &str, h: &Habits) -> Vec<Tok> {
                 }
             }
         }
+        if h.lang == Lang::En {
+            best = tens(rest).or(best);
+        }
         let (t, len) = match best {
             Some((l, t)) => (t, l),
             None => (numeric(&text[i..word_end], h).unwrap_or(T::Word), word_end - i),
@@ -1203,6 +1267,7 @@ pub fn when(text: &str, now: u64, zone: &Zone, h: &Habits) -> Option<When> {
     let mut sure = true;
     let mut moment: Option<u64> = None;
     let mut weekday_named: Option<i64> = None;
+    let mut monthly: Option<i64> = None;
 
     let num = |i: usize| match at(i) {
         T::Num(n) => Some((n, 1)),
@@ -1361,8 +1426,20 @@ pub fn when(text: &str, now: u64, zone: &Zone, h: &Habits) -> Option<When> {
                     take = lead + 1;
                 }
                 // "14 March", "March 14", "14 de marzo de 2026"
-                T::Num(d) if day.is_none() && !is_at && (1..=31).contains(&d) => {
+                T::Num(d) | T::Nth(d) if day.is_none() && !is_at && (1..=31).contains(&d) => {
                     let m = if at(j + 1) == T::Fill { j + 2 } else { j + 1 };
+                    // "the first of every month"
+                    if at(m) == T::Often("month") && m > j + 1 && every.is_none() {
+                        let (y, this, _) = civil(today);
+                        let first = y * 12 + this as i64 - 1;
+                        monthly = Some(d);
+                        day = (first..first + 9)
+                            .map(|x| (x.div_euclid(12), x.rem_euclid(12) + 1))
+                            .filter(|(y, m)| d <= month_days(*y, *m))
+                            .map(|(y, m)| days_from_civil(y, m, d))
+                            .find(|x| *x >= today);
+                        (every, take) = (Some("month"), m + 1 - i);
+                    }
                     if let T::Mon(mm) = at(m) {
                         let mut e = m + 1;
                         let y = match (at(e), at(e + 1)) {
@@ -1378,6 +1455,13 @@ pub fn when(text: &str, now: u64, zone: &Zone, h: &Habits) -> Option<When> {
                     }
                 }
                 T::Mon(m) if day.is_none() => {
+                    // "May the third". "I may first" is no date.
+                    if let (T::Fill, T::Nth(d)) = (at(j + 1), at(j + 2)) {
+                        if d <= month_days(2024, m) {
+                            day = Some(coming(d, m, None, today));
+                            take = lead + 3;
+                        }
+                    }
                     if let T::Num(d) = at(j + 1) {
                         let y = match at(j + 2) {
                             T::Num(y) if y > 1970 => Some(y),
@@ -1419,6 +1503,11 @@ pub fn when(text: &str, now: u64, zone: &Zone, h: &Habits) -> Option<When> {
     if used.iter().all(|u| !u) {
         return None;
     }
+    let low = format!(" {} ", text.to_lowercase());
+    let alarm = ALARM.iter().any(|w| low.trim_start().starts_with(w));
+    let early = WAKING.iter().any(|w| low.contains(w))
+        // Nobody sets one for two at night without saying so.
+        || alarm && (day.is_some() || weekday_named.is_some()) && clock.is_some_and(|c| c.0 >= 4);
     let timed = clock.is_some() || part.is_some() || moment.is_some();
     let at_ms = if let Some(m) = moment {
         m
@@ -1429,12 +1518,21 @@ pub fn when(text: &str, now: u64, zone: &Zone, h: &Habits) -> Option<When> {
             hm.0 = match part {
                 Some(p) if p >= 12 && hm.0 < 12 => hm.0 + 12,
                 Some(_) => hm.0,
-                None if hm.0 < 7 && hm.0 > 0 => hm.0 + 12,
+                None if hm.0 < 7 && hm.0 > 0 && !early => hm.0 + 12,
                 None => hm.0,
             };
         }
         let mins = hm.0 * 60 + hm.1;
         let day = match (day, weekday_named) {
+            // The day of this month is today, and the time is over.
+            (Some(d), _) if monthly.is_some() && d == today && mins <= minute => {
+                let (y, m, _) = civil(today);
+                let next = y * 12 + m as i64;
+                (next..next + 8)
+                    .map(|x| (x.div_euclid(12), x.rem_euclid(12) + 1))
+                    .find(|(y, m)| monthly.is_some_and(|d| d <= month_days(*y, *m)))
+                    .map_or(d, |(y, m)| days_from_civil(y, m, monthly.unwrap_or(1)))
+            }
             (Some(d), _) => d,
             (None, Some(w)) => {
                 // "Friday", written on a Friday, is the next one: today would be called today.
@@ -1454,6 +1552,7 @@ pub fn when(text: &str, now: u64, zone: &Zone, h: &Habits) -> Option<When> {
                     today
                 } else if clock.is_some()
                     && !exact
+                    && !early
                     && part.is_none()
                     && hm.0 < 12
                     && mins + 720 > minute
@@ -1609,6 +1708,12 @@ fn clock_at(k: &[Tok], i: usize, led: bool, h: &Habits) -> Option<((i64, i64), b
                     return Some((((n + 23) % 24, 60 - x), false, l + 2))
                 }
                 (T::Num(x @ 1..=59), _) if l == 2 => (m, l) = (x, l + 1),
+                // "six thirty". In digits it would be "6:30", and "at 6 30 people come" is no time.
+                (T::Num(x @ 10..=59), _)
+                    if h.lang == Lang::En && led && k[i].b - k[i].a > 2 && k[i + 1].b - k[i + 1].a > 2 =>
+                {
+                    (m, l) = (x, l + 1)
+                }
                 _ => {}
             }
             let (n2, e, l2) = half_day(n, l);

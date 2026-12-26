@@ -249,7 +249,7 @@ class _RemindPageState extends ConsumerState<RemindPage> {
       context,
       builder: (_) => EverySheet(value: _again),
     );
-    if (got == null) return;
+    if (got == null || !mounted) return;
     setState(() {
       _everyPicked = true;
       _every = got.every;

@@ -174,6 +174,17 @@ void main() {
     await quiet(t);
   });
 
+  testWidgets('a birthday on 29 February stays there', (t) async {
+    await box(t);
+    await say(t, '@birthday Leo 29 February');
+    final got = await newest();
+    final at = got.remind!.at!;
+    expect((at.month, at.day, at.hour), (2, 29, 9));
+    // It comes in the years between too, counted from the last one, which does not ring any more.
+    expect((at.year, got.yes('remind_done')), (2024, true));
+    await quiet(t);
+  });
+
   testWidgets('where the car stands, and the way back to it', (t) async {
     await box(t);
     await say(t, '@parked level 3, by the lift');

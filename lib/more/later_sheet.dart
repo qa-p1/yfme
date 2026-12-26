@@ -50,7 +50,7 @@ class _LaterSheetState extends ConsumerState<LaterSheet> {
       firstDate: tomorrow,
       lastDate: DateTime(now.year + 50),
     );
-    if (day != null) setState(() => _day = day);
+    if (day != null && mounted) setState(() => _day = day);
   }
 
   @override

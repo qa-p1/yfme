@@ -78,6 +78,8 @@ class _CameraPageState extends ConsumerState<CameraPage> with WidgetsBindingObse
     try {
       if (_film && _runs == null) {
         await _camera.startFilm();
+        // The page went while the camera began. Closing it ends the film.
+        if (!mounted) return;
         _runs = Stopwatch()..start();
         _clock = Timer.periodic(const Duration(milliseconds: 500), (_) => setState(() {}));
       } else {

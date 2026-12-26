@@ -87,6 +87,10 @@ Map<String, Object?>? readWhen(String text, DateTime now) {
     final year = int.tryParse(date.group(3) ?? '');
     day = DateTime(year ?? today.year, m, d);
     if (year == null && day.isBefore(today)) day = DateTime(today.year + 1, m, d);
+    // The 29th of February is in the next year that has one.
+    for (var y = day.year; year == null && m == 2 && d == 29 && day!.month == 3; y++) {
+      day = DateTime(y, m, d);
+    }
   }
   final clock = cut(r'at (half )?(\d{1,2}|' + _hours.join('|') + r')(?::(\d\d))?\s?(am|pm)?');
   if (clock != null) {
