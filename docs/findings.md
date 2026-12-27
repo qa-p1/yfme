@@ -113,3 +113,14 @@ the spec's platform lists.
 - 2026-12-26, the packages of 1.0.0 for Android had no `libc++_shared.so`, which `whisper-rs` links to, so Android refused to load the core ("yfme could not start"). It was
   seen on an emulator with Android 14, in the first test that ran the whole app on one; none of the four packages had the file. Cargokit takes it from the NDK now.
   `.github/apk_libs.py` looks in each package for what its libraries need, and `.github/apk_start.sh` starts the package that people get.
+- 2026-12-26, speech. On 25 real recordings of people telling a device what to do, Whisper base got 32 of 100 words wrong, Whisper small 19, and Parakeet TDT 0.6B v3
+  12, and Parakeet was also the fastest. Its licence is Creative Commons Attribution 4.0, and About names it. It runs in `rten`, which was there already, so there is no new
+  dependency; `rten` has the feature `mmap` now, so that a phone does not hold 671 MB in memory twice.
+- 2026-12-26, Parakeet says "Yeah." or "Thank you." to a hiss when nobody speaks. `noise` in `speech.rs` drops such words where the sound has no voice in it.
+- 2026-12-27, folders on an iPhone. `file_picker` gives the path of a picked folder and never asks the iPhone to be let in, so nothing could be read or written there.
+  yfme has a picker of its own (`Outside` in `Phone.swift`) that asks, and keeps a bookmark for the next start.
+- 2026-12-27, the page that picks files works for the app whose name it is told. Where yfme was signed anew under another name, or runs inside LiveContainer, that name does
+  not match its signature, and "Open" does nothing. `RealName` in `Phone.swift` tells it the signed name. It uses a private class of iOS, does nothing where that is
+  missing, and was not tried on a phone.
+- 2026-12-27, widgets, the share sheet and the keyboard cannot work inside LiveContainer. It runs an app without installing it, and iOS only knows the extensions of apps that
+  are installed. Nothing in yfme can change that.

@@ -229,9 +229,9 @@ folder are skipped and counted. A path with `..`, a drive or a leading `/` is re
 up to 1 GB is copied (as a clone where the disk can, which takes no space); larger stays where it is, and the thing says so. If a file
 that stayed was moved or changed, its pieces fail their check, and the thing says it and offers another device that has it.
 
-**Who keeps what** (`keep.rs`). Each device has one: `small` (up to a size, 50 MB at first, and everything it made), `recent`
-(30 days and what is pinned) or `all`, with a limit in bytes. Phones start with `small`, computers and a Home device with `all`. A computer
-where nobody chose it (`auto`) fetches files over `up_to` by itself only while 5 GB stay free on its disk. "Keep all of it on
+**Who keeps what** (`keep.rs`). Each device has one: `small` (up to a size, 5 GB at first, and everything it made), `recent`
+(30 days and what is pinned) or `all`, with a limit in bytes. Phones start with `small`, computers and a Home device with `all`. A device
+with `small`, and a computer where nobody chose it (`auto`), fetches files over 50 MB by itself only while 5 GB stay free on its disk. "Keep all of it on
 this phone" on a collection adds to it. What is not kept shows its thumbnail, which is always kept.
 
 **Freeing space, without ever losing the last copy.** A device may let go of a file only like this:
@@ -456,7 +456,10 @@ one listed, unpack it to `saver/<version>`, start the extractor with it, and go 
 `reference/smart` has working code for each model.
 
 - `words`: `ocrs` on all systems. It reads Latin letters. iOS and macOS (Vision) and Windows (`Windows.Media.Ocr`) also ask the system, which reads more alphabets; the longer result is kept. PDFs that have text give it directly; the pages of others go to the system as pictures. Model: 12 MB, in the app.
-- `speech`: `symphonia` gives 16 kHz mono, `whisper-rs` the words with times. Model: `ggml-base-q5_1.bin`, 57 MB.
+- `speech`: `symphonia` gives 16 kHz mono. NVIDIA's Parakeet TDT 0.6B v3 (`quick.rs`, run with `rten`, 671 MB, 25 European languages) hears the words
+  with their times. `whisper-rs` with `ggml-base-q5_1.bin`, 57 MB, finds the language, hears all others, and does everything until the better one is
+  there. For the mic in the chat Parakeet gets the phrases that commands are made of, prefers them a little where the sound allows it, and gives up to
+  four ways to understand it.
 - `meaning`: `rten`, one vector for each thing and each 300 words. Model: `multilingual-e5-small`, int8, 118 MB.
 - `picture`: `rten`, one vector for a photo, one every 5 seconds for a video, at most 24. Model: `clip-vit-base-patch32`, int8, 153 MB for both halves.
 - `translate`: `rten`, sentence by sentence, through English when there is no direct pair. Model: `opus-mt`, about 100 MB for each direction.

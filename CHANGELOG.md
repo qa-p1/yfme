@@ -11,6 +11,13 @@ What changed in each version of yfme, newest first.
 - yfme says from the first day when there is only one copy of your chat.
 - Tap the microphone and say what to do: "save my current location as home", "start a scan", "set a reminder". Hold it to record a voice note.
 - Timers, birthdays, a diary, spending, secrets, shop cards for the till, and where the car stands, under the plus.
+- **The microphone understands fast, casual and mumbled speech.** It uses a much better model for speech now, a download of 697 MB, once. Until that is there, the small one goes on.
+- "An alarm for 2 hours" rings in 2 hours, not at 2. The same for reminders, timers and everything else with a time.
+- Voice notes play right after they were recorded, also those that did not play before.
+- An iPhone can back up to a folder you pick, and still reach it after a restart.
+- Phones keep files up to 5 GB by themselves instead of 50 MB, and leave 5 GB of the disk free.
+- Backup is in the menu. "Removed" is the Recycle bin now, and "Older versions" are Past edits.
+- The card with ways to begin goes away with the first thing you drop.
 - Times are understood as they are said: "at six thirty", "in twenty-five minutes", "the first of every month". Waking up is in the morning.
 
 ## 1.0.0

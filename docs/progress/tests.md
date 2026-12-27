@@ -54,7 +54,7 @@ Groups L, A, W, R, T and P of `docs/plan.md`, compared with what is in `rust/**/
   - Not there, and why: reading once with two devices is in `more.rs` only for rules.
 - **W2**
   - There: parts of a sound, nonsense lines.
-  - Not there, and why: a spoken sentence needs the 57 MB model, which tests do not download.
+  - Not there, and why: a spoken sentence needs the models for speech, 697 MB, which tests do not download.
 - **W3, W4**
   - There: 200 phrases, receipts, sums, filters.
 - **W5**

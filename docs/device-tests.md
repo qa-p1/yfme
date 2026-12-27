@@ -425,6 +425,9 @@ Look at: `tool/measure.dart`, `docs/progress/Z2.md`.
 4. Say a sentence that is no command: it stands in the box. Tap the cross while you speak: nothing happens.
 5. Hold the microphone: it records a voice note as before.
 6. Tap it, speak, and lock the phone: the microphone goes off, and the words are in the box.
+7. Close yfme in the middle of the download: it goes on at the next start. Until it is done, the mic works with the small model.
+8. Say it fast and carelessly, walking in a street: "yo save this place as home", "set a alarm for 2 hours", "remind me in twenty minutes to take
+   the pizza out", "need milk and eggs". Write down what was understood wrong, word for word.
 
 ### 52. Deleting yfme and getting the chat back (Android and iPhone)
 
@@ -442,3 +445,18 @@ Look at: `tool/measure.dart`, `docs/progress/Z2.md`.
    shows the new time. Delete yfme, install it, "I use yfme on another device", "Bring a backup back", pick the folder. Turn the copy on again with the same folder.
 9. Delete `Documents/yfme` by hand while yfme is closed. yfme opens, says that the copy does not go on, and "Set it up again" helps. What only lay there is gone
    and is shown as not here.
+
+### 53. Folders on an iPhone
+
+1. Menu, Backup, "Pick a disk". Pick a folder under On My iPhone, then one in iCloud Drive, then one on a USB stick. After "Open" the page asks for a
+   password each time, and the backup is made.
+2. Start the phone again and tap "Back up": it goes on in the same folder without asking. The same with the stick plugged in after yfme was opened.
+3. Drop, Folder: a folder with files in it comes into the chat whole.
+4. Cancel the picker, and swipe it away: the page can be used at once, and the next tap opens the picker again.
+5. In LiveContainer, with "Fix File Picker" off and then on: "Open" goes on. If it does nothing, cancel: yfme says which switch to turn on.
+
+### 54. Voice notes on an iPhone
+
+1. Record a voice note of ten seconds and play it at once, then from the chat, then after yfme was closed. It sounds from the first word to the last.
+2. The same with headphones over Bluetooth, and with music playing: the music goes on after the recording.
+3. Play a voice note that was recorded with the version before.

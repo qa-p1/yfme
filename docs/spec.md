@@ -22,9 +22,9 @@ device and needs it on another, or moves files too big for a chat app.
 
 ## Rules for every feature
 
-- **Every device shows everything.** Small things are copied everywhere. A computer keeps everything, as long as its disk
-  has room: big files stop coming by themselves when less than 5 GB are free. On a phone big files that were dropped elsewhere
-  come when tapped. What each device keeps, and what counts as big, can be changed in Space.
+- **Every device shows everything.** A computer keeps everything, a phone what is up to 5 GB, each as long as its
+  disk has room: what is over 50 MB stops coming by itself when less than 5 GB are free. The rest comes when tapped. What each
+  device keeps, and what counts as big, can be changed in Space.
 - **A chat outlives the app.** Deleting yfme from a phone does not delete the chat. See "Backup".
 - Any file, any size, original quality. The only limit is the disk.
 - It works offline. Dropping, reading, searching and changing never wait for another device.
@@ -110,8 +110,8 @@ in them works. All of it ships together in one release.
 **Main (welcome).** Shown until yfme is set up. "Start" opens First. "I use yfme on another device" opens Pair.
 
 **First.** The empty chat, with four ways to begin: share a reel (shows how, with the phone's own share sheet),
-add photos, write a note, bring in old chats. "Add your computer" opens Pair. Each goes away once done, and
-all of them after the third thing.
+add photos, write a note, bring in old chats. "Add your computer" opens Pair. All of them go away with the first thing
+that is dropped.
 
 **Chat.** The whole app. From top to bottom: the wordmark and the number of devices (opens Devices), the menu,
 the search bar, chips for each kind, the chat, the drop box.
@@ -132,7 +132,7 @@ the search bar, chips for each kind, the chat, the drop box.
   examples. It ends by itself when nobody speaks any more, or with a second tap; the cross forgets it.
   While it listens, the line above the box shows the words and what will come of them. What is no command comes into the box as text. What is
   missing is asked for, and when nothing came of a command its words stand in the box. The sound is understood on this device and not kept; only
-  when it could not be read, it is kept as a voice note. The first tap offers the 57 MB download that this needs, or to record a voice note.
+  when it could not be read, it is kept as a voice note. The first tap offers the 697 MB download that this needs, or to record a voice note.
   "Undo" removes the newest thing from this device, says which, and can bring it back.
 - On a phone the keyboard goes away with a tap beside what is written, with scrolling, and when another page opens. This
   holds on every page.
@@ -215,7 +215,7 @@ Friday") with a reminder ready to add. Recording goes on with the screen off.
 
 **Note.** Writing with headings, lists, checkboxes, bold, links, pictures and attached files. Saved
 while typing. Two devices changing different paragraphs both keep their change; the same paragraph keeps the
-later one, and the earlier is under Older versions.
+later one, and the earlier is under Past edits.
 
 **File.** A file or a folder: where it is and how much of it, what is inside, and "Get" for one file without the
 rest. "Play" and "Open" work before it is all here: it comes in while you use it. If the original was moved or
@@ -264,8 +264,8 @@ pairing page. After three wrong codes the other device makes a new one. A code l
 chat appears and fills, newest first.
 - Pairing two devices that both have a chat asks: "Put both chats together?" Nothing is lost either way.
 
-**Storage.** What yfme uses here and why. Keep on this phone: Small things (the size can be changed), Recent, or
-All, and a limit. "Free up" removes only what other devices are sure to have, and says how much. Things
+**Storage.** What yfme uses here and why. Keep on this phone: By size (up to 5 GB, which can be changed), Recent,
+or All, and a limit. "Free up" removes only what other devices are sure to have, and says how much. Things
 saved twice can be reduced to one.
 
 **Friend.** Send any thing to anyone.
@@ -281,7 +281,7 @@ on things already there.
 notifications or Recent in other apps, and are sealed on the disk. Locks when you leave it. Also the switches to
 lock all of yfme, blur it in the app switcher, and use a PIN.
 
-**History.** What was removed, with the days left and "Bring back". Older versions of notes and files that
+**Recycle bin.** What was removed, with the days left and "Bring back". Past edits of notes and files that
 changed: see, compare, bring back.
 
 **Settings.** As pictured. "Text size" is a slider that shows on the page. "Turn speech into words" says what it
@@ -342,7 +342,7 @@ chat themselves if none runs.
 All of it happens on your devices.
 
 - **Words in photos, screenshots, scans, PDFs**: On by default.
-- **Words said in videos and voice notes, and to the mic in the chat**: After a 57 MB download, once.
+- **Words said in videos and voice notes, and to the mic in the chat**: After a 697 MB download, once.
 - **Meaning, and what is in a picture**: After a download of about 270 MB, on computers and newer phones.
 - **Translate**: After a download of about 100 MB for each language.
 - **Dates, totals, warranties, seats, codes, ingredients, places**: On by default.

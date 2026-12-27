@@ -61,3 +61,16 @@ What was built in this part, and what the next person must know.
   was called whole for an instant before its file was in it.
 - A third: the last piece of a file could come while the mover counted the others, and then no device ever heard that the file is there. `moves.rs` takes a thing out of
   its list before it counts. The test in `link.rs` lets the piece come in just that moment.
+
+## V6: fast and careless speech, and what was found in daily use
+
+- Commits: `feat: hears fast and casual speech`, `fix: "for 2 hours" is how long`, `fix: a voice note plays after it was recorded`, `fix: folders on an iPhone`,
+  `feat: files up to 5 GB come by themselves`, `feat: Backup in the menu, and a Recycle bin`.
+- 67 commands said fast and with noise around: 55 are understood, 26 were with the model and the rules of before. In 12,821 sentences of a book 15 are taken for a
+  command.
+- `quick.rs` is Parakeet from the sound to the words. `sounds.dart` compares how things sound, and `spokenPhrases` in `spoken.dart` is what both prefer.
+  `rust/core/tests/commands/phrases.txt` is the same list, and a test in Dart fails when they differ.
+- A span and a time of day are told apart in one place each: `_far` in `spoken.dart` and `span` in `time.rs`. New lines for both go into `spoken_test.dart` and `when.txt`.
+- A recording that changed after it was saved was damaged for the core, and the player waited for its first piece for ever. The recorder waits until the file is
+  finished, `mend.rs` takes the file as it is when no other device has it, and the player tries once more from the file.
+- A phone keeps everything up to 5 GB. What is over 50 MB leaves 5 GB of the disk free.
