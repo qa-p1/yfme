@@ -61,6 +61,9 @@ pub struct Head {
     pub wrapped: Option<Wrapped>,
     /// Files that lie as they are next to `yfme-backup`: the root, the path from there and the size.
     pub beside: BTreeMap<String, (String, u64)>,
+    /// The device that wrote it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub who: Option<crate::place::Who>,
     /// When the log in it was written anew, and what was hidden or pinned then. Without a password no word may stay in it that
     /// is hidden by now.
     pub anew: u64,
@@ -212,6 +215,26 @@ pub fn open_with_key(folder: &Path, key: &str) -> Result<Backup> {
         .and_then(|k| k.try_into().ok())
         .ok_or(CoreError::Damaged)?;
     Ok(Backup { at, key, open: false })
+}
+
+/// The folder that holds the newest copy without a password: the one that was picked, or one that yfme made in it because another
+/// backup lay there. The picked one, when there is none.
+pub fn newest(folder: &Path) -> PathBuf {
+    let made = (1..10).map(|n| {
+        folder.join(if n == 1 {
+            "yfme".into()
+        } else {
+            format!("yfme {n}")
+        })
+    });
+    std::iter::once(folder.to_path_buf())
+        .chain(made)
+        .filter_map(|f| {
+            let head = open_without(&f).ok().flatten()?.head().ok().flatten()?;
+            Some((head.at, f))
+        })
+        .max_by_key(|x| x.0)
+        .map_or_else(|| folder.to_path_buf(), |x| x.1)
 }
 
 fn keys(folder: &Path) -> Result<(PathBuf, Keys)> {
@@ -880,6 +903,7 @@ impl Engine {
         let wrapped = self.seal.wrapped(&self.log).ok().flatten();
         Head {
             device: self.node.name(),
+            who: Some(self.who()),
             key: if wrapped.is_none() {
                 self.seal.key().ok().map(|k| hex(&k))
             } else {
@@ -946,7 +970,7 @@ impl Engine {
     }
 
     fn open_backup(&self, folder: &str, password: Option<&str>, words: Option<&str>) -> Result<Backup> {
-        let at = Path::new(folder);
+        let at = &newest(Path::new(folder));
         if let Some(b) = open_without(at)? {
             return Ok(b);
         }
@@ -963,20 +987,32 @@ impl Engine {
             .open_backup(folder, password, words)?
             .head()?
             .ok_or(CoreError::Missing)?;
+        // Whether this can be the device that wrote it: surely, or only the person knows.
+        let same = match &h.who {
+            Some(w) if w.kind != self.node.kind() => None,
+            Some(w) if !w.phone.is_empty() && w.phone == self.phone => Some("yes"),
+            _ => Some("ask"),
+        };
         let free = crate::files::free_space(&self.files.dir());
         Ok(
-            json!({ "at": h.at, "things": h.things, "bytes": h.bytes, "files": h.files.len() + h.beside.len(), "device": h.device, "away": h.away, "free": free }),
+            json!({ "at": h.at, "things": h.things, "bytes": h.bytes, "files": h.files.len() + h.beside.len(), "device": h.device, "away": h.away, "free": free,
+                "same": same }),
         )
     }
 
-    /// Brings a chat back from a disk. This device keeps its own key; the others wait on the list for "remove or keep".
+    /// Brings a chat back from a disk. When this is the device that wrote it, installed again, it goes on as that one. Otherwise it is
+    /// a new one, and the others wait on the list for "remove or keep".
     /// `here`: the folder is the one this phone keeps its copy in. Its files stay where they lie, and the copy goes on.
+    /// `stays`: the copy goes on there too, but its files are only for reading back, as on an iPhone. `same`: the person said whether
+    /// this is the device that wrote it. Without that it is, when it lies in this phone's own folder or the phone knows itself.
     pub async fn restore(
         &self,
         folder: &str,
         password: Option<&str>,
         words: Option<&str>,
         here: bool,
+        stays: bool,
+        same: Option<bool>,
     ) -> Result<Value> {
         let b = self.open_backup(folder, password, words)?;
         let own_hidden = self.log.counts()?.hidden;
@@ -1034,25 +1070,43 @@ impl Engine {
         })
         .await
         .map_err(link)??;
-        let others = self.came_anew()?;
+        let same = self
+            .once(head.who.as_ref(), &head.device)?
+            .filter(|(_, sure)| same.unwrap_or(*sure || here))
+            .map(|(id, _)| id);
+        let others = self.came_anew(same.as_deref(), head.who.as_ref())?;
+        if stays {
+            // Whatever keeps it from going on is said on the page Backup. The chat is back all the same.
+            if let Err(e) = self.copy_on(folder, false, true, false, true) {
+                log::warn!("copy: {}", e.code());
+            }
+        }
         let me = self.clone();
         tokio::task::spawn_blocking(move || crate::keep::sweep(&me.files).and_then(|_| me.count_all()))
             .await
             .map_err(link)??;
         self.emit(json!({ "e": "lists" }));
         self.changed(vec!["all".into()]);
-        Ok(json!({ "things": head.things, "damaged": bad.len(), "devices": others }))
+        Ok(json!({ "things": head.things, "damaged": bad.len(), "devices": others, "same": same.is_some() }))
     }
 
-    /// This device takes its place in a chat that was here before it. Gives how many old devices wait for "remove or keep".
-    pub(crate) fn came_anew(&self) -> Result<usize> {
+    /// This device takes its place in a chat that was here before it: as `same`, when it was that one. Gives how many old devices wait
+    /// for "remove or keep".
+    pub(crate) fn came_anew(&self, same: Option<&str>, who: Option<&crate::place::Who>) -> Result<usize> {
         self.log.add_device(&self.log.me, &self.node.name())?;
         self.log.set(
             &format!("device:{}", self.log.me),
             "kind",
             json!(self.node.kind()),
         )?;
-        let others: HashSet<String> = self.log.others()?.into_iter().collect();
+        if let Some(old) = same {
+            self.take_place(old, who)?;
+        }
+        let mut others = self.log.others()?;
+        if same.is_some() && who.is_some() {
+            // They take this one in by themselves.
+            others.clear();
+        }
         self.settings.set(&self.log, "old_devices", json!(others))?;
         Ok(others.len())
     }

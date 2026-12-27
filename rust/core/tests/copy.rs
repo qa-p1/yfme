@@ -387,5 +387,7 @@ async fn data_that_android_kept_opens_though_the_key_of_the_phone_is_new() {
         b.log.thing(id.as_str().unwrap()).unwrap().unwrap().text("text"),
         "kept by Android"
     );
-    assert_eq!(b.state()["settings"]["old_devices"], json!([old]));
+    // It is the same phone: there is nothing to ask, and no second one on the list.
+    assert_eq!(b.state()["settings"]["old_devices"], json!([]));
+    assert_eq!(b.state()["devices"], json!([]));
 }

@@ -3,6 +3,7 @@
 use crate::files::{pieces, valid_root, Files, PIECE};
 use crate::log::{Have, Log, Op};
 use crate::pair::{proof, same, Offer, Typed};
+use crate::place::Handing;
 use crate::seal::{Seal, Wrapped};
 use crate::{held, hex, link, unhex, CoreError, Result, PROTOCOL};
 use iroh::address_lookup::MemoryLookup;
@@ -122,6 +123,13 @@ pub enum Msg {
     JobAsk {
         thing: String,
         job: String,
+    },
+    /// From a device that took the place of one of the person's (`place.rs`).
+    Place {
+        row: Vec<Handing>,
+        name: String,
+        #[serde(default)]
+        kind: String,
     },
     /// Asked by a device whose copy of the chat's key is an old one.
     Key,
@@ -461,6 +469,59 @@ impl Node {
         self.log.me.clone()
     }
 
+    pub(crate) fn key(&self) -> &SecretKey {
+        &self.key
+    }
+
+    /// Whose place this device took, and whose that one had: oldest first.
+    pub fn places(&self) -> Vec<Handing> {
+        let v = self.log.local("places").ok().flatten();
+        v.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+    }
+
+    /// This device takes the place of another. The others hear it when they are met, wherever they were found last.
+    pub fn take_places(&self, row: Vec<Handing>, ways: &Value) -> Result<()> {
+        self.log.set_local("places", &json!(row))?;
+        self.log.set_local("places_told", &json!([]))?;
+        for a in ways.as_object().into_iter().flatten().map(|(_, a)| a) {
+            if let Ok(a) = serde_json::from_value::<EndpointAddr>(a.clone()) {
+                self.remember(&a);
+            }
+        }
+        Ok(())
+    }
+
+    /// Tells a device whose place this one took, once. True when it was not told before and took this one in.
+    async fn tell_place(&self, c: &Connection) -> Result<bool> {
+        let (them, row) = (c.remote_id().to_string(), self.places());
+        let told = self.log.local("places_told")?;
+        let mut told: Vec<String> = told
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default();
+        if row.is_empty() || told.contains(&them) {
+            return Ok(false);
+        }
+        let go = async {
+            let (mut s, mut r) = c.open_bi().await.map_err(link)?;
+            let m = Msg::Place {
+                row,
+                name: self.name(),
+                kind: self.kind.clone(),
+            };
+            say(&mut s, &m).await?;
+            hear(&mut r).await
+        };
+        if !matches!(
+            timeout(Duration::from_secs(10), go).await.map_err(link)??,
+            Msg::Done
+        ) {
+            return Ok(false);
+        }
+        told.push(them);
+        self.log.set_local("places_told", &json!(told))?;
+        Ok(true)
+    }
+
     pub fn name(&self) -> String {
         self.name.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
@@ -741,6 +802,16 @@ impl Node {
         }
     }
 
+    /// A device of the person's comes back under another id.
+    fn placed(&self, them: &str, row: &[Handing], name: &str, kind: &str) -> Result<()> {
+        let set = crate::place::accept(&self.log, them, row)?;
+        self.add(them, name, kind)?;
+        self.log.set_all(&set)?;
+        self.tell.notify_one();
+        self.emit(Event::Changed(vec!["all".into()]));
+        Ok(())
+    }
+
     fn add(&self, id: &str, name: &str, kind: &str) -> Result<()> {
         let item = format!("device:{id}");
         let name: String = name.chars().filter(|c| !c.is_control()).take(60).collect();
@@ -902,6 +973,11 @@ impl Node {
     async fn met(&self, c: Connection, dialed: bool) -> Result<()> {
         let them = c.remote_id().to_string();
         if self.log.trusts(&them)? {
+            if self.log.next_of(&them)?.is_some() {
+                // It was not deleted after all. Then both are there.
+                self.log.set(&format!("device:{them}"), "next", Value::Null)?;
+                self.tell.notify_one();
+            }
             let mine = dialed == (self.id() < them);
             let first = {
                 let mut l = held(&self.links);
@@ -1051,6 +1127,16 @@ impl Node {
         while let Ok((mut s, mut r)) = c.accept_bi().await {
             // Asked for every request, so a device removed a moment ago is out at once.
             if !self.log.trusts(&them)? {
+                if let Ok(Msg::Place { row, name, kind }) = hear_for(&mut r, Duration::from_secs(10)).await {
+                    if self.placed(&them, &row, &name, &kind).is_ok() {
+                        self.remember_way(&c);
+                        let _ = say(&mut s, &Msg::Done).await;
+                        let _ = s.finish();
+                        self.emit(Event::Links);
+                        self.connect_all();
+                        continue;
+                    }
+                }
                 let gone = self.log.is_gone(&them)?;
                 let why = if gone { "gone" } else { "unknown" };
                 let _ = say(&mut s, &Msg::No { why: why.into() }).await;
@@ -1092,6 +1178,10 @@ impl Node {
         if a.new > 0 {
             if self.log.is_gone(&self.id())? {
                 self.emit(Event::Gone);
+            }
+            if self.log.next_of(&self.id())?.is_some() {
+                self.log
+                    .set(&format!("device:{}", self.id()), "next", Value::Null)?;
             }
             self.emit(Event::Changed(a.items.into_iter().collect()));
             // What came from one device may be new to another.
@@ -1216,6 +1306,8 @@ impl Node {
                 )
                 .await
             }
+            // It is known here already, through another device.
+            Msg::Place { .. } => say(s, &Msg::Done).await,
             Msg::Key => {
                 // Once there is a PIN, the key goes to another device only as the PIN opens it.
                 let wrapped = self.seal.wrapped(&self.log)?;
@@ -1324,6 +1416,11 @@ impl Node {
             .await
             .map_err(link)?
             .map_err(link)?;
+        if self.tell_place(&c).await.unwrap_or(false) {
+            // It knows this one from the next line on.
+            c.close(0u32.into(), b"place");
+            return Err(CoreError::Link("again".into()));
+        }
         let (me, c2) = (self.clone(), c.clone());
         tokio::spawn(async move { me.met(c2, true).await });
         Ok(c)
@@ -1340,7 +1437,10 @@ impl Node {
             let me = self.clone();
             tokio::spawn(async move {
                 let mut tries = 0u32;
-                while !me.closed.load(Ordering::SeqCst) && me.log.trusts(&id).unwrap_or(false) {
+                while !me.closed.load(Ordering::SeqCst)
+                    && me.log.trusts(&id).unwrap_or(false)
+                    && me.log.next_of(&id).is_ok_and(|n| n.is_none())
+                {
                     let woken = me.wake.notified();
                     tokio::pin!(woken);
                     woken.as_mut().enable();

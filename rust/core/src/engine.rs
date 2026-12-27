@@ -56,6 +56,8 @@ pub struct Inner {
     pub files: Arc<Files>,
     pub seal: Arc<Seal>,
     pub settings: Arc<Settings>,
+    /// Names the phone, whatever is installed on it. Empty on a computer. See `place.rs`.
+    pub(crate) phone: String,
     pub node: Node,
     pub mover: Mover,
     pub server: Server,
@@ -175,6 +177,8 @@ impl Engine {
         std::fs::create_dir_all(&dir)?;
         let lock = Lock::take(&dir)?;
         let key = device_key(&dir, c.key.as_deref())?;
+        let phone = c.key.as_deref().and_then(|k| unhex(k.trim()));
+        let phone = phone.map_or_else(String::new, |k| hex(&blake3::derive_key("yfme phone", &k)));
         let log = Arc::new(Log::open(&dir.join("log.db"), &key.public().to_string())?);
         let settings = Arc::new(Settings::open(&dir));
         let at = settings
@@ -232,6 +236,7 @@ impl Engine {
             files,
             seal,
             settings,
+            phone,
             node,
             mover,
             server,
@@ -277,7 +282,12 @@ impl Engine {
         me.start_computer()?;
         me.take_up()?;
         if anew {
-            me.came_anew()?;
+            let was = me.log.local("me")?.and_then(|v| v.as_str().map(str::to_string));
+            me.came_anew(was.as_deref().filter(|w| *w != me.log.me), None)?;
+        }
+        me.log.set_local("me", &json!(me.log.me))?;
+        if let Err(e) = me.tidy_places() {
+            log::warn!("core: places: {}", e.code());
         }
         Ok(me)
     }
@@ -484,7 +494,7 @@ impl Engine {
         let (mut out, mut me) = (vec![], Value::Null);
         for (id, f) in all {
             let own = id == self.log.me;
-            if !own && !self.log.trusts(&id)? {
+            if !own && (!self.log.trusts(&id)? || self.log.next_of(&id)?.is_some()) {
                 continue;
             }
             let n = numbers.get(&id).cloned().unwrap_or_default();
@@ -1421,9 +1431,11 @@ impl Engine {
                 password,
                 words,
                 here,
+                stays,
+                same,
             } => {
                 return self
-                    .restore(&folder, password.as_deref(), words.as_deref(), here)
+                    .restore(&folder, password.as_deref(), words.as_deref(), here, stays, same)
                     .await;
             }
             Command::PageSave { thing, url } => {
@@ -1523,6 +1535,13 @@ impl Engine {
                 }
                 // A chat with a PIN keeps its key; the removed device had it only as the PIN opens it.
                 self.device(&id, "gone", json!(true))?;
+            }
+            Command::DeviceSame { id } => {
+                if self.log.others()?.iter().all(|o| *o != id) {
+                    return Err(CoreError::Missing);
+                }
+                self.take_place(&id, None)?;
+                self.not_asked(&id)?;
             }
             Command::DeviceHome { id, on } => {
                 self.device(&id, "home", if on { json!(true) } else { Value::Null })?;
@@ -1654,9 +1673,13 @@ impl Engine {
                 files,
                 sees,
                 beside,
-            } => return self.copy_on(&folder, files, sees, beside),
+                inside,
+            } => return self.copy_on(&folder, files, sees, beside, inside),
             Command::CopyOff => self.copy_off()?,
-            Command::CopyNow => {
+            Command::CopyNow { again } => {
+                if again {
+                    self.copy.again.store(true, Ordering::SeqCst);
+                }
                 self.copy.changed.notify_one();
                 self.copy.soon.notify_one();
             }

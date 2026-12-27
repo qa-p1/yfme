@@ -218,6 +218,7 @@ impl Log {
         let mut out = Applied::default();
         let mut heads: BTreeMap<&str, u64> = BTreeMap::new();
         let mut worded: BTreeSet<(String, String)> = BTreeSet::new();
+        let mut placed: BTreeSet<String> = BTreeSet::new();
         let now = self.now();
         {
             let mut add = tx.prepare_cached("INSERT INTO ops VALUES(?1,?2,?3,?4,?5,?6)")?;
@@ -249,6 +250,9 @@ impl Log {
                 add.execute(params![o.dev, o.seq, o.hlc, o.item, o.field, v])?;
                 let won = win.execute(params![o.item, o.field, o.hlc, o.dev, v])?;
                 if won > 0 {
+                    if o.field == "next" {
+                        placed.extend(o.item.strip_prefix("device:").map(str::to_string));
+                    }
                     if has_words(&o.field) {
                         worded.insert((o.item.clone(), o.field.clone()));
                     }
@@ -267,6 +271,21 @@ impl Log {
         for (dev, seq) in &heads {
             tx.prepare_cached("INSERT INTO heads VALUES(?1,?2) ON CONFLICT(dev) DO UPDATE SET seq=?2")?
                 .execute(params![dev, seq])?;
+        }
+        // What a device made belongs to the one that took its place.
+        for dev in placed {
+            let to = heir(tx, &dev)?;
+            if to == dev {
+                let mut q =
+                    tx.prepare_cached("SELECT DISTINCT item FROM ops WHERE dev=?1 AND length(item)=32")?;
+                let mine = q.query_map([&dev], |r| r.get::<_, String>(0))?;
+                for item in mine.collect::<rusqlite::Result<Vec<_>>>()? {
+                    refresh(tx, &item)?;
+                }
+            } else {
+                tx.execute("UPDATE things SET by=?2 WHERE by=?1", [&dev, &to])?;
+                tx.execute("UPDATE things SET to_=?2 WHERE to_=?1", [&dev, &to])?;
+            }
         }
         for item in out.items.iter().filter(|i| is_thing(i)) {
             refresh(tx, item)?;
@@ -538,6 +557,10 @@ impl Log {
             )?
             .query_row([format!("device:{id}")], |r| r.get(0))?)
     }
+    /// The device that took the place of this one (`place.rs`).
+    pub fn next_of(&self, id: &str) -> Result<Option<String>> {
+        next_of(&self.lock(), id)
+    }
     /// The ids of the other devices that belong to the person.
     pub fn others(&self) -> Result<Vec<String>> {
         let all: Vec<String> = self
@@ -547,7 +570,7 @@ impl Log {
             .collect();
         let mut out = vec![];
         for d in all {
-            if self.trusts(&d)? {
+            if self.trusts(&d)? && self.next_of(&d)?.is_none() {
                 out.push(d);
             }
         }
@@ -666,6 +689,26 @@ fn num(v: Option<&Value>) -> u64 {
     }
 }
 
+fn next_of(db: &Connection, dev: &str) -> Result<Option<String>> {
+    let v: Option<String> = db
+        .prepare_cached("SELECT value FROM fields WHERE item='device:'||?1 AND field='next'")?
+        .query_row([dev], |r| r.get(0))
+        .optional()?;
+    Ok(v.and_then(|v| serde_json::from_str::<Option<String>>(&v).ok().flatten()))
+}
+
+/// The device that is now what this one was. Mostly the same.
+fn heir(db: &Connection, dev: &str) -> Result<String> {
+    let mut at = dev.to_string();
+    for _ in 0..200 {
+        match next_of(db, &at)? {
+            Some(n) if n != dev => at = n,
+            _ => break,
+        }
+    }
+    Ok(at)
+}
+
 /// Works out the row of a thing from its fields.
 fn refresh(db: &Connection, id: &str) -> Result<()> {
     let f = fields(db, id)?;
@@ -685,6 +728,11 @@ fn refresh(db: &Connection, id: &str) -> Result<()> {
     let (by, seq): (String, u64) = db
         .prepare_cached("SELECT dev, seq FROM ops WHERE item=?1 ORDER BY hlc, dev LIMIT 1")?
         .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let by = heir(db, &by)?;
+    let to = match f.get("to").and_then(Value::as_str) {
+        Some(to) => Some(heir(db, to)?),
+        None => None,
+    };
     let arrived: u64 = db
         .prepare_cached("SELECT ms FROM arrived WHERE item=?1")?
         .query_row([id], |r| r.get(0))
@@ -721,7 +769,7 @@ fn refresh(db: &Connection, id: &str) -> Result<()> {
         at,
         by,
         seq,
-        f.get("to").and_then(Value::as_str),
+        to,
         hidden,
         removed,
         truthy(f.get("pinned")),
@@ -912,6 +960,9 @@ pub(crate) fn thing_row(db: &Connection, id: &str) -> Result<Option<Thing>> {
     let mut f = fields(db, id)?;
     f.remove("kind");
     f.remove("at");
+    if let Some(Value::String(to)) = f.get_mut("to") {
+        *to = heir(db, to)?;
+    }
     Ok(Some(Thing {
         id: id.into(),
         kind,

@@ -55,6 +55,8 @@ pub struct Copying {
     /// It does not wait for its turn: the app goes to the back.
     pub soon: Notify,
     pub stop: AtomicBool,
+    /// The person asked for it.
+    pub again: AtomicBool,
     running: AtomicBool,
     /// Held while the copy is written, moved or taken away.
     busy: Mutex<()>,
@@ -113,7 +115,7 @@ impl Engine {
     /// What lies in a folder from before: null when there is no copy. `hidden`: there is one and the system does not let yfme read
     /// it yet. `mine`: it is a copy of this chat.
     pub fn copy_look(&self, folder: &str) -> Result<Value> {
-        let at = Path::new(folder);
+        let at = &backup::newest(Path::new(folder));
         let place = backup::place(at);
         if !place.is_dir() {
             return Ok(Value::Null);
@@ -134,8 +136,16 @@ impl Engine {
 
     /// Turns the copy on, or goes on with the one that is there. `files`: the files of the chat live in the folder. `sees`: this
     /// device can read what others wrote there, so what it does not see is not there. `beside`: when a copy of another chat lies
-    /// there, a folder next to it is taken. Without that the answer is `{other: true}` and nothing happens.
-    pub fn copy_on(&self, folder: &str, files: bool, sees: bool, beside: bool) -> Result<Value> {
+    /// there, a folder next to it is taken. Without that the answer is `{other: true}` and nothing happens. `inside`: yfme may write
+    /// in this folder alone, so the one that is taken lies in it. That is also so when a backup with a password lies there.
+    pub fn copy_on(
+        &self,
+        folder: &str,
+        files: bool,
+        sees: bool,
+        beside: bool,
+        inside: bool,
+    ) -> Result<Value> {
         let first = PathBuf::from(folder);
         if !first.is_absolute() || first.starts_with(&self.dir) || self.dir.starts_with(&first) {
             return Err(CoreError::Refused("inside yfme"));
@@ -177,8 +187,16 @@ impl Engine {
                 Some(_) if !beside => return Ok(json!({ "other": true })),
                 _ => {
                     n += 1;
-                    let name = first.file_name().map(|n| n.to_string_lossy().into_owned());
-                    at = first.with_file_name(format!("{} {n}", name.unwrap_or_else(|| "yfme".into())));
+                    at = if inside {
+                        first.join(if n == 2 {
+                            "yfme".into()
+                        } else {
+                            format!("yfme {}", n - 1)
+                        })
+                    } else {
+                        let name = first.file_name().map(|n| n.to_string_lossy().into_owned());
+                        first.with_file_name(format!("{} {n}", name.unwrap_or_else(|| "yfme".into())))
+                    };
                 }
             }
         };
@@ -322,7 +340,8 @@ impl Engine {
         }
         let have = self.log.have().ok()?;
         let there = backup::place(Path::new(&o.folder)).join("head.json").is_file();
-        if there && o.at > 0 && !o.moving && o.problem.is_none() && was.as_ref() == Some(&have) {
+        let again = self.copy.again.swap(false, Ordering::SeqCst);
+        if !again && there && o.at > 0 && !o.moving && o.problem.is_none() && was.as_ref() == Some(&have) {
             return was;
         }
         self.copy.running.store(true, Ordering::SeqCst);

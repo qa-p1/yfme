@@ -87,6 +87,17 @@ extension _Runs on FakeCore {
       case RenameDevice(:final id, :final name):
         if (name.trim().isEmpty) throw const AppFailure('refused', why: 'empty');
         _device(id, (d) => d.copyWith(name: name.trim()));
+      case SameDevice(:final id):
+        _device(id, (d) => d);
+        _tell(
+          lists: true,
+          state: now.copyWith(
+            devices: [
+              for (final d in now.devices)
+                if (d.id != id) d,
+            ],
+          ),
+        );
       case RemoveDevice(:final id):
         if (id == me) throw const AppFailure('refused', why: 'this device');
         _device(id, (d) => d);
@@ -199,13 +210,20 @@ extension _Runs on FakeCore {
           'folder': ?folder,
         };
         _tell();
-      case RestoreBackup(:final folder, :final password, :final words, :final here):
+      case RestoreBackup(
+        :final folder,
+        :final password,
+        :final words,
+        :final here,
+        :final stays,
+        :final same,
+      ):
         if (!story.before.containsKey(folder)) _openBackup(password ?? '', words ?? '');
-        final copy = here
+        final copy = here || stays
             ? {...noCopy, 'on': true, 'off': false, 'folder': folder, 'at': _ms}
             : story.copy;
         _become(Story.full(on: me)..copy = copy);
-        return const {'things': 4218, 'damaged': 0, 'devices': 3};
+        return {'things': 4218, 'damaged': 0, 'devices': 0, 'same': same ?? true};
       case CopyOn(:final folder, :final beside):
         final other = story.before.containsKey(folder);
         if (other && !beside) return const {'other': true};
@@ -223,8 +241,10 @@ extension _Runs on FakeCore {
       case CopyOff():
         story.copy = {'on': false, 'off': true, ...noCopy};
         _tell();
-      case CopyNow():
-        break;
+      case CopyNow(:final again):
+        if (!again) break;
+        story.copy = {...story.copy, 'at': _ms};
+        raise(const CopiedOut());
       case Bring(:final path):
         return _bring(path);
       case UndoBring(:final batch):
@@ -799,7 +819,8 @@ extension _Runs on FakeCore {
   }
 
   void _job(String job, {required bool on}) {
-    const plain = ['words', 'speech', 'meaning', 'picture'];
+    const plain = ['words', 'speech', 'ear', 'meaning', 'picture'];
+    if (job == 'speech' && !on && now.on('ear')) _job('ear', on: false);
     if (!plain.contains(job) && !job.startsWith('translate:')) {
       throw const AppFailure('not_supported', why: 'job');
     }

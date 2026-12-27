@@ -98,6 +98,12 @@ class DevicePage extends ConsumerWidget {
         ]),
         if (!mine) ...[
           const SizedBox(height: YfSpace.xs),
+          if (!d.connected && d.kind == ref.now((s) => s.me.kind))
+            YfQuietButton(
+              label: 'It is this ${thisIs(d)}, from before',
+              icon: Ph.check,
+              onTap: () => _same(context, ref, d),
+            ),
           YfQuietButton(
             label: 'Lost it? Remove ${d.name}',
             icon: Ph.trash,
@@ -111,6 +117,13 @@ class DevicePage extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  /// yfme was deleted and installed again before it knew how to stay the same device.
+  Future<void> _same(BuildContext context, WidgetRef ref, Device d) async {
+    if (await ref.run(SameDevice(d.id)) == null || !context.mounted) return;
+    showYfToast(context, 'The two are one now');
+    context.go('/devices');
   }
 
   Future<void> _rename(BuildContext context, WidgetRef ref, Device d) async {

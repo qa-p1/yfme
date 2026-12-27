@@ -168,7 +168,16 @@ pub enum Command {
         /// The folder is the one where this phone keeps its copy: its files stay there.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         here: bool,
+        /// The copy goes on in it, as on an iPhone.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        stays: bool,
+        /// Whether this is the device that wrote it. Said by the person, where nobody else can know.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        same: Option<bool>,
     },
+    /// A device on the list is this one, from before it was installed again.
+    #[serde(rename = "device.same")]
+    DeviceSame { id: String },
     /// The copy that stays when yfme is deleted. `copy.rs` says what each means.
     #[serde(rename = "copy.on")]
     CopyOn {
@@ -179,12 +188,18 @@ pub enum Command {
         sees: bool,
         #[serde(default)]
         beside: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        inside: bool,
     },
     #[serde(rename = "copy.off")]
     CopyOff,
     /// The app goes to the back: what is not copied yet is copied now.
     #[serde(rename = "copy.now")]
-    CopyNow,
+    CopyNow {
+        /// The person asked for it, so it is done also when nothing is new.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        again: bool,
+    },
     #[serde(rename = "bring")]
     Bring { path: String },
     #[serde(rename = "bring.undo")]

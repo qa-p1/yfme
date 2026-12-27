@@ -26,6 +26,7 @@ pub mod node;
 pub mod page;
 pub mod pair;
 pub mod pdf_tools;
+pub mod place;
 pub mod plugins;
 pub mod query;
 pub mod remind;

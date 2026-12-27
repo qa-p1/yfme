@@ -51,7 +51,8 @@ sealed class Command extends Json {
     'backup.restore' => RestoreBackup.fromJson(j),
     'copy.on' => CopyOn.fromJson(j),
     'copy.off' => const CopyOff(),
-    'copy.now' => const CopyNow(),
+    'copy.now' => CopyNow(again: yes(j['again'])),
+    'device.same' => SameDevice(str(j['id'])),
     'bring' => Bring.fromJson(j),
     'bring.undo' => UndoBring.fromJson(j),
     'take_out' => TakeOut.fromJson(j),
@@ -521,19 +522,34 @@ final class BackupSet extends Command {
 
 @immutable
 final class RestoreBackup extends Command {
-  const RestoreBackup(this.folder, {this.password, this.words, this.here = false});
+  const RestoreBackup(
+    this.folder, {
+    this.password,
+    this.words,
+    this.here = false,
+    this.stays = false,
+    this.same,
+  });
   factory RestoreBackup.fromJson(Map<String, Object?> j) => RestoreBackup(
     str(j['folder']),
     password: j['password'] as String?,
     words: j['words'] as String?,
     here: yes(j['here']),
+    stays: yes(j['stays']),
+    same: j['same'] as bool?,
   );
   final String folder;
   final String? password;
   final String? words;
 
-  /// It is the folder where this phone keeps its copy. The files stay there, and the copy goes on.
+  /// It is the folder where this phone keeps its files and its copy. The files stay there, and the copy goes on.
   final bool here;
+
+  /// The copy goes on in it, as on an iPhone, where the files are in yfme as well.
+  final bool stays;
+
+  /// Whether this is the device that wrote it. Null where nobody has to be asked.
+  final bool? same;
   @override
   Map<String, Object?> toJson() => {
     't': 'backup.restore',
@@ -541,6 +557,8 @@ final class RestoreBackup extends Command {
     if (password != null) 'password': password,
     if (words != null) 'words': words,
     if (here) 'here': true,
+    if (stays) 'stays': true,
+    'same': ?same,
   };
 }
 
@@ -548,12 +566,19 @@ final class RestoreBackup extends Command {
 /// earlier yfme lies in [folder] already. Then nothing happens, or with [beside] a folder next to it is taken.
 @immutable
 final class CopyOn extends Command {
-  const CopyOn(this.folder, {this.files = false, this.sees = false, this.beside = false});
+  const CopyOn(
+    this.folder, {
+    this.files = false,
+    this.sees = false,
+    this.beside = false,
+    this.inside = false,
+  });
   factory CopyOn.fromJson(Map<String, Object?> j) => CopyOn(
     str(j['folder']),
     files: yes(j['files']),
     sees: yes(j['sees']),
     beside: yes(j['beside']),
+    inside: yes(j['inside']),
   );
   final String folder;
 
@@ -563,6 +588,9 @@ final class CopyOn extends Command {
   /// yfme may read what others wrote there: what it does not see is not there.
   final bool sees;
   final bool beside;
+
+  /// yfme may write in this folder alone. Where something else lies in it, the copy gets a folder of its own there.
+  final bool inside;
   @override
   Map<String, Object?> toJson() => {
     't': 'copy.on',
@@ -570,6 +598,7 @@ final class CopyOn extends Command {
     'files': files,
     'sees': sees,
     'beside': beside,
+    if (inside) 'inside': true,
   };
 }
 
@@ -584,9 +613,21 @@ final class CopyOff extends Command {
 /// Copies what is not copied yet at once: the app goes to the back.
 @immutable
 final class CopyNow extends Command {
-  const CopyNow();
+  const CopyNow({this.again = false});
+
+  /// The person asked for it, so it is done also when nothing is new.
+  final bool again;
   @override
-  Map<String, Object?> toJson() => {'t': 'copy.now'};
+  Map<String, Object?> toJson() => {'t': 'copy.now', if (again) 'again': true};
+}
+
+/// A device on the list is this one, from before yfme was installed again.
+@immutable
+final class SameDevice extends Command {
+  const SameDevice(this.id);
+  final String id;
+  @override
+  Map<String, Object?> toJson() => {'t': 'device.same', 'id': id};
 }
 
 /// A chat export, bookmarks, or a folder.

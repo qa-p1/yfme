@@ -67,14 +67,21 @@
     "url": "http://192.0.2.2:35347/5861383fbaef6f9e1fb352ff6f2c04e8/"
   },
   "jobs": {
+    "ear": {
+      "busy": false,
+      "getting": false,
+      "here": 0,
+      "on": false,
+      "problem": null,
+      "size": 671630860
+    },
     "meaning": {
       "busy": false,
       "getting": false,
       "here": 0,
       "on": false,
       "problem": null,
-      "size": 135137323,
-      "works": false
+      "size": 135137323
     },
     "picture": {
       "busy": false,
@@ -82,8 +89,7 @@
       "here": 0,
       "on": false,
       "problem": null,
-      "size": 154943787,
-      "works": false
+      "size": 154943787
     },
     "speech": {
       "busy": false,
@@ -91,8 +97,7 @@
       "here": 0,
       "on": false,
       "problem": null,
-      "size": 731338485,
-      "works": false
+      "size": 59707625
     },
     "words": {
       "busy": false,
@@ -100,8 +105,7 @@
       "here": 0,
       "on": false,
       "problem": null,
-      "size": 0,
-      "works": false
+      "size": 0
     }
   },
   "lock": {
@@ -156,6 +160,7 @@
     "clip_watch": true,
     "codes_after": 60,
     "codes_to_pc": false,
+    "ear": null,
     "files_dir": "/data/files",
     "first_done": [],
     "haptics": true,
