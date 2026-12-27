@@ -172,7 +172,7 @@ Map<String, JobState> _jobs({required bool on}) {
   JobState job(int size) => JobState(on: on, size: size, here: on ? size : 0);
   return {
     'words': const JobState(on: true, size: 12 * mb, here: 12 * mb),
-    'speech': job(57 * mb),
+    'speech': job(697 * mb),
     'meaning': job(118 * mb),
     'picture': job(153 * mb),
   };

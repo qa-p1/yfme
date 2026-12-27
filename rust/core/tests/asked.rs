@@ -789,7 +789,7 @@ async fn a_computer_keeps_everything_by_itself_as_long_as_there_is_room() {
     };
     assert_eq!(wants(&keep), [1 << 20, 60 << 20]);
     // What the person chose is done as they said.
-    a.run(json!({ "t": "device.keep", "id": a.core.log.me, "keep": { "mode": "small" } }))
+    a.run(json!({ "t": "device.keep", "id": a.core.log.me, "keep": { "mode": "small", "up_to": 50 << 20 } }))
         .await
         .unwrap();
     let keep = yfme_core::keep::keep_of(&a.core.log, &a.core.log.me).unwrap();

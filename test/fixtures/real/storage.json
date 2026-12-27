@@ -16,7 +16,7 @@
     "auto": true,
     "limit": 0,
     "mode": "all",
-    "up_to": 52428800
+    "up_to": 5368709120
   },
   "kinds": {
     "file": {

@@ -12,7 +12,9 @@ const _gb = 1024 * 1024 * 1024;
 (String, String) keepText(Keep k) => switch (k.mode) {
   KeepMode.small => (
     'Anything up to ${sizeText(k.upTo)} is copied here.',
-    'Bigger things show in the chat and open when you tap them.',
+    k.upTo > 50 * 1024 * 1024
+        ? 'Bigger things open when you tap them. It leaves 5 GB of the disk free.'
+        : 'Bigger things show in the chat and open when you tap them.',
   ),
   KeepMode.recent => (
     'The last 30 days, plus what you pin.',
@@ -72,7 +74,7 @@ class SpaceSheet extends ConsumerWidget {
           const YfSection('Keep on it'),
           YfSegmented(
             values: KeepMode.values,
-            labels: const ['Small things', 'Recent', 'All'],
+            labels: const ['By size', 'Recent', 'All'],
             value: k.mode,
             onChanged: (m) => keep(k.copyWith(mode: m)),
           ),

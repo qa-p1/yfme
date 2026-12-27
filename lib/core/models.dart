@@ -64,10 +64,15 @@ enum KeepMode {
 /// What a device keeps, how large a small thing may be, and how much space it may use. 0 is no limit.
 @immutable
 class Keep extends Json {
-  const Keep({this.mode = KeepMode.small, this.upTo = 52428800, this.limit = 0, this.auto = false});
+  const Keep({
+    this.mode = KeepMode.small,
+    this.upTo = 5 * 1024 * 1024 * 1024,
+    this.limit = 0,
+    this.auto = false,
+  });
   factory Keep.fromJson(Map<String, Object?> j) => Keep(
     mode: j['mode'] == null ? KeepMode.small : KeepMode.of(j['mode']),
-    upTo: j['up_to'] == null ? 52428800 : whole(j['up_to']),
+    upTo: j['up_to'] == null ? 5 * 1024 * 1024 * 1024 : whole(j['up_to']),
     limit: whole(j['limit']),
     auto: yes(j['auto']),
   );
@@ -446,6 +451,7 @@ class JobState extends Json {
     this.on = false,
     this.size = 0,
     this.here = 0,
+    this.works = false,
     this.getting = false,
     this.busy = false,
     this.problem,
@@ -454,6 +460,7 @@ class JobState extends Json {
     on: yes(j['on']),
     size: whole(j['size']),
     here: whole(j['here']),
+    works: yes(j['works']),
     getting: yes(j['getting']),
     busy: yes(j['busy']),
     problem: j['problem'] as String?,
@@ -461,16 +468,21 @@ class JobState extends Json {
   final bool on;
   final int size;
   final int here;
+
+  /// It can be used already, while something better for it is not here yet.
+  final bool works;
   final bool getting;
   final bool busy;
   final String? problem;
   bool get ready => size == 0 || here >= size;
+  bool get usable => ready || works;
   double get part => size == 0 ? 1 : (here / size).clamp(0, 1).toDouble();
   @override
   Map<String, Object?> toJson() => {
     'on': on,
     'size': size,
     'here': here,
+    if (works) 'works': true,
     'getting': getting,
     'busy': busy,
     if (problem != null) 'problem': problem,
@@ -479,6 +491,7 @@ class JobState extends Json {
     bool? on,
     int? size,
     int? here,
+    bool? works,
     bool? getting,
     bool? busy,
     Object? problem = _same,
@@ -486,6 +499,7 @@ class JobState extends Json {
     on: on ?? this.on,
     size: size ?? this.size,
     here: here ?? this.here,
+    works: works ?? this.works,
     getting: getting ?? this.getting,
     busy: busy ?? this.busy,
     problem: identical(problem, _same) ? this.problem : problem as String?,

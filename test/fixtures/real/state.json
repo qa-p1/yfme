@@ -45,7 +45,7 @@
       "keep": {
         "limit": 0,
         "mode": "small",
-        "up_to": 52428800
+        "up_to": 5368709120
       },
       "kind": "android",
       "name": "My phone",
@@ -73,7 +73,8 @@
       "here": 0,
       "on": false,
       "problem": null,
-      "size": 135137323
+      "size": 135137323,
+      "works": false
     },
     "picture": {
       "busy": false,
@@ -81,7 +82,8 @@
       "here": 0,
       "on": false,
       "problem": null,
-      "size": 154943787
+      "size": 154943787,
+      "works": false
     },
     "speech": {
       "busy": false,
@@ -89,7 +91,8 @@
       "here": 0,
       "on": false,
       "problem": null,
-      "size": 59707625
+      "size": 731338485,
+      "works": false
     },
     "words": {
       "busy": false,
@@ -97,7 +100,8 @@
       "here": 0,
       "on": false,
       "problem": null,
-      "size": 0
+      "size": 0,
+      "works": false
     }
   },
   "lock": {
@@ -115,7 +119,7 @@
       "auto": true,
       "limit": 0,
       "mode": "all",
-      "up_to": 52428800
+      "up_to": 5368709120
     },
     "kind": "linux",
     "name": "Desk PC",

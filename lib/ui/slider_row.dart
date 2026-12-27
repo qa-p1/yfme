@@ -12,6 +12,8 @@ class SliderRow extends StatelessWidget {
     this.min = 0,
     this.max = 100,
     this.unit = '%',
+    this.steps,
+    this.say,
   });
 
   final String label;
@@ -22,12 +24,18 @@ class SliderRow extends StatelessWidget {
   final double max;
   final String unit;
 
+  /// How many places it can stand at. Any, without it.
+  final int? steps;
+
+  /// The number in other words. They need more room, so they stand above it.
+  final String Function(double)? say;
+
   /// The kit has room for letters up to this much larger than usual.
   static const _fits = 1.15;
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.textScalerOf(context).scale(100) <= 100 * _fits) {
+    if (this.say == null && MediaQuery.textScalerOf(context).scale(100) <= 100 * _fits) {
       return YfSliderRow(
         label: label,
         value: value,
@@ -39,7 +47,7 @@ class SliderRow extends StatelessWidget {
       );
     }
     final p = context.yf;
-    String say(double v) => '${v.round()}$unit';
+    final say = this.say ?? (v) => '${v.round()}$unit';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,6 +71,7 @@ class SliderRow extends StatelessWidget {
               value: value.clamp(min, max),
               min: min,
               max: max,
+              divisions: steps == null ? null : steps! - 1,
               semanticFormatterCallback: say,
               onChanged: onChanged,
               onChangeEnd: onChangeEnd,

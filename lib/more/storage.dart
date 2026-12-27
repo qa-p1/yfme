@@ -182,6 +182,13 @@ class _KeepHere extends ConsumerStatefulWidget {
 class _KeepHereState extends ConsumerState<_KeepHere> {
   static const _mb = 1024 * 1024;
 
+  /// Close together where a photo or a film makes the difference, far apart above.
+  static const _sizes = [10, 25, 50, 100, 250, 500, 1024, 2048, 5120, 10240, 20480];
+  static int _step(int bytes) {
+    final n = _sizes.indexWhere((s) => s * _mb >= bytes);
+    return n < 0 ? _sizes.length - 1 : n;
+  }
+
   /// While the slider is being moved.
   double? _upTo;
 
@@ -189,7 +196,7 @@ class _KeepHereState extends ConsumerState<_KeepHere> {
   Widget build(BuildContext context) {
     final p = context.yf;
     final me = widget.me;
-    final keep = me.keep.copyWith(upTo: _upTo == null ? null : _upTo!.round() * _mb);
+    final keep = me.keep.copyWith(upTo: _upTo == null ? null : _sizes[_upTo!.round()] * _mb);
     final (bold, below) = keepText(keep);
     final needs = widget.all - me.bytes;
     final room = keep.mode == KeepMode.all && widget.all > 0 && needs > widget.free;
@@ -199,7 +206,7 @@ class _KeepHereState extends ConsumerState<_KeepHere> {
       children: [
         YfSegmented(
           values: KeepMode.values,
-          labels: const ['Small things', 'Recent', 'All'],
+          labels: const ['By size', 'Recent', 'All'],
           value: keep.mode,
           onChanged: (m) => ref.run(SetKeep(me.id, me.keep.copyWith(mode: m))),
         ),
@@ -222,13 +229,15 @@ class _KeepHereState extends ConsumerState<_KeepHere> {
           YfCard(
             child: SliderRow(
               label: 'Up to',
-              value: keep.upTo / _mb,
-              min: 10,
-              max: 500,
-              unit: ' MB',
+              value: _upTo ?? _step(keep.upTo).toDouble(),
+              max: _sizes.length - 1,
+              steps: _sizes.length,
+              say: (v) => sizeText(
+                _upTo == null && v == _step(keep.upTo) ? keep.upTo : _sizes[v.round()] * _mb,
+              ),
               onChanged: (v) => setState(() => _upTo = v),
               onChangeEnd: (v) async {
-                await ref.run(SetKeep(me.id, me.keep.copyWith(upTo: v.round() * _mb)));
+                await ref.run(SetKeep(me.id, me.keep.copyWith(upTo: _sizes[v.round()] * _mb)));
                 if (mounted) setState(() => _upTo = null);
               },
             ),

@@ -168,10 +168,10 @@ void main() {
 
     testWidgets('small, recent or all, and how small', (t) async {
       await pumpScreen(t, const StoragePage(), core: core);
-      expect(find.text('Anything up to 50 MB is copied here.'), findsOneWidget);
-      await t.drag(find.byType(Slider), const Offset(60, 0));
+      expect(find.text('Anything up to 5 GB is copied here.'), findsOneWidget);
+      await t.drag(find.byType(Slider), const Offset(160, 0));
       await settle(t);
-      expect(core.now.me.keep.upTo, greaterThan(100 * 1024 * 1024));
+      expect(core.now.me.keep.upTo, greaterThan(5 * 1024 * 1024 * 1024));
       await tapText(t, 'Recent');
       expect(core.now.me.keep.mode, KeepMode.recent);
       await tapText(t, 'All');

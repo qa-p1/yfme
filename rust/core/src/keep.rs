@@ -10,10 +10,13 @@ use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Mutex;
 
-pub const SMALL: u64 = 50 * 1024 * 1024;
+/// A file up to this size comes to every device by itself, until somebody chooses otherwise.
+pub const SMALL: u64 = 5 * 1024 * 1024 * 1024;
+/// These always come. Larger ones leave room on the disk, unless somebody chose to keep all of them.
+const TINY: u64 = 50 * 1024 * 1024;
 /// A copy checked longer ago than this is read again before another device may count on it.
 const FRESH: u64 = 7 * DAY;
-/// What a computer that keeps everything by itself leaves free on its disk.
+/// What a device that keeps things by itself leaves free on its disk.
 pub const RESERVE: u64 = 5 * 1024 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -244,12 +247,14 @@ pub fn wanted(files: &Files, k: &Keep, max: usize) -> Result<Vec<Want>> {
     let mut room = room(files, k)?;
     let rule = policy(k, log.now());
     // Big files come by themselves only as long as the disk has room for them. Small ones always do.
-    let mut spare = if k.by_itself {
+    let careful = k.by_itself || k.mode == "small";
+    let mut spare = if careful {
         crate::files::free_space(&files.dir()).map_or(u64::MAX >> 1, |f| f.saturating_sub(RESERVE))
     } else {
         u64::MAX >> 1
     };
-    let big = spare.max(k.up_to);
+    let sure = if careful { TINY.min(k.up_to) } else { k.up_to };
+    let big = spare.max(sure);
     let sql = format!(
         "SELECT root, size, item, role, tree FROM (
            SELECT r.root AS root, r.size AS size, r.item AS item, r.role AS role, r.tree AS tree, t.at AS at, '' AS p
@@ -262,7 +267,7 @@ pub fn wanted(files: &Files, k: &Keep, max: usize) -> Result<Vec<Want>> {
          ORDER BY at DESC, item, p LIMIT ?2"
     );
     for r in rows(log, &sql, params![log.me, max as i64])? {
-        if r.size <= room && (r.size <= spare || r.size <= k.up_to) {
+        if r.size <= room && (r.size <= spare || r.size <= sure) {
             room -= r.size;
             spare = spare.saturating_sub(r.size);
             push(&mut out, r, false, false)?;

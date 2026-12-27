@@ -524,7 +524,7 @@ impl Mover {
         {
             return Some("battery");
         }
-        let big = self.settings.get(log, "big_from").as_u64().unwrap_or(keep::SMALL);
+        let big = self.settings.get(log, "big_from").as_u64().unwrap_or(RELAY_UP_TO);
         if !a.wifi && m.want.size > big && self.settings.on(log, "big_on_wifi") && !m.want.anyway {
             return Some("wifi");
         }
