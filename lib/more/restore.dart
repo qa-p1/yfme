@@ -38,8 +38,17 @@ class _RestorePageState extends ConsumerState<RestorePage> {
   /// The folder is this phone's own, where its copy lies.
   bool _here = false;
 
+  /// From now on yfme saves into it, as an iPhone does it: the files are in yfme as well.
+  bool _stays = false;
+
   /// This phone has a chat from before, and yfme may not read it yet.
   bool _hidden = false;
+
+  /// Whether this is the device that wrote it, where only the person knows. A phone mostly is.
+  late bool _same = !ref.read(coreProvider).now.me.computer;
+
+  /// The name of the folder it lies in, where an iPhone wants the person to point at it.
+  String? _knew;
 
   /// What the backup holds, once it opened.
   Map<String, Object?>? _holds;
@@ -57,7 +66,10 @@ class _RestorePageState extends ConsumerState<RestorePage> {
   Future<void> _lookHere() async {
     final outside = ref.read(outsideProvider);
     final found = await outside.found();
-    if (found.isEmpty || !mounted) return;
+    final knew = await outside.remembered();
+    if (!mounted) return;
+    if (knew != null) setState(() => (_hidden = true, _knew = knew));
+    if (found.isEmpty) return;
     final core = ref.read(coreProvider);
     var hidden = false;
     (int, String)? best;
@@ -74,7 +86,9 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     }
     if (!mounted || _folder != null) return;
     if (best == null) return setState(() => _hidden = hidden);
-    setState(() => (_folder = best!.$2, _here = true, _hidden = false));
+    setState(
+      () => (_folder = best!.$2, _here = !outside.picks, _stays = outside.picks, _hidden = false),
+    );
     await _openWithout();
   }
 
@@ -82,7 +96,10 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     final at = await askOutside(
       context,
       ref,
-      why: 'yfme reads your chat from the folder Documents.',
+      why: ref.read(outsideProvider).picks
+          ? 'yfme was installed again, so the iPhone asks once more. Your chat is in the folder “$_knew”. Go there if it is not '
+                'open already, and tap Open.'
+          : 'yfme reads your chat from the folder Documents.',
     );
     if (at == null || !mounted) return;
     await _lookHere();
@@ -107,6 +124,9 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     }
   }
 
+  /// What lies in this phone's own folder was written by this phone.
+  bool get _asks => _holds?['same'] == 'ask' && !_here;
+
   static String _says(AppFailure f) => switch (f.code) {
     'not_found' => 'There is no yfme backup in this folder. Pick the one that holds “yfme-backup”.',
     _ => f.text,
@@ -127,8 +147,19 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     final to = await pickFolder(context, ref, 'yfme reads your backup from the folder you pick.');
     if (to == null || !mounted) return;
     final own = await outside.found();
+    // On an iPhone the chat is saved from then on where it came from. A disk that is unplugged later is no place for that.
+    final copy = object((await ref.read(coreProvider).ask(const Ask('backup')))['copy']);
+    final stays = outside.picks && !yes(copy['on']) && await outside.adopt(to);
     if (!mounted) return;
-    setState(() => (_folder = to, _here = own.contains(to), _holds = null, _problem = null));
+    setState(
+      () => (
+        _folder = to,
+        _here = !outside.picks && own.contains(to),
+        _stays = stays,
+        _holds = null,
+        _problem = null,
+      ),
+    );
     await _openWithout();
   }
 
@@ -208,17 +239,19 @@ class _RestorePageState extends ConsumerState<RestorePage> {
               child: ButtonRow(
                 icon: Ph.clockCounterClockwise,
                 title: 'A chat from before is on this phone',
-                detail: 'Android wants to know first whether yfme may read it',
+                detail: _knew == null
+                    ? 'Android wants to know first whether yfme may read it'
+                    : 'In the folder “$_knew”. The iPhone wants you to point at it once',
                 button: YfQuietButton(label: 'Open', expand: false, onTap: _allow),
               ),
             ),
           YfCard(
             child: ButtonRow(
-              icon: _here ? Ph.folderOpen : Ph.hardDrive,
-              title: folder == null ? 'The disk with your backup' : '“${folderName(folder)}”',
+              icon: _here || _stays ? Ph.folderOpen : Ph.hardDrive,
+              title: folder == null ? 'The folder with your backup' : '“${folderName(folder)}”',
               detail: folder == null
-                  ? 'Connect it, then pick the folder'
-                  : _here
+                  ? 'On this device, or on a disk'
+                  : _here || _stays
                   ? 'On this phone, from before'
                   : 'The folder with your backup',
               button: YfQuietButton(
@@ -233,9 +266,21 @@ class _RestorePageState extends ConsumerState<RestorePage> {
             _Holds(
               holds: _holds!,
               more: ref.now((s) => s.setUp),
+              me: ref.now((s) => s.me),
+              same: _asks ? _same : null,
+              onSame: (v) => setState(() => _same = v),
               onGo: () => ref
                   .read(_work.notifier)
-                  .start(RestoreBackup(folder!, password: _p, words: _w, here: _here)),
+                  .start(
+                    RestoreBackup(
+                      folder!,
+                      password: _p,
+                      words: _w,
+                      here: _here,
+                      stays: _stays,
+                      same: _asks ? _same : null,
+                    ),
+                  ),
             ),
         ],
       ],
@@ -295,8 +340,20 @@ class _RestorePageState extends ConsumerState<RestorePage> {
 
 /// What is on the disk, and the button that brings it back.
 class _Holds extends StatelessWidget {
-  const _Holds({required this.holds, required this.more, required this.onGo});
+  const _Holds({
+    required this.holds,
+    required this.more,
+    required this.me,
+    required this.same,
+    required this.onSame,
+    required this.onGo,
+  });
   final Map<String, Object?> holds;
+  final Device me;
+
+  /// Whether this is the device it is from. Null where nobody has to be asked.
+  final bool? same;
+  final ValueChanged<bool> onSame;
 
   /// There is a chat on this device already.
   final bool more;
@@ -328,6 +385,21 @@ class _Holds extends StatelessWidget {
             ].join(' '),
             style: YfType.body.copyWith(color: p.inkSoft),
           ),
+          if (same case final yes?) ...[
+            Text('Is this “${str(holds['device'])}”?', style: YfType.strong.copyWith(color: p.ink)),
+            YfSegmented(
+              values: const [true, false],
+              labels: const ['Yes, the same', 'No, another one'],
+              value: yes,
+              onChanged: onSame,
+            ),
+            Text(
+              yes
+                  ? 'It keeps its name, and your other devices know it. Also for a new ${thisIs(me)} in place of the old one.'
+                  : 'Both are on the list then. Pair this one with your other devices after it.',
+              style: YfType.body.copyWith(color: p.inkSoft),
+            ),
+          ],
           if (!fits)
             Text(
               'Only ${sizeText(free)} are free here. Make room for ${sizeText(bytes)} first.',
@@ -400,6 +472,12 @@ class _Back extends ConsumerWidget {
                 '${sayCount(whole(result['things']), 'thing')} are back',
                 style: YfType.heading.copyWith(color: p.ink),
               ),
+              if (yes(result['same']))
+                Text(
+                  'This is the same device as before, with its name and your settings. Your other devices know it, and '
+                  'nothing has to be paired again.',
+                  style: YfType.body.copyWith(color: p.inkSoft),
+                ),
               Text(
                 bad == 0
                     ? 'Each file was checked.'

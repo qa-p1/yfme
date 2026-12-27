@@ -41,6 +41,12 @@ abstract interface class Outside {
   /// Folders with a chat of an earlier yfme, by their names alone: they may not be readable yet.
   Future<List<String>> found();
 
+  /// The name of the folder an iPhone had before yfme was installed again, when it wants the person to point at it once more.
+  Future<String?> remembered();
+
+  /// The copy goes on in this folder, which was picked for bringing a chat back. False when it lies on another disk.
+  Future<bool> adopt(String folder);
+
   /// Lets go of a picked folder.
   Future<void> forget();
 
@@ -82,9 +88,21 @@ class SystemOutside implements Outside {
 
   @override
   Future<List<String>> found() async {
-    final a = picks ? null : await at();
-    return a == null ? const [] : chatsIn(path.dirname(a.folder));
+    final a = await at();
+    if (a == null) return const [];
+    // An iPhone's folder may hold it, or one that yfme made in it. The core looks which.
+    return picks ? [a.folder] : chatsIn(path.dirname(a.folder));
   }
+
+  @override
+  Future<String?> remembered() async {
+    if (!picks) return null;
+    final a = await _phone.outside('at');
+    return yes(a?['gone']) ? str(a?['name']) : null;
+  }
+
+  @override
+  Future<bool> adopt(String folder) async => picks && await _phone.adopt(folder);
 
   @override
   Future<void> forget() async {
@@ -173,7 +191,13 @@ class CopyOutside {
     final at = await _outside.at();
     if (at == null || !at.writes) return;
     final a = await _core.run(
-      CopyOn(at.folder, files: at.files, sees: at.sees, beside: !_outside.picks),
+      CopyOn(
+        at.folder,
+        files: at.files,
+        sees: at.sees,
+        beside: !_outside.picks,
+        inside: _outside.picks,
+      ),
     );
     if (yes(a['other']) && !on && !yes(_core.now.settings['old_chat_said'])) {
       await _core.run(const Setting('old_chat_said', true));

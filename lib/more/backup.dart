@@ -20,7 +20,8 @@ import 'take_out.dart';
 class BackupPage extends ConsumerStatefulWidget {
   const BackupPage({super.key, this.tab});
 
-  /// `backup`, `in` (or `bring`), `out`, or `restore` for bringing a backup back.
+  /// `backup`, `in` (or `bring`), `out`, `restore` for bringing a backup back, or `disk` for the one with a password, which a phone
+  /// has on a page of its own.
   final String? tab;
 
   @override
@@ -41,6 +42,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   @override
   Widget build(BuildContext context) {
     if (_restore) return const RestorePage();
+    if (widget.tab == 'disk') {
+      return const YfPage(title: 'Backup on a disk', children: [_BackupTab(disk: true)]);
+    }
     return YfPage(
       title: 'Your stuff',
       children: [
@@ -60,9 +64,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   }
 }
 
-/// `Blue disk` for `/media/Blue disk`.
-String folderName(String path) =>
-    path.split(RegExp(r'[/\\]')).where((x) => x.isNotEmpty).lastOrNull ?? path;
+String folderName(String path) => sayFolder(path);
 
 /// Asks for a folder and says before that why Android wants a right for it. Null when nothing was picked.
 Future<String?> pickFolder(BuildContext context, WidgetRef ref, String why) async {
@@ -96,7 +98,10 @@ final _copiedProvider = StreamProvider.autoDispose<CoreEvent>(
 );
 
 class _BackupTab extends ConsumerWidget {
-  const _BackupTab();
+  const _BackupTab({this.disk = false});
+
+  /// Only the one on a disk.
+  final bool disk;
 
   static const _ask = Ask('backup');
 
@@ -134,53 +139,72 @@ class _BackupTab extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: YfSpace.blocks,
       children: [
-        if (OldDevices.of(ref).isNotEmpty) const OldDevices(),
-        if (ref.watch(outsideProvider).can)
+        if (!disk && OldDevices.of(ref).isNotEmpty) const OldDevices(),
+        if (!disk && ref.watch(outsideProvider).can) ...[
           PhoneCopyCard(
             copy: object(a['copy']),
             onChanged: () => ref.invalidate(askProvider(_ask)),
           ),
-        if (folder.isEmpty) const _First() else _Last(answer: a, running: running),
-        if (folder.isNotEmpty)
+          const OtherDevicesCard(),
           YfCard.rows([
-            YfSwitchRow(
-              icon: Ph.calendarDots,
-              title: 'Every night',
-              detail: 'When the disk is there',
-              value: yes(a['nightly']),
-              onChanged: (v) async {
-                await ref.run(BackupSet(nightly: v));
-                ref.invalidate(askProvider(_ask));
-              },
+            YfRow(
+              icon: Ph.clockCounterClockwise,
+              title: 'Bring a backup back',
+              detail: 'From this phone, or from a disk',
+              onTap: () => context.push('/backup?tab=restore').ignore(),
             ),
             YfRow(
-              icon: Ph.key,
-              title: 'Your recovery words',
-              detail: words.isEmpty
-                  ? 'The ones you wrote down when it was new'
-                  : yes(a['written'])
-                  ? 'You wrote them down'
-                  : 'Write them down once',
-              onTap: words.isEmpty ? null : () => showWords(context, words),
+              icon: Ph.hardDrive,
+              title: 'Backup on a disk',
+              detail: folder.isEmpty
+                  ? 'One more, with a password. Only if you want it'
+                  : '“${folderName(folder)}”, with a password',
+              onTap: () => context.push('/backup?tab=disk').ignore(),
             ),
           ], gap: 6),
-        Text(
-          'Lost every device? The disk and your words bring it all back.',
-          style: YfType.caption.copyWith(color: context.yf.inkSoft),
-        ),
-        if (folder.isNotEmpty && running == null)
-          YfQuietButton(
-            label: 'Use another disk',
-            icon: Ph.hardDrive,
-            onPage: true,
-            onTap: () => startBackup(context, ref),
+        ] else ...[
+          if (folder.isEmpty) const _First() else _Last(answer: a, running: running),
+          if (folder.isNotEmpty)
+            YfCard.rows([
+              YfSwitchRow(
+                icon: Ph.calendarDots,
+                title: 'Every night',
+                detail: 'When the disk is there',
+                value: yes(a['nightly']),
+                onChanged: (v) async {
+                  await ref.run(BackupSet(nightly: v));
+                  ref.invalidate(askProvider(_ask));
+                },
+              ),
+              YfRow(
+                icon: Ph.key,
+                title: 'Your recovery words',
+                detail: words.isEmpty
+                    ? 'The ones you wrote down when it was new'
+                    : yes(a['written'])
+                    ? 'You wrote them down'
+                    : 'Write them down once',
+                onTap: words.isEmpty ? null : () => showWords(context, words),
+              ),
+            ], gap: 6),
+          Text(
+            'Lost every device? The disk and your words bring it all back.',
+            style: YfType.caption.copyWith(color: context.yf.inkSoft),
           ),
-        YfQuietButton(
-          label: 'Bring a backup back',
-          icon: Ph.clockCounterClockwise,
-          onPage: true,
-          onTap: () => context.push('/backup?tab=restore'),
-        ),
+          if (folder.isNotEmpty && running == null)
+            YfQuietButton(
+              label: 'Use another disk',
+              icon: Ph.hardDrive,
+              onPage: true,
+              onTap: () => startBackup(context, ref),
+            ),
+          YfQuietButton(
+            label: 'Bring a backup back',
+            icon: Ph.clockCounterClockwise,
+            onPage: true,
+            onTap: () => context.push('/backup?tab=restore'),
+          ),
+        ],
       ],
     );
   }

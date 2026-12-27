@@ -30,8 +30,9 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
   }
 
   Future<void> _look() async {
-    final found = await ref.read(outsideProvider).found();
-    if (mounted && found.isNotEmpty) setState(() => _before = true);
+    final outside = ref.read(outsideProvider);
+    final before = (await outside.found()).isNotEmpty || await outside.remembered() != null;
+    if (mounted && before) setState(() => _before = true);
   }
 
   Future<void> _start() async {

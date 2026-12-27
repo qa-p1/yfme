@@ -8,6 +8,7 @@ import 'package:yfme/chat/backup_note.dart';
 import 'package:yfme/chat/welcome.dart';
 import 'package:yfme/core/core_api.dart';
 import 'package:yfme/more/backup.dart';
+import 'package:yfme/more/phone_copy.dart';
 import 'package:yfme/system/background.dart';
 import 'package:yfme/system/outside.dart';
 
@@ -131,6 +132,25 @@ void main() {
     expect(chatsIn(path.join(d.path, 'nowhere')), isEmpty);
   });
 
+  test('a folder has the name that a person sees', () {
+    for (final (path, name) in [
+      ('/storage/emulated/0/Documents/yfme', 'Documents/yfme'),
+      (
+        '/private/var/mobile/Containers/Shared/AppGroup/1A/File Provider Storage/yfme',
+        'On My iPhone/yfme',
+      ),
+      ('/private/var/mobile/Containers/Shared/AppGroup/1A/File Provider Storage', 'On My iPhone'),
+      ('/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/a/yfme', 'a/yfme'),
+      (
+        '/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/yfme',
+        'iCloud Drive/yfme',
+      ),
+      ('', ''),
+    ]) {
+      expect(outsideName(path), name);
+    }
+  });
+
   test('what the phone said becomes a place', () {
     final a = placeOf({'folder': '/s/Documents', 'sees': false, 'writes': true}, android: true)!;
     expect((a.folder, a.sees, a.writes, a.files), ('/s/Documents/yfme', false, true, true));
@@ -143,11 +163,12 @@ void main() {
     testWidgets('turns it on without a question where yfme may write', (t) async {
       await open(t);
       expect(find.textContaining('Off. When you delete yfme'), findsOneWidget);
-      await t.tap(find.text('A copy that stays on this phone'));
+      await t.tap(find.text('Backup on this phone'));
       await settle(t);
       expect(outside.asked, 0);
       expect(core.last<CopyOn>().folder, _in);
-      expect(find.textContaining('In “Documents/yfme”'), findsOneWidget);
+      expect(find.textContaining('On, after every change, in “Documents/yfme”'), findsOneWidget);
+      expect(find.textContaining('Saved '), findsOneWidget);
     });
 
     testWidgets('asks an older Android first, and says why', (t) async {
@@ -155,7 +176,7 @@ void main() {
         ..place = const OutsidePlace(_in, sees: false, writes: false, files: true)
         ..after = const OutsidePlace(_in, files: true);
       await open(t);
-      await t.tap(find.text('A copy that stays on this phone'));
+      await t.tap(find.text('Backup on this phone'));
       await settle(t);
       expect(find.text('Android asks first'), findsOneWidget);
       await t.tap(find.text('Go on'));
@@ -164,7 +185,23 @@ void main() {
       expect(core.last<CopyOn>().sees, isTrue);
     });
 
-    testWidgets('an iPhone picks a folder, and another chat in it is not touched', (t) async {
+    testWidgets('an iPhone picks a folder, and the switch says that it is saved', (t) async {
+      outside
+        ..picks = true
+        ..place = null
+        ..after = const OutsidePlace('/f/yfme');
+      await open(t);
+      await t.tap(find.text('Backup on this phone'));
+      await settle(t);
+      await t.tap(find.text('Go on'));
+      await settle(t);
+      final on = core.last<CopyOn>();
+      expect((on.folder, on.files, on.beside, on.inside), ('/f/yfme', false, false, true));
+      expect(t.widget<YfSwitchRow>(find.byType(YfSwitchRow)).value, isTrue);
+      expect(find.textContaining('in “f/yfme”'), findsOneWidget);
+    });
+
+    testWidgets('a chat from before in that folder is not touched, and can come back', (t) async {
       outside
         ..picks = true
         ..place = null
@@ -173,31 +210,56 @@ void main() {
         '/f/yfme': {'at': 1},
       };
       await open(t);
-      await t.tap(find.text('A copy that stays on this phone'));
+      await t.tap(find.text('Backup on this phone'));
       await settle(t);
       await t.tap(find.text('Go on'));
       await settle(t);
       expect(core.story.copy['on'], isFalse);
-      expect(outside.forgot, 1);
-      expect(find.textContaining('Another chat of yours is in that folder'), findsOneWidget);
-      await t.pump(const Duration(seconds: 10));
-      core.story.before = {};
-      await t.tap(find.text('A copy that stays on this phone'));
+      expect(find.text('Your chat from before is in there'), findsOneWidget);
+      await t.tap(find.text('Bring it back'));
       await settle(t);
-      await t.tap(find.text('Go on'));
+      expect(find.text('/backup?tab=restore'), findsOneWidget);
+    });
+
+    testWidgets('saves at once when it is told to, and says so', (t) async {
+      core.story.copy = {'on': true, 'off': false, 'folder': _in, 'at': 1, 'things': 3, 'bytes': 5};
+      await open(t);
+      expect(find.textContaining('3 things'), findsOneWidget);
+      await t.tap(find.text('Back up'));
       await settle(t);
-      expect(core.story.copy['folder'], '/f/yfme');
+      expect(core.last<CopyNow>().again, isTrue);
+      expect(find.textContaining('Saved today, '), findsOneWidget);
+    });
+
+    testWidgets('says what the other devices have, and where the one on a disk is', (t) async {
+      await open(t);
+      expect(find.text('Desk PC'), findsOneWidget);
+      expect(find.textContaining('Has '), findsWidgets);
+      expect(find.text('Add a computer'), findsNothing);
+      await t.tap(find.text('Backup on a disk'));
+      await settle(t);
+      expect(find.text('/backup?tab=disk'), findsOneWidget);
+      core.become((s) => s.copyWith(devices: const []));
+      await open(t);
+      expect(find.text('Add a computer'), findsOneWidget);
+    });
+
+    testWidgets('the one on a disk has its own page', (t) async {
+      await open(t, tab: 'disk');
+      expect(find.text('Backup on a disk'), findsOneWidget);
+      expect(find.text('Back up now'), findsOneWidget);
+      expect(find.text('Backup on this phone'), findsNothing);
     });
 
     testWidgets('takes it away only after a question', (t) async {
       core.story.copy = {'on': true, 'off': false, 'folder': _in, 'at': 1, 'bytes': 5};
       await open(t);
-      await t.tap(find.text('A copy that stays on this phone'));
+      await t.tap(find.text('Backup on this phone'));
       await settle(t);
       await t.tap(find.text('Keep it'));
       await settle(t);
       expect(core.told.whereType<CopyOff>(), isEmpty);
-      await t.tap(find.text('A copy that stays on this phone'));
+      await t.tap(find.text('Backup on this phone'));
       await settle(t);
       await t.tap(find.text('Take it away'));
       await settle(t);
@@ -236,7 +298,7 @@ void main() {
     testWidgets('a computer does not show it', (t) async {
       outside.can = false;
       await open(t);
-      expect(find.text('A copy that stays on this phone'), findsNothing);
+      expect(find.text('Backup on this phone'), findsNothing);
     });
   });
 
@@ -274,6 +336,59 @@ void main() {
       await t.tap(find.text('Open'));
       await settle(t);
       core.story.before = {_in: old};
+      await t.tap(find.text('Go on'));
+      await settle(t);
+      expect(find.text('Bring it all back'), findsOneWidget);
+    });
+
+    testWidgets('an iPhone finds it by itself, and saves there again', (t) async {
+      outside
+        ..picks = true
+        ..chats = const ['/f/yfme'];
+      core.story.before = {'/f/yfme': old};
+      await open(t, tab: 'restore');
+      await settle(t);
+      await t.tap(find.text('Bring it all back'));
+      await settle(t);
+      final r = core.last<RestoreBackup>();
+      expect((r.folder, r.here, r.stays), ('/f/yfme', false, true));
+      expect(find.textContaining('This is the same device as before'), findsOneWidget);
+      expect(core.story.copy['on'], isTrue);
+    });
+
+    testWidgets('a new phone is asked whether it takes the place of the old one', (t) async {
+      outside
+        ..picks = true
+        ..chats = const ['/f/yfme'];
+      core.story.before = {
+        '/f/yfme': {...old, 'same': 'ask'},
+      };
+      await open(t, tab: 'restore');
+      await settle(t);
+      expect(find.text('Is this “Phone”?'), findsOneWidget);
+      await t.tap(find.text('No, another one'));
+      await settle(t);
+      expect(find.textContaining('Both are on the list then'), findsOneWidget);
+      await t.tap(find.text('Bring it all back'));
+      await settle(t);
+      expect(core.last<RestoreBackup>().same, isFalse);
+      expect(find.textContaining('This is the same device as before'), findsNothing);
+    });
+
+    testWidgets('an iPhone that asks again says which folder it was', (t) async {
+      outside
+        ..picks = true
+        ..place = null
+        ..knew = 'yfme'
+        ..after = const OutsidePlace('/f/yfme');
+      core.story.before = {'/f/yfme': old};
+      await open(t, tab: 'restore');
+      await settle(t);
+      expect(find.textContaining('In the folder “yfme”'), findsOneWidget);
+      await t.tap(find.text('Open'));
+      await settle(t);
+      expect(find.textContaining('so the iPhone asks once more'), findsOneWidget);
+      outside.chats = const ['/f/yfme'];
       await t.tap(find.text('Go on'));
       await settle(t);
       expect(find.text('Bring it all back'), findsOneWidget);

@@ -1,5 +1,6 @@
 import Flutter
 import AVFoundation
+import Security
 import UIKit
 import UniformTypeIdentifiers
 
@@ -95,6 +96,7 @@ final class Phone: NSObject {
             switch a["what"] as? String {
             case "pick": Outside.shared.pick(copy: true, result)
             case "folder": Outside.shared.pick(copy: false, result)
+            case "adopt": Outside.shared.adopt(a["folder"] as? String ?? "", result)
             case "enter": Outside.shared.enterAll { result($0) }
             case "forget":
                 Outside.shared.forget()
@@ -182,10 +184,12 @@ final class Outside: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationC
     /// Its path, once the iPhone let yfme in again. Nil when none was picked, or when it is gone.
     func at() -> [String: Any]? {
         if let open { return ["folder": open.path] }
-        guard let kept = UserDefaults.standard.data(forKey: Self.key) else { return nil }
-        guard let (url, old) = Self.enter(kept) else { return ["gone": true] }
+        // yfme was deleted and installed again: what it kept inside is gone, and what lies in the iPhone's safe is not.
+        let safe = Safe.read()
+        guard let kept = UserDefaults.standard.data(forKey: Self.key) ?? safe?.bookmark else { return nil }
+        guard let (url, old) = Self.enter(kept) else { return ["gone": true, "name": safe?.name ?? ""] }
         open = url
-        if old { keep(url) }
+        if old || UserDefaults.standard.data(forKey: Self.key) == nil { keep(url) }
         return ["folder": url.path]
     }
 
@@ -223,6 +227,8 @@ final class Outside: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationC
         forCopy = copy
         let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
         p.delegate = self
+        // Right where it was, so that "Open" is all there is to tap.
+        if let kept = UserDefaults.standard.data(forKey: Self.key) ?? Safe.read()?.bookmark { p.directoryURL = Self.place(kept) }
         picker = p
         top.present(p, animated: true)
         p.presentationController?.delegate = self
@@ -230,6 +236,7 @@ final class Outside: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationC
 
     func forget() {
         UserDefaults.standard.removeObject(forKey: Self.key)
+        Safe.forget()
         open?.stopAccessingSecurityScopedResource()
         open = nil
     }
@@ -264,6 +271,26 @@ final class Outside: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationC
     private func keep(_ url: URL) {
         guard let b = try? url.bookmarkData() else { return }
         UserDefaults.standard.set(b, forKey: Self.key)
+        Safe.keep(Safe.Folder(bookmark: b, name: url.lastPathComponent))
+    }
+
+    /// The folder that a chat was brought back from is where it is saved from now on. Not one on a disk that is unplugged later.
+    func adopt(_ path: String, _ result: @escaping FlutterResult) {
+        if open?.path == path { return result(true) }
+        line.async {
+            let url = self.inside[path]
+            DispatchQueue.main.async {
+                guard let url, !path.contains("/LiveFiles/") else { return result(false) }
+                self.open = url
+                self.keep(url)
+                result(true)
+            }
+        }
+    }
+
+    private static func place(_ kept: Data) -> URL? {
+        var old = false
+        return try? URL(resolvingBookmarkData: kept, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &old)
     }
 
     private static var bookmarks: [String: Data] {
@@ -289,6 +316,40 @@ final class Outside: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationC
         while let next = at?.presentedViewController, !next.isBeingDismissed { at = next }
         return at
     }
+}
+
+/// The iPhone's safe keeps what an app put in it when the app is deleted. In it lies which folder the chat is saved in, and nothing
+/// of the chat.
+enum Safe {
+    struct Folder: Codable {
+        let bookmark: Data
+        let name: String
+    }
+
+    private static let place: [CFString: Any] = [
+        kSecClass: kSecClassGenericPassword,
+        kSecAttrService: "yfme folder",
+        kSecAttrAccount: "copy",
+    ]
+
+    static func read() -> Folder? {
+        var q = place
+        q[kSecReturnData] = true
+        var got: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &got) == errSecSuccess, let d = got as? Data else { return nil }
+        return try? PropertyListDecoder().decode(Folder.self, from: d)
+    }
+
+    static func keep(_ f: Folder) {
+        guard let d = try? PropertyListEncoder().encode(f) else { return }
+        SecItemDelete(place as CFDictionary)
+        var q = place
+        q[kSecValueData] = d
+        q[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
+    }
+
+    static func forget() { SecItemDelete(place as CFDictionary) }
 }
 
 /// The page that picks files works for the app whose name it is told, and that name must be the one yfme was signed with. When

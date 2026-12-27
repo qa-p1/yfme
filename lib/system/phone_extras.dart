@@ -271,6 +271,10 @@ class PhoneChannel implements PhoneExtras {
     return folder.isEmpty ? null : folder;
   }
 
+  /// The folder that was picked for something else is the one for the copy from now on.
+  Future<bool> adopt(String folder) async =>
+      await _ask<bool>('outside', {'what': 'adopt', 'folder': folder}) ?? false;
+
   /// Lets yfme into the picked folders again. Those that have another path since then: before and now.
   Future<Map<String, String>> enterFolders() async => {
     for (final MapEntry(:key, :value) in (await outside('enter') ?? const {}).entries)

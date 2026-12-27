@@ -98,13 +98,22 @@ const monthNames = [
 
 String _two(int n) => '$n'.padLeft(2, '0');
 
-/// The last backup and where it is, from what the core says about it: `Last night, to “Blue disk”`.
+/// How a phone's own backup, or the last one on a disk, stands, from what the core says about them.
 String sayBackup(Map<String, Object?>? backup, Steps? running) {
   if (running != null) return 'Backing up, ${sayPart(running.part)}';
-  final at = momentOr(backup?['at']);
-  if (at == null) return 'None yet';
-  final folder = str(backup?['folder']);
-  final name = folder.split(RegExp(r'[/\\]')).where((x) => x.isNotEmpty).lastOrNull ?? folder;
-  final ago = sayAgo(at);
-  return '${ago[0].toUpperCase()}${ago.substring(1)}, to “$name”';
+  String saved(Object? ms, Object? folder) {
+    final ago = sayAgo(momentOr(ms)!);
+    return '${ago[0].toUpperCase()}${ago.substring(1)}, to “${sayFolder(str(folder))}”';
+  }
+
+  final copy = object(backup?['copy']);
+  if (yes(copy['on'])) {
+    if (copy['problem'] != null) return 'It does not go on. Tap to see why';
+    return copy['at'] == null ? 'Your chat is being saved' : saved(copy['at'], copy['folder']);
+  }
+  return backup?['at'] == null ? 'None yet' : saved(backup?['at'], backup?['folder']);
 }
+
+/// `Blue disk` for `/media/Blue disk`.
+String sayFolder(String path) =>
+    path.split(RegExp(r'[/\\]')).where((x) => x.isNotEmpty).lastOrNull ?? path;
