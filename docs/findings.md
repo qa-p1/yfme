@@ -124,3 +124,9 @@ the spec's platform lists.
   missing, and was not tried on a phone.
 - 2026-12-27, widgets, the share sheet and the keyboard cannot work inside LiveContainer. It runs an app without installing it, and iOS only knows the extensions of apps that
   are installed. Nothing in yfme can change that.
+- 2026-12-27, a phone where yfme was deleted and installed again was one more device, and had to be paired again. Its id cannot be used a second time, because changes are
+  numbered per device. It signs its place over to the new id now: "The same phone after a new install" in `docs/architecture.md`.
+- 2026-12-27, there were two backups on a phone, one with a switch and one with a password, side by side. Who made the second saw the switch of the first stay off. The
+  one with a password has a page of its own now, and the switch is the backup.
+- 2026-12-27, whether an iPhone lets yfme into the folder again after a new install with the bookmark from its safe is not known. Where it does not, yfme asks for the
+  folder and opens Files at that place.

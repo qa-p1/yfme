@@ -11,7 +11,9 @@ What changed in each version of yfme, newest first.
 - yfme says from the first day when there is only one copy of your chat.
 - Tap the microphone and say what to do: "save my current location as home", "start a scan", "set a reminder". Hold it to record a voice note.
 - Timers, birthdays, a diary, spending, secrets, shop cards for the till, and where the car stands, under the plus.
-- **The microphone understands fast, casual and mumbled speech.** It uses a much better model for speech now, a download of 697 MB, once. Until that is there, the small one goes on.
+- **Install yfme again, and the phone is the same phone.** It keeps its name and settings, your other devices know it, and nothing has to be paired again. Before, it was one more device.
+- **One backup on the phone.** A switch says that it is on, when your chat was saved and where. No password, and after a new install it goes on by itself. The one on a disk with a password has its own page.
+- **The microphone understands fast, casual and mumbled speech** with the large model (641 MB). The small one (57 MB) is there too. You pick one the first time, and can change it in Settings.
 - "An alarm for 2 hours" rings in 2 hours, not at 2. The same for reminders, timers and everything else with a time.
 - Voice notes play right after they were recorded, also those that did not play before.
 - An iPhone can back up to a folder you pick, and still reach it after a restart.

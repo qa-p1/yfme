@@ -441,9 +441,13 @@ Look at: `tool/measure.dart`, `docs/progress/Z2.md`.
 5. The same once more, and keep the data when Android asks. The chat is there at once. The devices of before are asked about, and pairing works.
 6. Update from 1.0.0 with several GB in the chat. The files move to `Documents/yfme` while yfme is used. Close it in the middle: it goes on at the next start.
 7. **Android 7 to 10:** the chat says that there is one copy. Tap it, turn on "A copy that stays on this phone", allow the storage, then steps 3 and 4.
-8. **iPhone:** under Backup turn it on, make a folder "yfme" under On My iPhone and pick it. Drop something, start the phone again, drop something more. Backup
-   shows the new time. Delete yfme, install it, "I use yfme on another device", "Bring a backup back", pick the folder. Turn the copy on again with the same folder.
-9. Delete `Documents/yfme` by hand while yfme is closed. yfme opens, says that the copy does not go on, and "Set it up again" helps. What only lay there is gone
+8. **iPhone:** under Backup turn it on, make a folder "yfme" under On My iPhone and pick it. The switch is on and says when it was saved. Drop something,
+   start the phone again, drop something more. Backup shows the new time.
+9. Pair a computer, rename the phone, then delete yfme and install it again. The welcome shows "Bring your chat back". Tap it. Write down whether the
+   chat is there at once, or whether the iPhone asks for the folder again, and whether Files opens right at it. No password is asked for.
+10. After that: the phone has the name from before, the computer shows one phone and not two, a note arrives there without pairing, and the switch
+    under Backup is on without having been touched. The same on Android.
+11. Delete `Documents/yfme` by hand while yfme is closed. yfme opens, says that the copy does not go on, and "Set it up again" helps. What only lay there is gone
    and is shown as not here.
 
 ### 53. Folders on an iPhone

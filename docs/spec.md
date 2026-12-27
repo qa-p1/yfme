@@ -132,7 +132,8 @@ the search bar, chips for each kind, the chat, the drop box.
   examples. It ends by itself when nobody speaks any more, or with a second tap; the cross forgets it.
   While it listens, the line above the box shows the words and what will come of them. What is no command comes into the box as text. What is
   missing is asked for, and when nothing came of a command its words stand in the box. The sound is understood on this device and not kept; only
-  when it could not be read, it is kept as a voice note. The first tap offers the 697 MB download that this needs, or to record a voice note.
+  when it could not be read, it is kept as a voice note. The first tap offers the download that this needs, a small model (57 MB) or a large one
+  that understands mumbling and noise (641 MB more), or to record a voice note. Settings has the same choice.
   "Undo" removes the newest thing from this device, says which, and can bring it back.
 - On a phone the keyboard goes away with a tap beside what is written, with scrolling, and when another page opens. This
   holds on every page.
@@ -256,7 +257,8 @@ only, pause under 20% battery.
 **Devices.** Each device, its state, when it was last seen, what it keeps. "Away from home" switches connections
 outside the local network on or off, with the field for your own relay behind it. Add a device opens Pair.
 
-**Device.** Open something on it, ring it, what goes there, make it the Home device, the space it may use, rename.
+**Device.** Open something on it, ring it, what goes there, make it the Home device, the space it may use, rename. "It is this phone, from
+before" makes one of two that are the same phone.
 "Lost it? Remove": the device is out at once, cannot open anything new, and wipes yfme when it next connects.
 
 **Pair.** Three tabs: Scan, Show my code, Type code. Found nearby lists devices on the network that show their
@@ -290,15 +292,23 @@ downloads before it does.
 **Sites.** Signing in happens on the site itself. The sign-in stays on this device. yfme never asks for a
 password in a page of its own. The video saver's date, and Check.
 
-**Backup.** Three tabs. On a phone, first the copy that stays: Android deletes everything of an app with the app, and so does an iPhone,
-so yfme keeps the chat in a folder outside of it, by itself, a few seconds after each change. On Android that is `Documents/yfme`,
-where the files lie once, as they are, with the chat next to them. On an iPhone it is a folder the person picks in Files, and the files are
-copied there. It has no password, and the page says so. A new yfme finds that folder on Android and offers "Bring your chat back"; on an
-iPhone the person picks it again. A chat that was begun meanwhile is put together with it, and nothing is written over. When the
-app is deleted, Android 10 and later may also ask whether to keep its data. Backup: to a disk or folder, locked with a password, only what is new, every night when the
-disk is there, checked after writing. Recovery words. Restore on a new device from disk and password, or disk and
-words. Bring in: WhatsApp exports, Telegram exports, browser bookmarks, any folder, with their dates. Take out:
-folders by month, notes as text, and an `index.html` that opens in any browser.
+**Backup.** Three tabs. A phone has one backup: a switch, "Backup on this phone", which says when the chat was saved and where, and a button that
+saves it now. Android deletes everything of an app with the app, and so does an iPhone, so yfme keeps the chat in a folder outside of it, by
+itself, a few seconds after each change. On Android that is `Documents/yfme`, where the files lie once, as they are, with the chat next to
+them. On an iPhone it is a folder the person picks once in Files, and the files are copied there. It has no password, and the page says so. Below
+stand the other devices and what each has: they are the backup for a phone that is lost.
+- A new yfme finds that folder and offers "Bring your chat back". Android wants a yes first. An iPhone may want the person to point at the folder
+  once more, and yfme opens the page of Files right there. No password is asked for.
+- **The phone stays the same device.** It has its name and settings, what was made on it still counts as made here, and the other devices take
+  it in without pairing. Where yfme cannot tell whether it is the same phone or a second one, it asks. A device that was removed does not come back that way. When the old one was not deleted after all, both are
+  there as soon as it speaks.
+- Saving goes on in the same folder after that, without anything to turn on.
+- A chat that was begun meanwhile is put together with the one that is brought back, and nothing is written over. When the app is deleted,
+  Android 10 and later may also ask whether to keep its data.
+- Backup on a disk: to a disk or folder, locked with a password, only what is new, every night when the disk is there, checked after writing.
+  Recovery words. Restore on a new device from disk and password, or disk and words. A phone has it on a page of its own.
+- Bring in: WhatsApp exports, Telegram exports, browser bookmarks, any folder, with their dates. Take out: folders by month, notes as text, and an
+  `index.html` that opens in any browser.
 
 **Extras.** What this phone can add, in the tab of its system: on Android the bubble, tile, one-time
 codes and staying connected; on iPhone the keyboard, share sheet and widgets, with how to turn each on.
@@ -342,7 +352,7 @@ chat themselves if none runs.
 All of it happens on your devices.
 
 - **Words in photos, screenshots, scans, PDFs**: On by default.
-- **Words said in videos and voice notes, and to the mic in the chat**: After a 697 MB download, once.
+- **Words said in videos and voice notes, and to the mic in the chat**: After a download, once: 57 MB, and 641 MB more for the large model if the person wants it.
 - **Meaning, and what is in a picture**: After a download of about 270 MB, on computers and newer phones.
 - **Translate**: After a download of about 100 MB for each language.
 - **Dates, totals, warranties, seats, codes, ingredients, places**: On by default.

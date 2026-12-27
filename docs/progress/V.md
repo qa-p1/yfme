@@ -74,3 +74,13 @@ What was built in this part, and what the next person must know.
 - A recording that changed after it was saved was damaged for the core, and the player waited for its first piece for ever. The recorder waits until the file is
   finished, `mend.rs` takes the file as it is when no other device has it, and the player tries once more from the file.
 - A phone keeps everything up to 5 GB. What is over 50 MB leaves 5 GB of the disk free.
+
+## V7: one backup on the phone, and the same phone after a new install
+
+- Commits: `feat: a phone that brings its chat back is the same phone`, `feat: one backup on the phone`, `feat: a small or a large model for speech`.
+- `cargo test -p yfme_core --test place`: 9 pass, with whole cores that talk over the network of the machine: paired as before, twice in a row while the computer
+  was off, a removed phone stays out, one that was not deleted comes back, another kind of device is a new one, a backup with a password in the same folder, and a
+  copy of an earlier yfme.
+- The way the app does it: `RestoreBackup(stays: true)` on an iPhone, `here: true` on Android. Both leave the switch on.
+- `Outside.adopt` makes the folder a chat came from the one it is saved in. A stick is refused, because it is unplugged later.
+- The jobs `speech` and `ear` are switched one by one. Without `speech` there is no `ear`. Who had both from the build before keeps both.

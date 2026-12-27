@@ -457,8 +457,8 @@ one listed, unpack it to `saver/<version>`, start the extractor with it, and go 
 
 - `words`: `ocrs` on all systems. It reads Latin letters. iOS and macOS (Vision) and Windows (`Windows.Media.Ocr`) also ask the system, which reads more alphabets; the longer result is kept. PDFs that have text give it directly; the pages of others go to the system as pictures. Model: 12 MB, in the app.
 - `speech`: `symphonia` gives 16 kHz mono. NVIDIA's Parakeet TDT 0.6B v3 (`quick.rs`, run with `rten`, 671 MB, 25 European languages) hears the words
-  with their times. `whisper-rs` with `ggml-base-q5_1.bin`, 57 MB, finds the language, hears all others, and does everything until the better one is
-  there. For the mic in the chat Parakeet gets the phrases that commands are made of, prefers them a little where the sound allows it, and gives up to
+  with their times, for who picks the large model (the job `ear`). `whisper-rs` with `ggml-base-q5_1.bin`, 57 MB (the job `speech`), finds the language,
+  hears all others, and does everything without the large one. For the mic in the chat Parakeet gets the phrases that commands are made of, prefers them a little where the sound allows it, and gives up to
   four ways to understand it.
 - `meaning`: `rten`, one vector for each thing and each 300 words. Model: `multilingual-e5-small`, int8, 118 MB.
 - `picture`: `rten`, one vector for a photo, one every 5 seconds for a video, at most 24. Model: `clip-vit-base-patch32`, int8, 153 MB for both halves.
@@ -524,7 +524,24 @@ is in `copy.json` in the data folder.
   the back. Only new parts of the log are written and read back. More than 40 small ones become one. The whole log is written anew once a week, and when the
   number of hidden things or of pinned copies changed, so that hidden words leave it. Copies that nobody pinned are in it without their content.
 - **Back:** `backup.restore` with `here` sets `files_dir` to the folder, reads each file there once and counts it as here (`Files::adopt`), and goes on with the same
-  copy. A file that is not what it was is named and left alone. The device has a new identity, as after every restore.
+  copy. A file that is not what it was is named and left alone. On the phone it came from, the new install takes the place of the old one: see below.
 - **Another chat:** a copy is only written when this device knows every change that is in it. Otherwise `copy.on` says `other` and does nothing, or takes the next folder.
 - **Kept data:** `hasFragileUserData` lets Android 10 and later offer to keep the app's data. The key in the phone's safe goes all the same, so `Engine::start` takes a new
   place in the chat when the log has no change of this device.
+
+**The same phone after a new install** (`place.rs`). Changes are numbered per device, and those made after the last copy may be known elsewhere
+already, so a new install never uses the old id again: it would write other changes under the same numbers. It has an id of its own and
+takes the place of the old one:
+
+- The head of every copy and backup has `who`: the id and key of the device that wrote it, its kind, the places handed over before, where the other
+  devices were found last, and its settings. Whoever can read a copy without a password can read the chat anyway; with the key they could also speak
+  as that phone, until it is removed from the list.
+- A phone knows itself by `phone`, made from the key in its safe, which outlives yfme on an iPhone, and by its own folder on Android. Where neither helps, as for a
+  new phone or a backup on a disk, `restore_look` says `ask` and the person says whether it is the same device. Without an answer it is a new one.
+- `restore` on a device of the same kind signs `yfme/1/place/<old>/<new>` with the old key, writes `next` into `device:<old>`, and takes over the old
+  device's fields and settings. A copy that an earlier yfme wrote has no `who`; then the one device with the same kind and name is meant, and the others
+  have to be paired again.
+- On its first line to each other device it sends the whole row of handings (`place`). The other checks each signature, that it knows one of them, that
+  none was removed and that none gave its place to somebody else. Then it takes the new id in.
+- A device with `next` is on no list, and what it made counts as made by the new one (`heir` in `log.rs`). When it speaks once more, `next` is taken back.
+- An iPhone's safe outlives an app, so `Safe` in `Phone.swift` keeps the bookmark of the folder there, and nothing of the chat.
