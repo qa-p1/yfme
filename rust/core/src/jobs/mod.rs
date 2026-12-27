@@ -3,6 +3,7 @@
 mod common;
 pub mod meaning;
 pub mod models;
+pub mod quick;
 pub mod speech;
 pub mod translate;
 pub mod words;
@@ -101,7 +102,7 @@ impl Jobs {
     }
 
     fn is_on(&self, core: &Engine, job: &str) -> bool {
-        core.settings.on(&core.log, job) && (job == "words" || self.models.has(job))
+        core.settings.on(&core.log, job) && (job == "words" || self.models.works(job))
     }
 
     /// For the screens: what is on, what it needs, what goes on.
@@ -113,7 +114,7 @@ impl Jobs {
             out.insert(
                 j.to_string(),
                 json!({
-                    "on": core.settings.on(&core.log, j), "size": s.all, "here": s.here, "getting": held(&self.getting).contains_key(*j),
+                    "on": core.settings.on(&core.log, j), "size": s.all, "here": s.here, "works": self.models.works(j), "getting": held(&self.getting).contains_key(*j),
                     "busy": now.as_ref().is_some_and(|n| n.0 == *j), "problem": held(&self.failed).get(*j),
                 }),
             );
@@ -194,6 +195,8 @@ impl Jobs {
                 held(&c.jobs.getting).remove(&j);
                 if c.jobs.models.has(&j) {
                     held(&c.jobs.failed).remove(&j);
+                    // The next time it is opened anew, with what has come.
+                    *held(&c.jobs.kept) = Kept::default();
                 }
                 c.refresh();
                 c.jobs.poke();
@@ -205,6 +208,14 @@ impl Jobs {
 
     /// Works through what is waiting, until yfme stops.
     pub async fn run(core: Engine) {
+        // A large download seldom comes in one go on a phone.
+        for j in ALL {
+            if core.settings.on(&core.log, j) && core.jobs.models.begun(j) {
+                if let Err(e) = core.jobs.switch(&core, j, true).await {
+                    log::warn!("jobs: {j} does not go on: {}", e.code());
+                }
+            }
+        }
         loop {
             tokio::select! {
                 _ = core.jobs.wake.notified() => {}
@@ -290,11 +301,14 @@ impl Jobs {
             return Err(CoreError::NoModel);
         }
         let (pcm, until) = speech::so_far(path, from)?;
-        let mut said = self.ear()?.hear_samples(&pcm, expect, &self.stop)?;
+        let mut ways = self.ear()?.hear_ways(&pcm, expect, &self.stop)?.into_iter();
+        let mut said = ways.next().unwrap_or_default();
+        let text = |w: Vec<speech::Said>| w.into_iter().map(|s| s.text).collect::<Vec<_>>().join(" ");
+        let others: Vec<String> = ways.map(text).filter(|t| !t.is_empty()).collect();
         for s in &mut said {
             s.ms += from;
         }
-        Ok(json!({ "said": said, "until": until }))
+        Ok(json!({ "said": said, "until": until, "or": others }))
     }
 
     fn ear(&self) -> Result<Arc<speech::Ear>> {
@@ -303,7 +317,10 @@ impl Jobs {
         if let Some(e) = &kept.ear {
             return Ok(e.clone());
         }
-        let e = Arc::new(speech::Ear::new(&self.models.path("speech.bin")?)?);
+        // What cannot be opened is no reason to hear nothing: the small one still does.
+        let quick = self.models.quick().then(|| quick::Quick::new(&self.models.dir));
+        let quick = quick.and_then(|q| q.inspect_err(|e| log::warn!("jobs: quick: {}", e.code())).ok());
+        let e = Arc::new(speech::Ear::new(&self.models.path("speech.bin")?)?.with(quick));
         kept.ear = Some(e.clone());
         Ok(e)
     }

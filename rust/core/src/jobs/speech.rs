@@ -1,4 +1,5 @@
 //! Words that are said, in videos and voice notes, with their times.
+use super::quick::{knows, Quick};
 use crate::{CoreError, Result};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -152,6 +153,38 @@ fn spoken(s: &[f32]) -> bool {
     at(92) > 0.003 && at(92) > at(20) * 2.0
 }
 
+/// What the better ear likes to hear in a hiss and in the noise of a street when nobody speaks.
+fn noise(said: &[Said]) -> bool {
+    const LIKED: &[&str] = &[
+        "yeah",
+        "yes",
+        "okay",
+        "ok",
+        "thank you",
+        "thanks",
+        "great",
+        "mm",
+        "mmhmm",
+        "hmm",
+        "uh",
+        "uhhuh",
+        "um",
+        "oh",
+        "bye",
+        "so",
+        "i",
+    ];
+    said.iter().all(|s| {
+        let bare: String = s
+            .text
+            .to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphabetic() || *c == ' ')
+            .collect();
+        LIKED.contains(&bare.trim())
+    })
+}
+
 /// How loud it is, as 60 bars from 0 to 1, and how long, for the wave on a card.
 pub fn wave(path: &Path, bars: usize) -> Result<(Vec<f32>, u64)> {
     let mut loud: Vec<f32> = vec![];
@@ -180,6 +213,8 @@ pub fn wave(path: &Path, bars: usize) -> Result<(Vec<f32>, u64)> {
 
 pub struct Ear {
     c: WhisperContext,
+    /// For the languages it knows, once it is here.
+    quick: Option<Quick>,
 }
 
 /// What is known about a sound before it is heard. Nothing by default.
@@ -189,6 +224,8 @@ pub struct Expect {
     lang: Option<String>,
     /// Words that are likely in it, written as they should come out.
     hint: Option<String>,
+    /// How sentences that are likely may begin and end.
+    phrases: Vec<String>,
 }
 
 impl Expect {
@@ -202,8 +239,21 @@ impl Expect {
         Expect {
             lang: known.then_some(lang),
             hint: Some(hint).filter(|h| !h.trim().is_empty()),
+            phrases: vec![],
         }
     }
+
+    pub fn with(mut self, phrases: Vec<String>) -> Expect {
+        self.phrases = phrases;
+        self.phrases.truncate(600);
+        self
+    }
+}
+
+fn threads() -> usize {
+    std::thread::available_parallelism()
+        .map_or(2, |n| n.get())
+        .clamp(1, 4)
 }
 
 /// Whether this processor has what whisper.cpp is made with, see `.cargo/config.toml`. Without it the whole app would stop.
@@ -225,7 +275,22 @@ impl Ear {
         }
         whisper_rs::install_logging_hooks();
         let c = WhisperContext::new_with_params(model, WhisperContextParameters::default()).map_err(odd)?;
-        Ok(Ear { c })
+        Ok(Ear { c, quick: None })
+    }
+
+    /// Takes the better one, too.
+    pub fn with(mut self, quick: Option<Quick>) -> Ear {
+        self.quick = quick;
+        self
+    }
+
+    /// The language that is spoken, found in the first half minute.
+    fn language(&self, pcm: &[f32]) -> Result<Option<String>> {
+        let mut st = self.c.create_state().map_err(odd)?;
+        let n = threads();
+        st.pcm_to_mel(pcm, n).map_err(odd)?;
+        let (id, _) = st.lang_detect(0, n).map_err(odd)?;
+        Ok(whisper_rs::get_lang_str(id).map(str::to_string))
     }
 
     /// Everything that is said. The language is found by itself. Silence and music give nothing.
@@ -237,7 +302,7 @@ impl Ear {
             if stop.load(Ordering::Relaxed) {
                 return Err(CoreError::Refused("stopped"));
             }
-            self.part(s, from, &mut lang, None, stop, &mut out)?;
+            self.part(s, from, &mut lang, &Expect::default(), stop, &mut out)?;
             from += s.len() as u64 * 1000 / RATE as u64;
             said(from as f32);
             Ok(true)
@@ -251,20 +316,33 @@ impl Ear {
         s: &[f32],
         from: u64,
         lang: &mut Option<String>,
-        hint: Option<&str>,
+        expect: &Expect,
         stop: &Arc<AtomicBool>,
         out: &mut Vec<Said>,
     ) -> Result<()> {
+        let hint = expect.hint.as_deref();
         let loud = s.iter().map(|x| x * x).sum::<f32>() / s.len().max(1) as f32;
         // With a hint it would find those words in the hiss of a quiet room, too, and a command would be done that nobody gave.
-        if loud > 0.000_001 && (hint.is_none() || spoken(s)) {
+        if loud > 0.000_001 && (hint.is_none() || self.quick.is_some() || spoken(s)) {
+            // Less than a second is filled up with silence, which it needs.
+            let mut pcm = s.to_vec();
+            pcm.resize(pcm.len().max(RATE + RATE / 10), 0.0);
+            if let Some(q) = &self.quick {
+                if lang.is_none() {
+                    *lang = self.language(&pcm)?;
+                }
+                if lang.as_deref().is_some_and(knows) {
+                    let mut said = q.hear(&pcm, &expect.phrases, stop)?;
+                    if noise(&said) && !spoken(s) {
+                        said.clear();
+                    }
+                    out.extend(said.into_iter().map(|x| Said { ms: from + x.ms, ..x }));
+                    return Ok(());
+                }
+            }
             let mut st = self.c.create_state().map_err(odd)?;
             let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-            let threads = std::thread::available_parallelism()
-                .map(|n| n.get())
-                .unwrap_or(2)
-                .clamp(1, 4) as i32;
-            p.set_n_threads(threads);
+            p.set_n_threads(threads() as i32);
             p.set_print_progress(false);
             p.set_print_realtime(false);
             p.set_print_special(false);
@@ -288,9 +366,6 @@ impl Ear {
                 p.set_abort_callback(Some(halted));
                 p.set_abort_callback_user_data(Arc::as_ptr(stop) as *mut std::ffi::c_void);
             }
-            // Less than a second is filled up with silence, which it needs.
-            let mut pcm = s.to_vec();
-            pcm.resize(pcm.len().max(RATE + RATE / 10), 0.0);
             st.full(p, &pcm).map_err(|e| {
                 if stop.load(Ordering::Relaxed) {
                     CoreError::Refused("stopped")
@@ -319,12 +394,31 @@ impl Ear {
         Ok(())
     }
 
+    /// Ways to understand a short command, the likeliest first. That one is what `hear_samples` gives.
+    pub fn hear_ways(&self, pcm: &[f32], expect: &Expect, stop: &Arc<AtomicBool>) -> Result<Vec<Vec<Said>>> {
+        match (&self.quick, expect.lang.as_deref()) {
+            (Some(q), Some(l)) if knows(l) && !expect.phrases.is_empty() && pcm.len() <= RATE * 30 => {
+                let loud = pcm.iter().map(|x| x * x).sum::<f32>() / pcm.len().max(1) as f32;
+                if loud <= 0.000_001 {
+                    return Ok(vec![]);
+                }
+                let mut pcm = pcm.to_vec();
+                pcm.resize(pcm.len().max(RATE + RATE / 10), 0.0);
+                let mut ways = q.ways(&pcm, &expect.phrases, stop)?;
+                if ways.first().is_some_and(|w| noise(w)) && !spoken(&pcm) {
+                    ways.clear();
+                }
+                Ok(ways)
+            }
+            _ => Ok(vec![self.hear_samples(pcm, expect, stop)?]),
+        }
+    }
+
     /// The words of samples that are here already, as of a recording that goes on.
     pub fn hear_samples(&self, pcm: &[f32], expect: &Expect, stop: &Arc<AtomicBool>) -> Result<Vec<Said>> {
         let (mut out, mut lang) = (vec![], expect.lang.clone());
         for (n, s) in pcm.chunks(RATE * 30).enumerate() {
-            let hint = expect.hint.as_deref();
-            self.part(s, n as u64 * 30_000, &mut lang, hint, stop, &mut out)?;
+            self.part(s, n as u64 * 30_000, &mut lang, expect, stop, &mut out)?;
         }
         Ok(tidy(out))
     }
@@ -462,6 +556,19 @@ mod tests {
             b.extend(v.to_le_bytes());
         }
         std::fs::write(path, b).unwrap();
+    }
+
+    #[test]
+    fn a_lone_thank_you_is_noise_and_a_command_is_none() {
+        let said = |t: &[&str]| -> Vec<Said> {
+            let one = |t: &&str| Said {
+                ms: 0,
+                text: t.to_string(),
+            };
+            t.iter().map(one).collect()
+        };
+        assert!(noise(&said(&["Thank you."])) && noise(&said(&["Yeah.", "Mm-hmm."])) && noise(&[]));
+        assert!(!noise(&said(&["Undo that."])) && !noise(&said(&["Yeah.", "Take me home."])));
     }
 
     #[test]

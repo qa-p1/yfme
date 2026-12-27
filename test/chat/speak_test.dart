@@ -194,7 +194,7 @@ void main() {
     await show(t);
     await t.tap(button);
     await settle(t);
-    expect(find.textContaining('57 MB once'), findsOneWidget);
+    expect(find.textContaining('697 MB once'), findsOneWidget);
     await t.tap(find.text('Download it'));
     await settle(t);
     expect(core.now.on('speech'), isTrue);

@@ -12,8 +12,11 @@ import 'spoken.dart';
 /// What came of listening.
 @immutable
 class Heard {
-  const Heard(this.text, {this.file});
+  const Heard(this.text, {this.others = const [], this.file});
   final String text;
+
+  /// What else it may have been, the likeliest first.
+  final List<String> others;
 
   /// The recording, when its words could not be read. It is the only place where they are.
   final String? file;
@@ -47,6 +50,9 @@ class Listening extends ChangeNotifier {
   /// Where a reading takes longer than this, only pauses are used for it.
   static const _slow = Duration(milliseconds: 1500);
 
+  /// The words did not change for so many tenths of a second: it is over, however loud the street is.
+  static const _same = 20;
+
   final _hush = Hush();
   final _watch = Stopwatch();
   final _done = Completer<Heard?>();
@@ -62,6 +68,7 @@ class Listening extends ChangeNotifier {
 
   /// The words so far.
   String words = '';
+  List<String> others = const [];
 
   /// It is over, and the last words are read.
   bool thinking = false;
@@ -71,6 +78,7 @@ class Listening extends ChangeNotifier {
   int _readAt = 0;
   int _readings = 0;
   int _until = 0;
+  int _changed = 0;
   bool _isSlow = false;
 
   /// Begins, and gives what was said. Null when it was thrown away. Throws when there is no microphone.
@@ -111,7 +119,9 @@ class Listening extends ChangeNotifier {
     final first = _readings == 0 && _hush.heard >= 3;
     final pause = _hush.quiet >= _breath && _readAt < _hush.voice + _breath;
     final on = !_isSlow && _hush.voice > _readAt && _hush.heard - _readAt >= _step;
-    if (first || pause || on) _reading = _read();
+    // Where the room is as loud as the voice, only the words tell that somebody speaks.
+    final blind = !_isSlow && _hush.voice == 0 && _hush.heard - _readAt >= _same;
+    if (first || pause || on || blind) _reading = _read();
   }
 
   Future<void> _read() async {
@@ -125,20 +135,26 @@ class Listening extends ChangeNotifier {
       _isSlow = _readings++ > 0 && watch.elapsed > _slow;
       _reading = null;
     }
+    if (words.isNotEmpty && _readAt - _changed >= _same) finish();
   }
+
+  static final _phrases = [for (final p in spokenPhrases) p.replaceAll('…', '').trim()];
 
   /// All of it is read each time: a sentence is short, and its beginning helps to understand its end.
   Future<void> _hear() async {
     final got = await _core.ask(
       Ask('hear', {
         'path': _path,
-        if (english) ...{'lang': 'en', 'hint': spokenHint},
+        if (english) ...{'lang': 'en', 'hint': spokenHint, 'phrases': _phrases},
       }),
     );
-    words = listOf(
+    final now = listOf(
       got['said'],
       (x) => Said.fromJson(object(x)),
     ).map((s) => s.text).join(' ').trim();
+    if (now != words) _changed = _readAt;
+    words = now;
+    others = listOf(got['or'], str);
     _until = whole(got['until']);
     _tell();
   }
@@ -160,10 +176,10 @@ class Listening extends ChangeNotifier {
       if (_hush.voice == 0 || _until < _hush.voice * 100 + 300) await _hear();
     } on Object catch (e) {
       Log.warn('a command was not heard: ${failureOf(e).code}');
-      return Heard(words, file: file);
+      return Heard(words, others: others, file: file);
     }
     forgetSound(file);
-    return Heard(words);
+    return Heard(words, others: others);
   }
 
   /// Ends it without doing anything. Gives the words so far.

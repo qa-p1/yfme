@@ -1250,6 +1250,130 @@ fn tokens(text: &str, h: &Habits) -> Vec<Tok> {
     out
 }
 
+/// How far from now something is, in English: `in 2 hours and 30 minutes`, `after 20 minutes`, `2 hours from now`, `in a couple of
+/// days`, and `Alarm for 2 hours`, which is no alarm at two. Where it stands, its seconds and its whole days.
+fn span(text: &str) -> Option<(usize, usize, i64, i64)> {
+    let mut words: Vec<(usize, usize, String)> = vec![];
+    for w in text.split_whitespace() {
+        let a = w.as_ptr() as usize - text.as_ptr() as usize;
+        let bare = w.trim_matches(|c: char| ",.;!?".contains(c));
+        let a = a + w.find(bare).unwrap_or(0);
+        // `20min` is two words.
+        let cut = bare
+            .find(|c: char| c.is_alphabetic())
+            .filter(|n| *n > 0 && bare[..*n].chars().all(|c| c.is_ascii_digit() || c == '.'));
+        let mut put = |a: usize, w: &str| words.push((a, a + w.len(), w.to_lowercase()));
+        match cut {
+            Some(n) => {
+                put(a, &bare[..n]);
+                put(a + n, &bare[n..]);
+            }
+            None if !bare.is_empty() => match bare.split_once('-') {
+                Some((x, y)) if !x.is_empty() && !y.is_empty() => {
+                    put(a, x);
+                    put(a + x.len() + 1, y);
+                }
+                _ => put(a, bare),
+            },
+            None => {}
+        }
+    }
+    let at = |i: usize| words.get(i).map_or("", |w| w.2.as_str());
+    let unit = |s: &str| -> Option<i64> {
+        Some(match s {
+            "s" | "sec" | "secs" | "second" | "seconds" => 1,
+            "m" | "min" | "mins" | "minute" | "minutes" => 60,
+            "h" | "hr" | "hrs" | "hour" | "hours" => 3600,
+            "d" | "day" | "days" => 86_400,
+            "week" | "weeks" => 604_800,
+            _ => return None,
+        })
+    };
+    let number = |i: usize| -> Option<(f64, usize)> {
+        let w = at(i);
+        if w == "a" || w == "an" {
+            return Some((1.0, i + 1));
+        }
+        if let Ok(n) = w.parse::<f64>() {
+            return w.starts_with(|c: char| c.is_ascii_digit()).then_some((n, i + 1));
+        }
+        let of = |w: &str| {
+            EN.iter().find(|(x, _)| *x == w).and_then(|(_, t)| match t {
+                T::Num(n) => Some(*n as f64),
+                _ => None,
+            })
+        };
+        let n = of(w)?;
+        match of(at(i + 1)) {
+            Some(one) if (20.0..100.0).contains(&n) && one < 10.0 => Some((n + one, i + 2)),
+            _ => Some((n, i + 1)),
+        }
+    };
+    // One amount with its unit: the seconds of the unit, how many, and what follows.
+    let part = |i: usize| -> Option<(i64, f64, usize)> {
+        let skip = |i: usize, w: &str| if at(i) == w { i + 1 } else { i };
+        let an = |i: usize| if at(i) == "a" || at(i) == "an" { i + 1 } else { i };
+        if at(i) == "half" {
+            let u = an(i + 1);
+            return Some((unit(at(u))?, 0.5, u + 1));
+        }
+        let q = an(i);
+        for (w, n) in [("quarter", 0.25), ("couple", 2.0), ("few", 3.0)] {
+            if at(q) == w {
+                let u = an(skip(q + 1, "of"));
+                return Some((unit(at(u))?, n, u + 1));
+            }
+        }
+        let (mut n, mut j) = number(i)?;
+        if at(j) == "and" && at(j + 1) == "a" && at(j + 2) == "half" && unit(at(j + 3)).is_some() {
+            (n, j) = (n + 0.5, j + 3);
+        }
+        let u = unit(at(j))?;
+        j += 1;
+        if at(j) == "and" && at(j + 1) == "a" && at(j + 2) == "half" && unit(at(j + 3)).is_none() {
+            (n, j) = (n + 0.5, j + 3);
+        }
+        Some((u, n, j))
+    };
+    let mut i = 0;
+    while i < words.len() {
+        let mut j = i;
+        let (mut last, mut all) = (i64::MAX, 0.0);
+        while let Some((u, n, next)) = part(if j > i && at(j) == "and" { j + 1 } else { j }) {
+            if u >= last {
+                break;
+            }
+            (last, all, j) = (u, all + n * u as f64, next);
+        }
+        if j == i {
+            i += 1;
+            continue;
+        }
+        let lead = i > 0 && matches!(at(i - 1), "in" | "after" | "within");
+        let tail = match (at(j), at(j + 1)) {
+            ("later", _) => 1,
+            ("from", "now" | "today") => 2,
+            _ => 0,
+        };
+        // "Alarm for 2 hours". Nothing else is meant so without "in".
+        let b = i - (i > 0 && matches!(at(i - 1), "for" | "at")) as usize;
+        let alarm = b > 0 && (at(b - 1) == "alarm" || b > 1 && at(b - 2) == "wake" && at(b - 1) == "up");
+        if (lead || tail > 0 || alarm) && (60.0..34_000_000.0).contains(&all) {
+            let from = if lead || tail > 0 && i > 0 && at(i - 1) == "for" {
+                i - 1
+            } else if alarm {
+                b
+            } else {
+                i
+            };
+            let days = if last >= 86_400 { all as i64 / 86_400 } else { 0 };
+            return Some((words[from].0, words[j + tail - 1].1, all as i64, days));
+        }
+        i = j;
+    }
+    None
+}
+
 /// Reads a time out of a sentence. `None` when it names none.
 pub fn when(text: &str, now: u64, zone: &Zone, h: &Habits) -> Option<When> {
     let k = tokens(text, h);
@@ -1269,6 +1393,17 @@ pub fn when(text: &str, now: u64, zone: &Zone, h: &Habits) -> Option<When> {
     let mut weekday_named: Option<i64> = None;
     let mut monthly: Option<i64> = None;
 
+    if let Some((a, b, seconds, days)) = (h.lang == Lang::En).then(|| span(text)).flatten() {
+        for (u, t) in used.iter_mut().zip(&k) {
+            *u = t.a >= a && t.b <= b;
+        }
+        if days > 0 {
+            day = Some(today + days);
+        } else {
+            moment = Some(now + seconds as u64 * 1000);
+        }
+    }
+
     let num = |i: usize| match at(i) {
         T::Num(n) => Some((n, 1)),
         T::A => Some((1, 1)),
@@ -1277,6 +1412,10 @@ pub fn when(text: &str, now: u64, zone: &Zone, h: &Habits) -> Option<When> {
     };
     let mut i = 0;
     while i < k.len() {
+        if used[i] {
+            i += 1;
+            continue;
+        }
         let mut take = 0;
         match at(i) {
             // "in 20 minutes", "in half an hour", "in an hour and a half", "20 minute mein"

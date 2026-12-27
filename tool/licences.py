@@ -44,6 +44,12 @@ OWN = [
         "Only downloaded when \"Turn speech into words\" is on.",
     ),
     (
+        "Model: Parakeet TDT 0.6B v3 (speech into words)",
+        "Copyright (c) NVIDIA Corporation. Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/\n"
+        "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3. Changed: made smaller, to 8 bits, by the sherpa-onnx project.\n"
+        "Only downloaded when \"Turn speech into words\" is on.",
+    ),
+    (
         "Model: multilingual-e5-small (finding by meaning)",
         "Copyright (c) Microsoft Corporation. MIT License. https://huggingface.co/intfloat/multilingual-e5-small\n"
         "Only downloaded when it is switched on.",

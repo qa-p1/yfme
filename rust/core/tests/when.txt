@@ -243,3 +243,22 @@ en_GB | wakeboard with Sam tomorrow at 5 | 2026-03-13 17:00 | | wakeboard with S
 en_GB | pay rent on the 12th of every month | 2026-04-12 09:00 | month | pay rent
 en_GB | pay rent on the 12th of every month at 3 pm | 2026-03-12 15:00 | month | pay rent
 en_GB | Ana's birthday on 29 February | 2028-02-29 09:00 | | Ana's birthday
+# How far from now, in more ways.
+en_GB | Alarm for 2 hours | 2026-03-12 12:00 | | Alarm
+en_GB | Alarm at 2 hours | 2026-03-12 12:00 | | Alarm
+en_GB | Alarm at 2 | 2026-03-12 14:00 | | Alarm
+en_GB | Wake up for 45 mins | 2026-03-12 10:45 | | Wake up
+en_GB | stretch in 2 hours and 30 minutes | 2026-03-12 12:30 | | stretch
+en_GB | stretch in 1 hour 15 min | 2026-03-12 11:15 | | stretch
+en_GB | in 2 and a half hours stretch | 2026-03-12 12:30 | | stretch
+en_GB | in twenty-five minutes tea | 2026-03-12 10:25 | | tea
+en_GB | call Mum after 20 minutes | 2026-03-12 10:20 | | call Mum
+en_GB | call Mum 2 hours from now | 2026-03-12 12:00 | | call Mum
+en_GB | call Mum two hours later | 2026-03-12 12:00 | | call Mum
+en_GB | in a couple of hours tea | 2026-03-12 12:00 | | tea
+en_GB | in a few minutes tea | 2026-03-12 10:03 | | tea
+en_GB | in 20min tea | 2026-03-12 10:20 | | tea
+en_GB | in a quarter of an hour tea | 2026-03-12 10:15 | | tea
+en_GB | 3 days from now pay rent | 2026-03-15 09:00 | | pay rent
+en_GB | in a couple of days pay rent at 5pm | 2026-03-14 17:00 | | pay rent
+en_GB | walk for 2 hours tomorrow | 2026-03-13 09:00 | | walk for 2 hours

@@ -4,33 +4,76 @@ import 'package:yf_kit/yf_kit.dart';
 import '../core/core_api.dart';
 import 'at.dart';
 import 'said_amounts.dart';
+import 'sounds.dart';
 
 /// What somebody meant who tapped the microphone and spoke. English, because that is what yfme itself speaks; everything that is
 /// no command stays what it is: words.
 sealed class Spoken {
   const Spoken();
 
-  /// [devices] are the others, for "ring my phone".
-  static Spoken of(String said, {Iterable<Device> devices = const []}) {
+  /// [devices] are the others, for "ring my phone". [others] is what else it may have been, the likeliest first. Where the [screen] is
+  /// not recorded, "stop recording" was rather "start recording".
+  static Spoken of(
+    String said, {
+    Iterable<String> others = const [],
+    Iterable<Device> devices = const [],
+    bool screen = true,
+  }) {
     final all = said.trim();
-    final s = _tidy(all);
-    if (s.isEmpty) return SpokenText(all);
+    final ways = [_tidy(all), for (final o in others) _tidy(o)].where((s) => s.isNotEmpty);
+    SpokenDeed? stop;
+    Spoken? means(String s) {
+      final got = _means(s, devices);
+      if (got is! SpokenDeed || got.deed != Deed.stopScreen || screen) return got;
+      stop ??= got;
+      return null;
+    }
+
+    for (final s in ways) {
+      if (means(s) case final got?) return got;
+    }
+    // Nothing yfme knows. It may only sound a little different.
+    for (final s in ways) {
+      for (final like in soundsLike(s, _alike)) {
+        if (means(like) case final got?) return got;
+      }
+    }
+    return stop ?? SpokenText(all);
+  }
+
+  static Spoken? _means(String s, Iterable<Device> devices) {
     for (final rule in _rules) {
       final m = rule.says.firstMatch(s);
       if (m == null) continue;
       final got = rule.means(_Said(m, devices));
       if (got != null) return got;
     }
-    return SpokenText(all);
+    return null;
   }
 
+  /// "Need to be" sounds like "need to buy", and is said as often.
+  static final _alike = [
+    for (final p in spokenPhrases)
+      if (!p.contains('to buy')) Phrase(p),
+  ];
+
   static final _hey = RegExp(
-    r'^(?:(?:hey|hi|ok|okay|so|um|uh)\b[ ,]*)?(?:(?:yfme|y ?f ?me|why f me)\b[ ,]*)?'
-    r"(?:(?:please|(?:can|could|would|will) you(?: please)?|i(?:'d| would) like (?:you )?to|i want (?:you )?to|let's)\b[ ,]*)?",
+    r'^(?:(?:hey|hi|hello|yo|ok|okay|so|um|uh|oh|ah|well|alright|all right|right|yeah|yes|quick|quickly|now|just|and|please|yfme|y ?f ?me|why f me|'
+    r"(?:can|could|would|will) you(?: please| just)*|i(?:'d| would) like (?:you )?to|i (?:want|need) (?:you )?to(?= (?!talk|go|be|get|buy))|i wanna|let's|let me|"
+    r"go ahead and|help me(?: to)?(?= .)|you(?:'ll| will)|it will"
+    r")\b[ ,.!]+(?=\S))*",
+    caseSensitive: false,
+  );
+
+  /// `I need a timer` is `a timer`.
+  static final _wish = RegExp(
+    r"^(?:i(?:'m| am)? )?(?:gonna |going to )?(?:need|want|would like|'d like|get|got|have|give)(?: me)?(?: to (?:set|have|get|make|be))? "
+    r'(?=(?:(?:a|an|another|new|the|quick) )*(?:reminder|alarm|timer|scan|photo|picture|selfie|note|reminded)\b)',
     caseSensitive: false,
   );
   static final _thanks = RegExp(
-    r'(?:[ ,]+(?:please|for me|thanks|thank you))+$',
+    r'(?:[ ,.]+(?:please|for me|thanks|thank you|thank you very much|real quick|really quick|quick|quickly|real fast|right away|asap|'
+    r'ok|okay|will you|would you|can you|mate|man|bro|dude|buddy|yeah))+$',
     caseSensitive: false,
   );
 
@@ -38,7 +81,8 @@ sealed class Spoken {
   static String _tidy(String s) {
     var x = s.replaceAll('’', "'").replaceAll(RegExp(r'\s+'), ' ');
     x = x.replaceFirst(RegExp(r'[ .!?…]+$'), '');
-    x = x.replaceFirst(_hey, '').replaceFirst(_thanks, '');
+    x = x.replaceFirst(_hey, '').replaceFirst(_thanks, '').replaceFirst(_wish, '');
+    x = x.replaceFirst(RegExp(r'[ .!?…]+$'), '');
     return x.trim();
   }
 }
@@ -121,6 +165,151 @@ final spokenHint = [
   'Scan a QR code. Open settings. Set a reminder. Add it to my to-do list. Ring my phone.',
 ].join(' ');
 
+/// How a command may begin (`…` behind it), end (`…` in front) or be as a whole. The ear leans towards these while it listens, and what
+/// only sounds like one of them is taken for it.
+const spokenPhrases = [
+  'save my location',
+  'save my current location',
+  'save my current location as home',
+  'save this place as home', //
+  'save my location as home',
+  'save my location as work',
+  'set my location as work',
+  'save this as home',
+  'save this place',
+  'save this spot',
+  'mark this spot as home',
+  'save where I am right now',
+  'remember this place',
+  'save my location as …',
+  'save this place as …',
+  'save this spot as …',
+  'save this as …',
+  'mark this spot as …',
+  'drop a pin here',
+  'drop a pin',
+  'I parked here',
+  'I parked my car here',
+  'parked my car here',
+  'remember where I parked',
+  'remember where I parked the car',
+  'save where my car is',
+  "where's my car",
+  'where is my car',
+  'where did I park',
+  'take me home',
+  'take me to work',
+  'take me to the car',
+  'take me to …',
+  'navigate home',
+  'navigate to …',
+  'directions home',
+  'directions to work',
+  'directions to …',
+  'how do I get home',
+  'how do I get to …',
+  'remind me to …',
+  'remind me to call …',
+  'remind me in …',
+  'remind me at …',
+  'remind me about …',
+  'remind me tomorrow …',
+  'remind me when …',
+  'set a reminder',
+  'set a reminder for …',
+  'set a reminder to …',
+  'a reminder to …',
+  'a reminder for …',
+  "don't let me forget to …",
+  'wake me up at …',
+  'wake me up in …',
+  'set an alarm for …',
+  'an alarm for …',
+  'set an alarm at …',
+  'set a timer', 'set a timer for …', 'start a timer for …', 'timer for …',
+  'schedule a meeting …',
+  'add an event …',
+  '… to my calendar',
+  'open my shopping list',
+  "what's on my shopping list",
+  '… to my shopping list',
+  '… to the shopping list',
+  '… on my shopping list',
+  '… on the shopping list',
+  '… to my to-do list', '… to my list', 'we need to buy …', 'I need to buy …', 'need to buy …',
+  'make a list …',
+  'make a packing list …',
+  'create a list …',
+  'take a note',
+  'take a note …',
+  'make a note …',
+  'make a note that …',
+  'note to self …',
+  'write this down …',
+  'write down …',
+  'start a scan',
+  'scan this',
+  'scan this document',
+  'scan a document',
+  'scan a QR code',
+  'scan the QR code',
+  'take a photo',
+  'take a picture',
+  'take a selfie',
+  'open the camera',
+  'record a video',
+  'record a voice note',
+  'record my voice',
+  'start recording',
+  'record my screen',
+  'start a drawing',
+  'I spent …',
+  'I just spent …',
+  'I paid …',
+  'just paid …',
+  'find my …',
+  'find the …',
+  'search for …',
+  'look for …',
+  'where is my …',
+  'show me my reminders',
+  'show me my photos',
+  'show my receipts',
+  'show my places',
+  'show my files',
+  'open my reminders',
+  'open my clipboard',
+  'open the clipboard',
+  'open settings',
+  'open the settings',
+  'open backup',
+  'open my library',
+  'open the calendar',
+  'open transfers',
+  'open the recycle bin',
+  'open my collections',
+  'open the menu',
+  'undo that',
+  'undo',
+  'delete that',
+  'delete the last one',
+  'pin that',
+  'lock everything',
+  'lock yfme',
+  'paste',
+  'save what I copied',
+  'add a photo',
+  'add a photo from my gallery',
+  'add photos',
+  'add a file',
+  'add a contact',
+  'ring my phone',
+  'find my phone',
+  'add a device',
+  'never mind',
+  'what can I say',
+];
+
 class _Said {
   const _Said(this._m, this.devices);
   final RegExpMatch _m;
@@ -177,7 +366,47 @@ class _Rule {
   final Spoken? Function(_Said) means;
 }
 
-SpokenAt _at(At what, [String rest = '']) => SpokenAt(AtCall(what, rest));
+/// What stands on shopping lists. `We need milk` is one, `we need time` is none.
+final _food = RegExp(
+  r'\b(?:milk|bread|eggs?|butter|cheese|water|coffee|tea|sugar|salt|pepper|rice|pasta|flour|oil|meat|chicken|beef|fish|ham|bacon|'
+  r'apples?|bananas?|oranges?|lemons?|berries|strawberries|grapes|fruits?|veg(?:etable|gie)?s?|tomato(?:es)?|potato(?:es)?|onions?|garlic|'
+  r'carrots?|salad|lettuce|cucumbers?|peppers|beans|cereal|oats|yogh?urt|cream|juice|beer|wine|soda|cola|snacks|chips|crisps|'
+  r'chocolate|cookies|biscuits|cake|ice ?cream|honey|jam|sauce|ketchup|soup|nuts|groceries|food|dog food|cat food|toilet (?:paper|roll)|'
+  r'paper towels|kitchen roll|tissues|napkins|soap|shampoo|conditioner|toothpaste|toothbrush(?:es)?|deodorant|detergent|washing powder|'
+  r'washing up liquid|dish soap|bin bags|trash bags|nappies|diapers|wipes|batteries|light ?bulbs?|foil|candles)$',
+  caseSensitive: false,
+);
+
+/// All of it can be bought.
+bool _buys(String s) => _items(s).split(', ').every(_food.hasMatch);
+
+/// Something with a time in it, as in `buy flowers tonight`.
+final _hasTime = RegExp(
+  r'\b(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|next (?:week|month|year)|in (?:the (?:morning|afternoon|evening)|'
+  r'(?:\d+|an?|half an?|[a-z]+(?:[ -][a-z]+)?) (?:seconds?|minutes?|mins?|hours?|days?|weeks?|months?))|from now|noon|midnight|every (?:day|week|month|year|morning|evening|night)|'
+  r'(?:at|by) (?:\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter)|\d+ ?[ap]\.?m)\b',
+  caseSensitive: false,
+);
+
+/// A time alone, as behind `alarm`.
+final _isTime = RegExp(
+  r'^(?:for |at )?(?:\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter|noon|midnight|tomorrow|tonight|every)\b)',
+  caseSensitive: false,
+);
+
+/// What is done with a hand, for `to do fix the bike`.
+const _tasks =
+    'fix|call|buy|clean|email|text|pay|send|book|finish|check|wash|water|feed|walk|return|renew|cancel|order|print|sign|write|read|'
+    'pack|pick|get|bring|make|take|find|ask|tell|visit|move|paint|repair|replace|charge|update|cook|study|practice|do|clear|sort|sell';
+
+/// Something about a list, and nothing for it.
+final _asked = RegExp(
+  r"^(?:add|put|write|open|show|go|look|what|are|is|how|do|does|did|has|have|which|where|when|list|check|delete|remove|clear|tick|read|items?)\b",
+  caseSensitive: false,
+);
+
+SpokenAt _at(At what, [String rest = '']) =>
+    SpokenAt(AtCall(what, what == At.remind || what == At.timer ? clockIn(rest) : rest));
 
 const _own = 'home|work|office|school|college|gym|hotel';
 
@@ -190,21 +419,56 @@ const _make = 'make|create|start|begin|write|new|add|set|open|do|take';
 String _items(String s) => s
     .replaceAll(RegExp(r',? and (?:also )?', caseSensitive: false), ', ')
     .split(',')
-    .map((x) => x.trim().replaceFirst(RegExp('^(?:some|a|an) ', caseSensitive: false), ''))
+    .map(
+      (x) => x.trim().replaceFirst(
+        RegExp('^(?:me |us )?(?:some |a |an |more )*', caseSensitive: false),
+        '',
+      ),
+    )
     .where((x) => x.isNotEmpty)
     .join(', ');
 
 String _capital(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 /// `tomorrow at 5 to call Mum` as somebody writes it: `call Mum tomorrow at 5`.
-String _reminder(String s) {
+String _reminder(String said) {
+  var s = said;
+  // "A reminder for 20 minutes to check the oven", and "in five", which are minutes.
+  if (_far.firstMatch(s) case final m? when m[1] == null && m[2] == null) s = 'in $s';
+  if (_few.hasMatch(s)) s = '$s minutes';
   final m = _timeFirst.firstMatch(s);
   return m == null ? s : '${m[2]} ${m[1]}'.trim();
 }
 
+/// `2 hours` is how far away the alarm is, and `2` is when it rings.
+String _alarm(String when) {
+  if (when.isEmpty) return 'Alarm';
+  if (_far.firstMatch(when) case final m?) {
+    return 'Alarm ${m[1] == null && m[2] == null ? 'in ' : ''}$when';
+  }
+  final named = RegExp(
+    '^(?:at|in|on|tomorrow|tonight|today|this|next|every|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b',
+    caseSensitive: false,
+  ).hasMatch(when);
+  final timed = _isTime.hasMatch(when);
+  return 'Alarm ${named || !timed ? '' : 'at '}$when';
+}
+
+/// A stretch of time at the beginning: `2 hours`, `in half an hour`, `an hour and a half from now`.
+final _far = RegExp(
+  r'^(in |after )?(?:(?:about|around) )?(?:\d[\d.,]*|an?|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|'
+  r'forty|fifty|sixty|ninety)(?:[ -](?:an?|and|half|quarter|couple|few|of|one|two|three|four|five|six|seven|eight|nine))* ?'
+  r'(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?)\b(.*from now|.* later)?',
+  caseSensitive: false,
+);
+final _few = RegExp(
+  r'^in (?:\d+|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|forty[ -]five|fifty|sixty)$',
+  caseSensitive: false,
+);
+
 final _timeFirst = RegExp(
-  r'^((?:(?:at|on|in|by|every|tomorrow|today|tonight|next|this|monday|tuesday|wednesday|thursday|friday|'
-  r'saturday|sunday)\b).*?\d?.*?) (?:to|that says|saying|about) (?!\d)(.+)$',
+  r'^((?:(?:at|on|in|by|after|every|tomorrow|today|tonight|next|this|monday|tuesday|wednesday|thursday|friday|'
+  r'saturday|sunday)\b).*?\d?.*?|(?:\S+ ){2,6}(?:from now|later)) (?:to|that says|saying|about) (?!\d)(.+)$',
   caseSensitive: false,
 );
 
@@ -269,6 +533,11 @@ final _rules = [
     (_) => _at(At.car),
   ),
   _Rule(
+    r"^(?:(?:i|we)(?:'ve| have)? )?(?:just )?parked (?:(?:my|the|our) )?(?:car )?(?:here|there)(?: (.+?))??[,.]?"
+    r'(?: (?:so |and )?(?:save|remember|mark|keep|note) (?:it|this|that|where))?$',
+    (s) => _at(At.car, s[1]),
+  ),
+  _Rule(
     r"^where(?: did (?:i|we) (?:park|leave)(?: (?:my|the|our) car)?|(?:'s| is)(?: my| the| our)? car(?: parked)?)$"
     r'|^find (?:my|the|our) car$',
     (_) => _at(At.way, 'car'),
@@ -288,8 +557,20 @@ final _rules = [
     '^(?:$_keep) (?:my |the )?($_own) (?:as|at|to) (?:(?:my|the|this) )?(?:current )?(?:location|place|position)\$',
     (s) => _at(At.place, s[1]),
   ),
-  _Rule('^(?:save|keep|remember|mark) this as (?:my |the )?($_own)\$', (s) => _at(At.place, s[1])),
+  _Rule(
+    '^(?:save|keep|remember|mark|set|take|call) (?:this|it|here|that) (?:as|at|is) (?:my |the )?($_own)\$',
+    (s) => _at(At.place, s[1]),
+  ),
   _Rule('^(?:this|here) is (?:my |the )?($_own)\$', (s) => _at(At.place, s[1])),
+  _Rule(
+    r"^(?:(?:i|we)(?:'m|'re| am| are)? )?(?:at|in) (.+?)[,.]? (?:so |and )?(?:save|remember|mark|keep|pin) (?:it|this|that|here)(?: place| spot| location)?$"
+    r"|^(?:this|here|that)(?:'s| is) (.+?)[,.]? (?:so |and )?(?:save|remember|mark|keep|pin) (?:it|this|that|here)(?: place| spot| location)?$",
+    (s) => _at(At.place, '${s.bare(1)}${s.bare(2)}'),
+  ),
+  _Rule(
+    '^(?:$_own)[,:]? (?:is )?(?:here|this (?:place|spot))\$',
+    (s) => _at(At.place, s._m[0]!.split(RegExp('[ ,:]')).first),
+  ),
   _Rule(
     r'^(?:drop|set|put|save|add) (?:a |the )?pin(?: here)?(?: (?:called|named|as|for) (.+))?$',
     (s) => _at(At.place, s.bare(1)),
@@ -307,31 +588,92 @@ final _rules = [
       ].where((x) => x.isNotEmpty).join(' '),
     ),
   ),
+  // The word before it is often lost: "the timer for ten minutes".
+  _Rule(
+    r'^(?:\S+ ){0,3}time[rs]? (?:for|of|to) (.+)$',
+    (s) => _isTime.hasMatch(s[1]) && timerIn(s[1]) != null ? _at(At.timer, s[1]) : null,
+  ),
   _Rule(r'^(?:a )?(.*?) ?timer(?: (?:for |of )?(.+))?$', (s) {
     final rest = '${s[1]} ${s[2]}'.trim();
     return rest.isEmpty || timerIn(rest) != null ? _at(At.timer, rest) : null;
   }),
   _Rule(
-    r'^(?:(?:set|create|make|add|new|schedule|start|put) (?:me )?(?:(?:a|an|another|new) )*)?alarm'
+    r'^(?:(?:set|create|make|add|new|schedule|start|put|turn)(?: up| on)? (?:me )?)?(?:(?:a|an|another|new|my|the|up|on) )*alarm(?: clock)?'
     r'(?: (?:(?:for|at|to|on) (.*)))?$',
-    (s) => _at(
-      At.remind,
-      s[1].isEmpty ? 'Alarm' : 'Alarm ${s[1].startsWith(RegExp(r'\d')) ? 'at ' : ''}${s[1]}',
-    ),
+    (s) => _at(At.remind, _alarm(s[1])),
+  ),
+  _Rule(
+    r'^(?:(?:set|create|make|add|put|turn)(?: up| on)? )?(?:(?:a|an|my|the) )*(?:wake up )?(?:alarm|wake up call)(?: clock)?(?: set)?(?: for| at)? (.+)$',
+    (s) => _isTime.hasMatch(s[1]) || _far.hasMatch(s[1]) ? _at(At.remind, _alarm(s[1])) : null,
   ),
   _Rule(r'^wake me(?: up)?(?: (.+))?$', (s) => _at(At.remind, 'Wake up ${s[1]}'.trim())),
   _Rule(
-    r'^(?:set|create|make|add|new|schedule|start|put|give|write) (?:me )?(?:(?:a|an|another|new) )*reminder'
-    r'(?:[:,]? (?:(?:to|for|about|that|called|saying|of) )?(.*))?$'
-    r'|^reminder(?:(?:[:,]| to| for| about| that) (.+))?$',
+    r'^(?:(?:i )?(?:want to|need to|have to|must|gotta|wanna) )?(?:wake|get) up ((?:at|by|in|after|tomorrow) .+)$',
+    (s) => _hasTime.hasMatch(s[1]) ? _at(At.remind, 'Wake up ${s[1]}') : null,
+  ),
+  _Rule(
+    r'^(?:set|create|make|add|new|schedule|start|put|give|write|get|send|leave)(?: up| in)? (?:me )?(?:(?:a|an|another|new|repeating|daily|weekly|the) )*'
+    r'(?:reminder|notification|remainder)(?:[:,]? (?:(?:to|for|about|that|called|saying|of) )?(.*))?$'
+    r'|^(?:(?:a|an|another|new|the) )*reminder(?:(?:[:,]| to| for| about| that) (.+))?$',
     (s) => _at(At.remind, _reminder('${s[1]}${s[2]}')),
+  ),
+  _Rule(
+    r'^(?:reminder|(?:remember|remind)(?: me)? to|reminded (?:to|about|of|that)) (.+)$',
+    (s) => _hasTime.hasMatch(s[1]) || !s._m[0]!.toLowerCase().startsWith('reminder')
+        ? _at(At.remind, _reminder(s[1]))
+        : null,
+  ),
+  _Rule(
+    r"^(?:notify|alert|ping|nudge|warn) me(?:[:,]? (?:(?:to|that|about|of) )?(.+))?$",
+    (s) => _at(At.remind, _reminder(s[1])),
   ),
   _Rule(
     r"^(?:remind me|(?:don't|do not) let me forget)(?:[:,]? (?:(?:to|that|about|of) )?(.+))?$",
     (s) => _at(At.remind, _reminder(s[1])),
   ),
 
+  _Rule(
+    r'^(.+?)[,.]* (?:(?:and|so) )?(?:please )?remind me(?: (?:about|of) (?:it|that|this))?$',
+    (s) => s[1].contains(' ') ? _at(At.remind, s[1]) : null,
+  ),
+
+  // ---- the calendar, which is what stands under Remember ----
+  _Rule(
+    r'^(?:add|put|write|enter|save|note|mark|schedule)(?: down)? (.+) (?:to|on|in|into|onto) (?:my |the |our )?(?:calendar|agenda|schedule)$'
+    r'|^(?:add|put)(?: this| it)? (?:to|on|in|into) (?:my |the |our )?calendar[:,]? (.+)$',
+    (s) => _at(At.remind, _reminder('${s.bare(1)}${s.bare(2)}')),
+  ),
+  _Rule(
+    r'^(?:schedule|book|arrange|plan|set|set up|create|add|make|put)(?: me)? (?:(?:a|an|the|my|our|new|another|weekly|daily) )*'
+    r'((?:doctor.?s? |dentist |work |team |business |lunch |dinner |birthday )?(?:meetings?|appointments?|events?|interviews?|calendar (?:entry|event)))\b[:,]? ?(.*)$',
+    (s) => _at(At.remind, '${_capital(s[1])} ${s[2]}'.trim()),
+  ),
+  _Rule(
+    r'^(?:(?:schedule|arrange|plan)(?: me)? (?:(?:a|an|the|my|our) )*(.+)|(book .+))$',
+    (s) => _hasTime.hasMatch('${s[1]}${s[2]}') ? _at(At.remind, '${s[1]}${s[2]}') : null,
+  ),
+
   // ---- the shopping list, to-dos and lists ----
+  // "The list" is the one for shopping, when what goes on it can be bought.
+  _Rule(
+    r'^(?:add|put|write|include) (.+?) (?:to|on|onto|in|into) (?:my |the |our )?list$',
+    (s) => _at(_buys(s[1]) ? At.shopping : At.todo, _buys(s[1]) ? _items(s[1]) : s[1]),
+  ),
+  _Rule(
+    r"^(?:(?:i|we) (?:still )?)?(?:need|need more|gotta get|have to get|need to get|need to pick up|pick up|get|get me|get some) (?!to )(.+)$",
+    (s) => _buys(s[1]) ? _at(At.shopping, _items(s[1])) : null,
+  ),
+  // The word before what is added is often lost.
+  _Rule(r'^(?:(?:i|and|at|had) )?(.+?) (?:to|on) (?:my|the) (shopping|grocery|to-? ?do) list$', (
+    s,
+  ) {
+    if (_asked.hasMatch(s[1])) return null;
+    return s[1].split(' ').length > 6
+        ? null
+        : s[2].toLowerCase().startsWith('to')
+        ? _at(At.todo, s[1])
+        : _at(At.shopping, _items(s[1]));
+  }),
   _Rule(
     r'^(?:add|put|write) (.+?) (?:to|on|onto|in|into) (?:(?:my|the|our) )?(?:shopping|groceries|grocery|buying)(?: list)?$',
     (s) => _at(At.shopping, _items(s[1])),
@@ -342,7 +684,7 @@ final _rules = [
     (_) => _at(At.shopping),
   ),
   _Rule(
-    r"^(?:buy|we(?:'re| are) out of|i(?:'m| am) out of|we need to buy|i need to buy) (.+)$",
+    r"^(?:buy|(?:we(?:'re| are)|i(?:'m| am)) (?:out of|running (?:out of|low on))|(?:(?:we|i) )?(?:need|have|gotta|got) (?:to )?buy) (.+)$",
     (s) => _at(At.shopping, _items(s[1])),
   ),
   _Rule(
@@ -353,6 +695,10 @@ final _rules = [
     r"^(?:(?:add|create|make|new|write) (?:(?:a|an|new) )*(?:to-? ?do|task)(?:[:,]| to| called)? |(?:to-? ?do|task)[:,] )"
     r'(?!lists?$)(.+)$',
     (s) => _at(At.todo, s[1]),
+  ),
+  _Rule(
+    '^to-? ?do ((?:$_tasks) .+)\$',
+    (s) => s[1].split(' ').length <= 7 ? _at(At.todo, s[1]) : null,
   ),
   _Rule('^(?:$_make)(?: me)? (?:(?:a|an|the|new) )*(.*?) ?(?:check ?)?list'
       r'(?: (?:called|named|for) (.+?))?(?:[:,]? (?:with|of|containing|saying) (.+))?$', (s) {
@@ -382,6 +728,11 @@ final _rules = [
     r"^(?:(?:i|we)(?:'ve| have)? )?(?:just )?(?:spent|paid) (.+)$",
     (s) => moneyIn(s[1]) == null || _spell.hasMatch(s[1]) ? null : _at(At.spent, s[1]),
   ),
+  // "Twelve fifty on lunch": money without its name, and always for something.
+  _Rule(r"^(?:(?:i|we)(?:'ve| have)? )?(?:just )?(?:spent|paid) (.+?) ((?:on|for) .+)$", (s) {
+    final price = priceIn(s[1]);
+    return price == null ? null : _at(At.spent, '$price ${s[2]}');
+  }),
   _Rule(
     r'^(?:add|log|track|new|save|note)(?: (?:an?|my|new))* (?:expense|spending)(?:s)?(?:[:,]? (?:of |for )?(.+))?$',
     (s) => _at(At.spent, s[1]),
@@ -425,6 +776,8 @@ final _rules = [
     r'(?: scanner| reader| scan)?$|^(?:scan|read) (?:(?:a|an|the|this|that|my) )*code$',
     (_) => _at(At.code),
   ),
+  // Nothing else is called so, whatever was heard before it.
+  _Rule(r'^(?:\S+ ){1,3}qr ?-?code$', (_) => _at(At.code)),
   _Rule(
     r'^(?:start|open|do|make|begin|new|take) (?:(?:a|the|an|new|to) )*scan(?:ner|ning)?(?: .+)?$|^(?:a )?scan(?: (?:a|an|the|this|that|these|it|my|some|in)(?: .+)?)?$',
     (_) => _at(At.scan),
@@ -500,7 +853,7 @@ final _rules = [
 
   // ---- the way there ----
   _Rule(
-    '^(?:go|head|drive|walk|get me|take me|bring me)(?: back)?(?: to)?(?: (?:my|the))? ($_own|car|airport|station)\$',
+    '^(?:go|head|drive|walk|get me|take me|bring me|navigate(?: me)?|guide me|directions?|route|way|how (?:do|can) (?:i|we) get)(?: back)?(?: to)?(?: (?:my|the))? ($_own|car|airport|station)\$',
     (s) => _at(At.way, s[1]),
   ),
   _Rule(
@@ -515,6 +868,14 @@ final _rules = [
     r"^(?:what(?:'s| is| are)|how much (?:is|are)|calculate|work out|convert|compute) (.*\d.*)$",
     (s) => SpokenDeed(Deed.sum, rest: _sum(s[1])),
   ),
+  _Rule(r"^(?:what(?:'s| is| are)|how much (?:is|are)|calculate|work out|convert|compute) (.+)$", (
+    s,
+  ) {
+    final x = _sum(figures(s[1]));
+    return RegExp(r'^\d.*(?:[%*/+-]| (?:in|to) )').hasMatch(x)
+        ? SpokenDeed(Deed.sum, rest: x)
+        : null;
+  }),
 
   // ---- everything that is there ----
   _Rule(
@@ -612,8 +973,17 @@ const _pages = [
   ({'rules', 'automations'}, 'Rules', Ph.lightning, '/rules'),
   ({'hidden', 'hidden things', 'secrets', 'hidden stuff'}, 'Hidden', Ph.eyeSlash, '/hidden'),
   (
-    {'removed', 'removed things', 'trash', 'bin', 'deleted things', 'history', 'recycle bin'},
-    'Removed',
+    {
+      'removed',
+      'removed things',
+      'trash',
+      'bin',
+      'deleted things',
+      'history',
+      'recycle bin',
+      'past edits',
+    },
+    'Recycle bin',
     Ph.trash,
     '/history',
   ),

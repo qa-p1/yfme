@@ -18,7 +18,12 @@ import 'keep_here.dart';
 import 'spoken.dart';
 
 /// What the line over the box says while somebody speaks.
-(IconData, String, String) sayListening(String words, {required bool thinking, required int turn}) {
+(IconData, String, String) sayListening(
+  String words, {
+  List<String> others = const [],
+  required bool thinking,
+  required int turn,
+}) {
   if (words.isEmpty) {
     return thinking
         ? (Ph.microphone, 'One moment', 'Reading what you said')
@@ -28,7 +33,7 @@ import 'spoken.dart';
             'Like “${spokenExamples[turn % spokenExamples.length].$2}”',
           );
   }
-  final (icon, name) = switch (Spoken.of(words)) {
+  final (icon, name) = switch (Spoken.of(words, others: others)) {
     SpokenAt(:final call) => (call.what.icon, call.what.label),
     SpokenPage(:final icon, :final label) => (icon, label),
     SpokenDeed(:final deed) => (deed.icon, deed.label),
@@ -181,11 +186,29 @@ enum FirstWords { get, record }
 
 /// Offers to get what words are understood with, once. [job] tells how far that is.
 class FirstWordsSheet extends ConsumerWidget {
-  const FirstWordsSheet({super.key});
+  const FirstWordsSheet({super.key, this.better = false});
+
+  /// It hears already, and could hear much better.
+  final bool better;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final (on, job) = ref.now((s) => (s.on('speech'), s.job('speech')));
+    if (better) {
+      return AskSheet(
+        title: 'yfme can hear better now',
+        text:
+            'Also when you mumble, or when it is loud around you. For that it downloads '
+            '${sizeText(job.size - job.here)} once, best on Wi-Fi. Until it is here, it hears as before.',
+        children: [
+          YfPrimaryButton(
+            label: 'Download it',
+            onTap: () => Navigator.of(context).pop(FirstWords.get),
+          ),
+          YfQuietButton(label: 'Not now', onTap: () => Navigator.of(context).pop()),
+        ],
+      );
+    }
     final comes = on && job.problem == null;
     return AskSheet(
       title: 'Tell yfme what to do',
@@ -193,7 +216,7 @@ class FirstWordsSheet extends ConsumerWidget {
           ? 'What it understands words with is on its way: ${sayPart(job.part)} of ${sizeText(job.size)}. '
                 'Tap the microphone again when it is here.'
           : 'Say “Save my current location as home” or “Set a reminder”, and it is done. For that it downloads '
-                '${sizeText(job.size)} once. Your voice stays on this device. Voice notes and videos are turned into words with it, too.',
+                '${sizeText(job.size)} once, best on Wi-Fi. Your voice stays on this device. Voice notes and videos are turned into words with it, too.',
       children: [
         if (job.problem case final code?)
           Text(AppFailure(code).text, style: YfType.body.copyWith(color: context.yf.warn)),

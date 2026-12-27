@@ -9,6 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 const HOST: &str = "https://huggingface.co";
 
+const QUICK: &str = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8";
+const QUICK_REV: &str = "1b9656b62082e659d631466eedad15e7fa75b2e0";
+
 /// One file of a model.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct File {
@@ -36,14 +39,49 @@ pub struct Pair {
     pub words: (u64, &'static str),
 }
 
-pub const SPEECH: &[File] = &[File {
-    name: "speech.bin",
-    repo: "ggerganov/whisper.cpp",
-    rev: "5359861c739e955e79d9a303bcbc70fb988958b1",
-    path: "ggml-base-q5_1.bin",
-    size: 59_707_625,
-    sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
-}];
+/// The first one hears every language. With it alone the words are read already, while the others come.
+pub const SPEECH: &[File] = &[
+    File {
+        name: "speech.bin",
+        repo: "ggerganov/whisper.cpp",
+        rev: "5359861c739e955e79d9a303bcbc70fb988958b1",
+        path: "ggml-base-q5_1.bin",
+        size: 59_707_625,
+        sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+    },
+    File {
+        name: "quick-words.txt",
+        repo: QUICK,
+        rev: QUICK_REV,
+        path: "bpe.vocab",
+        size: 117_408,
+        sha256: "41d5e71b3591642eff088151efd7acd4e750124cc0054c8ba9fa3245187a4804",
+    },
+    File {
+        name: "quick-choose.onnx",
+        repo: QUICK,
+        rev: QUICK_REV,
+        path: "joiner.int8.onnx",
+        size: 6_355_277,
+        sha256: "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+    },
+    File {
+        name: "quick-remember.onnx",
+        repo: QUICK,
+        rev: QUICK_REV,
+        path: "decoder.int8.onnx",
+        size: 11_845_274,
+        sha256: "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+    },
+    File {
+        name: "quick-listen.onnx",
+        repo: QUICK,
+        rev: QUICK_REV,
+        path: "encoder.int8.onnx",
+        size: 653_312_901,
+        sha256: "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f",
+    },
+];
 
 pub const MEANING: &[File] = &[
     File {
@@ -219,6 +257,26 @@ impl Models {
         !n.is_empty()
             && n.iter()
                 .all(|(n, _, size, _)| self.dir.join(n).metadata().is_ok_and(|m| m.len() == *size))
+    }
+
+    /// Whether a feature can be used, also while a better model for it is still on its way.
+    pub fn works(&self, name: &str) -> bool {
+        self.has(name) || name == "speech" && self.dir.join(SPEECH[0].name).exists()
+    }
+
+    /// Somebody asked for it, and yfme was closed before all of it came.
+    pub fn begun(&self, name: &str) -> bool {
+        let here = |f: String| self.dir.join(f).exists();
+        !self.has(name)
+            && Self::needs(name).into_iter().enumerate().any(|(i, (n, ..))| {
+                // The first one for speech may be from an earlier yfme, which had no more. The rest is only fetched when somebody says so.
+                here(format!("{n}.part")) || here(n) && (name != "speech" || i > 0)
+            })
+    }
+
+    /// The better ear, once all of it is here.
+    pub fn quick(&self) -> bool {
+        self.has("speech")
     }
 
     pub fn path(&self, file: &str) -> Result<PathBuf> {

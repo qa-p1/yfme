@@ -223,6 +223,89 @@ void main() {
     }),
   );
 
+  test(
+    'as somebody says it who is in a hurry',
+    () => _all({
+      'yo save this place as home real quick': '@place home',
+      'I’m at the gym, save it': '@place gym',
+      'This is my home, save it.': '@place home',
+      'save my location quick': '@place',
+      'Parked my car here. Remember it.': '@car',
+      'How do I get home?': '@way home',
+      'Navigate home': '@way home',
+      'Gonna need a reminder to call the bank tomorrow': '@remind call the bank tomorrow',
+      'Reminder buy flowers tonight': '@remind buy flowers tonight',
+      'Schedule a meeting with Sam tomorrow at noon': '@remind Meeting with Sam tomorrow at noon',
+      'Add lunch with Ana on Friday to my calendar': '@remind lunch with Ana on Friday',
+      'I have a flight on Monday, remind me': '@remind I have a flight on Monday',
+      'We need milk': '@shopping milk',
+      'need to buy eggs and butter': '@shopping eggs, butter',
+      'Add bananas to the list': '@shopping bananas',
+      'Add fix the bike to my list': '@todo fix the bike',
+      'To do fix the bike': '@todo fix the bike',
+      'I spent twelve fifty on lunch': '@spent 12.50 on lunch',
+      'spent forty on groceries': '@spent 40 on groceries',
+      'Just paid thirty bucks for gas': '@spent thirty bucks for gas',
+      'What is eighteen percent of two hundred?': 'sum 18% of 200',
+    }),
+  );
+
+  test(
+    'how long is not when',
+    () => _all({
+      'Set a alarm for 2 hours': '@remind Alarm in 2 hours',
+      'Set an alarm for two hours from now': '@remind Alarm two hours from now',
+      'Alarm in half an hour': '@remind Alarm in half an hour',
+      'Set an alarm for an hour and a half': '@remind Alarm in an hour and a half',
+      'Set an alarm for 2': '@remind Alarm at 2',
+      'Set an alarm for six thirty': '@remind Alarm at 6:30',
+      'Set an alarm for tomorrow at 7': '@remind Alarm tomorrow at 7',
+      'Set an alarm for friday at 8': '@remind Alarm friday at 8',
+      'Wake me up after 2 hours': '@remind Wake up after 2 hours',
+      'Set a reminder for 2 hours': '@remind in 2 hours',
+      'Set a reminder for 20 minutes to check the oven': '@remind check the oven in 20 minutes',
+      'Remind me 2 hours from now to call Mum': '@remind call Mum 2 hours from now',
+      'Remind me in five': '@remind in five minutes',
+      'Remind me to walk for 2 hours tomorrow': '@remind walk for 2 hours tomorrow',
+      'Set a timer for a couple of minutes': '@timer a couple of minutes',
+    }),
+  );
+
+  test(
+    'what only sounds like it',
+    () => _all({
+      'They have my location.': '@place',
+      'Take this as home.': '@place home',
+      'Mind me in twenty minutes to take the pizza out.':
+          '@remind take the pizza out in twenty minutes',
+      'Get a reminder for the dentist on Friday at three.':
+          '@remind the dentist on Friday at three',
+      'And an alarm for six thirty.': '@remind Alarm at 6:30',
+      'The timer for ten minutes.': '@timer ten minutes',
+      'Time of five minutes.': '@timer five minutes',
+      'Productions to work.': '@way work',
+      'I call the plumber to my to-do list.': '@todo call the plumber',
+      'Organic QR code.': '@code',
+      'Can this.': '@scan',
+      'Under that.': 'undo',
+      'and a photo from my gallery.': '@photos',
+    }),
+  );
+
+  test('the other ways to understand it count when the first makes no sense', () {
+    String said(String s, List<String> others, {bool screen = true}) =>
+        switch (Spoken.of(s, others: others, screen: screen)) {
+          SpokenAt(:final call) => EnumName(call.what).name,
+          SpokenDeed(:final deed) => deed.name,
+          _ => '-',
+        };
+    expect(said('It’s my colour.', const []), '-');
+    expect(said('It’s my colour.', const ['Where’s my car?']), 'way');
+    expect(said('Stop recording.', const ['Start recording.']), 'stopScreen');
+    expect(said('Stop recording.', const ['Start recording.'], screen: false), 'voice');
+    expect(said('Stop the screen recording.', const [], screen: false), 'stopScreen');
+  });
+
   test('anything else is only words, as they were said', () {
     for (final said in [
       'I had a lovely day at the lake.',
@@ -261,6 +344,16 @@ void main() {
       'Start the car',
       'Stop the car',
       'Open the window',
+      'I cannot agree with you there',
+      'You cannot refuse to dance',
+      'Did you fix the bike?',
+      'We need more time',
+      'We need to be there at 5',
+      'Get well soon',
+      'What is one thing you love?',
+      'He was in time for the train',
+      'And it was done for the best',
+      'It cannot last long',
     ]) {
       expect(_short(said), '"$said"', reason: said);
     }
@@ -283,6 +376,8 @@ void main() {
   test('the test of the real model hears with the same hint, and what it says is understood', () {
     const folder = 'rust/core/tests/commands';
     expect(File('$folder/hint.txt').readAsStringSync().trim(), spokenHint);
+    final phrases = {for (final p in spokenPhrases) p.replaceAll('…', '').trim()};
+    expect(File('$folder/phrases.txt').readAsLinesSync(), phrases);
     for (final said in File('$folder/said.txt').readAsLinesSync()) {
       expect(Spoken.of(said, devices: _devices), isNot(isA<SpokenText>()), reason: said);
     }

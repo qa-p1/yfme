@@ -30,7 +30,7 @@ const _small = {
   'fifty': 50, 'sixty': 60, 'seventy': 70, 'eighty': 80, 'ninety': 90,
 };
 
-final _words = '(?:${_small.keys.join('|')}|hundred)';
+final _words = '(?:${_small.keys.join('|')}|hundred|thousand)';
 final _number = '(\\d+(?:[.,]\\d+)?|$_words(?:(?:[ -]| and )$_words)*)';
 
 /// `45`, `1,5`, `forty-five`, `two hundred and ten`. Null when it is no number.
@@ -42,6 +42,8 @@ double? numberIn(String said) {
     if (w == 'and') continue;
     if (w == 'hundred') {
       all = (all == 0 ? 1 : all) * 100;
+    } else if (w == 'thousand') {
+      all = (all == 0 ? 1 : all) * 1000;
     } else {
       final n = _small[w];
       if (n == null) return null;
@@ -50,6 +52,56 @@ double? numberIn(String said) {
     any = true;
   }
   return any ? all.toDouble() : null;
+}
+
+final _run = RegExp('\\b$_words(?:(?:[ -]| and )$_words)*\\b', caseSensitive: false);
+
+/// `twelve times seven` as `12 times 7`.
+String figures(String said) => said.replaceAllMapped(
+  _run,
+  (m) => const {'a', 'an'}.contains(m[0]!.toLowerCase()) ? m[0]! : '${numberIn(m[0]!)!.round()}',
+);
+
+const _ones = 'one|two|three|four|five|six|seven|eight|nine';
+final _clock = RegExp(
+  '\\b($_ones|ten|eleven|twelve)[ -](?:(?:oh|o)[ -]($_ones)|(ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|'
+  'seventeen|eighteen|nineteen)|(twenty|thirty|forty|fifty)(?:[ -]($_ones))?)\\b',
+  caseSensitive: false,
+);
+final _timeBefore = RegExp(
+  r'\b(?:at|for|by|from|until|till|around|about|before|after|to) $',
+  caseSensitive: false,
+);
+final _timeAfter = RegExp(
+  r'^ ?(?:[ap]\.? ?m\b|in the (?:morning|afternoon|evening)|tonight|tomorrow|today|on|every|$|[,.])',
+  caseSensitive: false,
+);
+
+/// `at six thirty` as `at 6:30`. A time stands behind a word like `at`, and nothing is counted behind it.
+String clockIn(String said) => said.replaceAllMapped(_clock, (m) {
+  if (!_timeBefore.hasMatch(said.substring(0, m.start)) ||
+      !_timeAfter.hasMatch(said.substring(m.end))) {
+    return m[0]!;
+  }
+  int n(int i) => m[i] == null ? 0 : numberIn(m[i]!)!.round();
+  return '${n(1)}:${'${n(2) + n(3) + n(4) + n(5)}'.padLeft(2, '0')}';
+});
+
+/// `twelve fifty` as `12.50` and `forty` as `40`, for money that is said without its name. Null when it is no number.
+String? priceIn(String said) {
+  if (_clock.firstMatch(said) case final m? when m.start == 0 && m.end == said.length) {
+    return clockIn('at $said').substring(3).replaceFirst(':', '.');
+  }
+  final pair = RegExp(
+    '^($_words(?:[ -]$_words)?)[ -]((?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](?:$_ones))?)\$',
+    caseSensitive: false,
+  ).firstMatch(said);
+  if (pair != null) {
+    final (a, b) = (numberIn(pair[1]!), numberIn(pair[2]!));
+    if (a != null && b != null && a < 100) return '${a.round()}.${b.round()}';
+  }
+  final n = numberIn(said);
+  return n == null || n <= 0 ? null : '${n == n.roundToDouble() ? n.round() : n}';
 }
 
 const _units = {
@@ -70,7 +122,10 @@ final _alone = RegExp(r'^\d{1,3}(?=\s|$)');
 /// How long a timer runs, and what for: `10 minutes pasta`, `an hour and a half`, `the tea, 4 min`. A number alone is
 /// minutes. Null when no time is said.
 ({Duration time, String what})? timerIn(String text) {
-  var rest = text.trim();
+  var rest = text
+      .trim()
+      .replaceAll(RegExp(r'\ba couple(?: of)?\b', caseSensitive: false), '2')
+      .replaceAll(RegExp(r'\ba few\b', caseSensitive: false), '3');
   var seconds = 0.0;
   String cut(RegExpMatch m) => '${rest.substring(0, m.start)} ${rest.substring(m.end)}';
   for (final (say, s) in [(_halfHour, 1800), (_quarter, 900)]) {

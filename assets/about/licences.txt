@@ -17,6 +17,11 @@ Copyright (c) 2022 OpenAI. MIT License. https://github.com/openai/whisper
 In the form of whisper.cpp, Copyright (c) 2023-2026 The ggml authors. MIT License.
 Only downloaded when "Turn speech into words" is on.
 
+== Model: Parakeet TDT 0.6B v3 (speech into words)
+Copyright (c) NVIDIA Corporation. Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/
+https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3. Changed: made smaller, to 8 bits, by the sherpa-onnx project.
+Only downloaded when "Turn speech into words" is on.
+
 == Model: multilingual-e5-small (finding by meaning)
 Copyright (c) Microsoft Corporation. MIT License. https://huggingface.co/intfloat/multilingual-e5-small
 Only downloaded when it is switched on.
