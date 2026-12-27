@@ -2,6 +2,7 @@
 //! small Whisper when somebody mumbles or a street is near, and it is faster, because it looks only at what was said and not always at
 //! half a minute. Whisper stays for all other languages.
 use super::speech::Said;
+use crate::jobs::halve;
 use crate::{CoreError, Result};
 use rten::{Model, NodeId, ValueOrView};
 use rten_tensor::prelude::*;
@@ -208,7 +209,12 @@ pub struct Quick {
 
 /// On a phone the file itself is the memory: the system may let go of it when it needs room, and does not end yfme for it. A computer
 /// reads it, because Windows removes no file that is used so.
-fn open(path: &Path) -> Result<Model> {
+fn open(path: &Path, half: bool) -> Result<Model> {
+    if half {
+        let mut b = std::fs::read(path)?;
+        halve::halve(&mut b)?;
+        return Model::load(b).map_err(odd);
+    }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
         // SAFETY: the file lies in yfme's own folder. Nothing writes into it after its hash was checked; it is only removed, which
@@ -228,9 +234,14 @@ impl Quick {
     ];
 
     pub fn new(dir: &Path) -> Result<Quick> {
+        Self::with(dir, halve::needed())
+    }
+
+    /// `half`: with weights of 7 bits, which every processor can work with.
+    pub fn with(dir: &Path, half: bool) -> Result<Quick> {
         let [words, choose, remember, listen] = Self::FILES.map(|f| dir.join(f));
         let bits = Bits::read(&std::fs::read_to_string(words)?)?;
-        let (listen, remember, choose) = (open(&listen)?, open(&remember)?, open(&choose)?);
+        let (listen, remember, choose) = (open(&listen, half)?, open(&remember, half)?, open(&choose, half)?);
         let io = |m: &Model, a: &str, b: &str| -> Result<Io> {
             Ok(Io {
                 a: m.node_id(a).map_err(odd)?,

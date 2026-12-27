@@ -97,10 +97,14 @@ fn begins(s: &[i16]) -> usize {
     s.chunks(800).position(|w| loud(w) > most / 100.0).unwrap() * 800
 }
 
-/// The small one alone, as it hears while the better one is on its way, and both.
-fn ears(m: &Models) -> [Ear; 2] {
+/// The small one alone, as it hears while the better one is on its way, both, and both as on a PC whose processor has no VNNI.
+fn ears(m: &Models) -> [Ear; 3] {
     let small = || Ear::new(&m.path("speech.bin").unwrap()).unwrap();
-    [small(), small().with(Some(Quick::new(&m.dir).unwrap()))]
+    [
+        small(),
+        small().with(Some(Quick::new(&m.dir).unwrap())),
+        small().with(Some(Quick::with(&m.dir, true).unwrap())),
+    ]
 }
 
 #[tokio::test(flavor = "multi_thread")]

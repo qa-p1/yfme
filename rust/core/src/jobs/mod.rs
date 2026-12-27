@@ -1,6 +1,7 @@
 //! Reading and understanding, all of it on the person's devices. One device reads a thing once and all get
 //! the result. One job at a time, and none while something plays or the battery is low.
 mod common;
+pub mod halve;
 pub mod meaning;
 pub mod models;
 pub mod quick;

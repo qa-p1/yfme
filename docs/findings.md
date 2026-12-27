@@ -130,3 +130,6 @@ the spec's platform lists.
   one with a password has a page of its own now, and the switch is the backup.
 - 2026-12-27, whether an iPhone lets yfme into the folder again after a new install with the bookmark from its safe is not known. Where it does not, yfme asks for the
   folder and opens Files at that place.
+- 2026-12-27, Parakeet heard nothing on a build machine and everything on others. Its weights have 8 bits, and processors for PCs without VNNI (AVX-512) add two products
+  into 16 bits, which overflows. That is most PCs people have; phones and Macs with Apple's processor are not concerned. `halve.rs` halves the weights in memory while the
+  model is opened there. On 20 commands it hears as well as before: 16 word for word, against 15. The test runs both ways on every machine.
