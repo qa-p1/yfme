@@ -83,7 +83,7 @@ class TwiceSheet extends ConsumerWidget {
               final done = await ref.run(Remove(extra));
               if (done == null || !context.mounted) return;
               Navigator.of(context).pop();
-              showYfToast(context, '${sayCount(extra.length, 'thing')} went to Removed');
+              showYfToast(context, '${sayCount(extra.length, 'thing')} went to the Recycle bin');
             },
           ),
       ],

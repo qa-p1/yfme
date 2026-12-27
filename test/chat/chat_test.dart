@@ -89,20 +89,16 @@ void main() {
       expect(find.text('Show me the list of apps'), findsOneWidget);
     });
 
-    testWidgets('a way goes when it is done, and all after the third thing', (t) async {
+    testWidgets('the ways to begin go with the first thing', (t) async {
       await show(t);
       expect(find.text('Drop your first thing'), findsOneWidget);
       await core.drop(const Drop(text: 'Hello me'));
       await settle(t);
       expect(find.text('Hello me'), findsOneWidget);
       expect(find.text('Drop your first thing'), findsNothing);
-      expect(find.text('Write a note'), findsNothing);
-      expect(find.text('Add photos'), findsOneWidget);
-      await core.drop(const Drop(text: 'two'));
-      await core.drop(const Drop(text: 'three'));
-      await settle(t);
-      expect(find.text('Add photos'), findsNothing);
-      expect(find.text('Hello me'), findsOneWidget);
+      for (final way in ['Share a reel', 'Add photos', 'Write a note', 'Add your computer']) {
+        expect(find.text(way), findsNothing);
+      }
     });
 
     testWidgets('fits everywhere', (t) => everywhere(t, FirstPage.new, core: FakeCore.empty));

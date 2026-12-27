@@ -259,7 +259,7 @@ class _DrawPageState extends ConsumerState<DrawPage> {
             YfEmpty(
               icon: Ph.trash,
               title: 'It is not there any more',
-              detail: 'It may lie in Removed, where things stay for 30 days.',
+              detail: 'It may lie in the Recycle bin, where things stay for 30 days.',
             ),
           ],
         );

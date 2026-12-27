@@ -97,3 +97,14 @@ const monthNames = [
 ];
 
 String _two(int n) => '$n'.padLeft(2, '0');
+
+/// The last backup and where it is, from what the core says about it: `Last night, to “Blue disk”`.
+String sayBackup(Map<String, Object?>? backup, Steps? running) {
+  if (running != null) return 'Backing up, ${sayPart(running.part)}';
+  final at = momentOr(backup?['at']);
+  if (at == null) return 'None yet';
+  final folder = str(backup?['folder']);
+  final name = folder.split(RegExp(r'[/\\]')).where((x) => x.isNotEmpty).lastOrNull ?? folder;
+  final ago = sayAgo(at);
+  return '${ago[0].toUpperCase()}${ago.substring(1)}, to “$name”';
+}

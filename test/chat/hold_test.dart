@@ -229,10 +229,11 @@ void main() {
         ('Days', 'On this day', '/days'),
         ('Moving now', '2 files', '/transfers'),
         ('My devices', '4, all up to date', '/devices'),
+        ('Backup', 'Yesterday, to “Blue disk”', '/backup'),
         ('Space', 'What stays on this phone', '/storage'),
         ('Rules', 'PDFs to Desk PC, and 3 more', '/rules'),
         ('Hidden', 'Opens with your fingerprint', '/hidden'),
-        ('Removed and older versions', 'Kept for 30 days', '/history'),
+        ('Recycle bin', 'What you removed, and past edits', '/history'),
         ('Settings', null, '/settings'),
       ]) {
         await show(t, const [], page: const MenuPage());
@@ -255,12 +256,12 @@ void main() {
     });
   });
 
-  testWidgets('older versions stand there when there are some', (t) async {
+  testWidgets('past edits stand there when there are some', (t) async {
     await show(t, ['cabinnote']);
-    await tap(t, 'Older versions');
+    await tap(t, 'Past edits');
     expect(find.text('/history?thing=cabinnote'), findsOneWidget);
     await show(t, ['wifi']);
-    expect(find.text('Older versions'), findsNothing);
+    expect(find.text('Past edits'), findsNothing);
   });
 
   testWidgets('a picture is printed on a computer, here or there', (t) async {

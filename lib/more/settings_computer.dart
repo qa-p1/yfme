@@ -246,42 +246,6 @@ class _SpaceHereState extends ConsumerState<SpaceHere> {
   }
 }
 
-/// When the last backup was made, and where. With [button] it can be made from here.
-class BackupRow extends ConsumerWidget {
-  const BackupRow({super.key, this.button = false});
-  final bool button;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final a = ref.watch(askProvider(const Ask('backup'))).value;
-    final running = ref.now((s) => s.backup);
-    final folder = str(a?['folder']);
-    final name = folder.split(RegExp(r'[/\\]')).where((x) => x.isNotEmpty).lastOrNull ?? folder;
-    final at = momentOr(a?['at']);
-    final ago = at == null ? '' : sayAgo(at);
-    void open() => context.push('/backup');
-    // Without a folder, or with its disk away, the page says what is to be done.
-    void now() {
-      if (folder.isEmpty || a?['there'] != true) return open();
-      ref.run(Backup(folder));
-    }
-
-    return YfRow(
-      icon: Ph.floppyDisk,
-      title: 'Backup',
-      detail: running != null
-          ? 'Backing up, ${sayPart(running.part)}'
-          : at == null
-          ? 'None yet'
-          : '${ago[0].toUpperCase()}${ago.substring(1)}, to “$name”',
-      trailing: button
-          ? YfQuietButton(label: 'Back up', expand: false, onTap: running == null ? now : null)
-          : null,
-      onTap: open,
-    );
-  }
-}
-
 /// What an open disk means, and what helps.
 Future<void> showDiskLock(BuildContext context) =>
     showYfSheet<void>(context, builder: (_) => const _DiskSheet());
@@ -327,6 +291,35 @@ class _DiskSheet extends ConsumerWidget {
           ),
         YfQuietButton(label: 'Close', onTap: () => Navigator.of(context).pop()),
       ],
+    );
+  }
+}
+
+/// When the last backup was made, and where. With [button] it can be made from here.
+class BackupRow extends ConsumerWidget {
+  const BackupRow({super.key, this.button = false});
+  final bool button;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = ref.watch(askProvider(const Ask('backup'))).value;
+    final running = ref.now((s) => s.backup);
+    final folder = str(a?['folder']);
+    void open() => context.push('/backup');
+    // Without a folder, or with its disk away, the page says what is to be done.
+    void now() {
+      if (folder.isEmpty || a?['there'] != true) return open();
+      ref.run(Backup(folder));
+    }
+
+    return YfRow(
+      icon: Ph.floppyDisk,
+      title: 'Backup',
+      detail: sayBackup(a, running),
+      trailing: button
+          ? YfQuietButton(label: 'Back up', expand: false, onTap: running == null ? now : null)
+          : null,
+      onTap: open,
     );
   }
 }

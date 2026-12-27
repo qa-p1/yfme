@@ -28,10 +28,10 @@ void main() {
     'editing it': (id) => EditPage(thing: id),
   };
   for (final MapEntry(key: name, value: page) in pages.entries) {
-    testWidgets('$name: gone leads to Removed', (t) async {
+    testWidgets('$name: gone leads to the Recycle bin', (t) async {
       await pumpScreen(t, page('nobody'));
       expect(find.text('It is not there any more'), findsOneWidget);
-      await t.tap(find.text('Look in Removed'));
+      await t.tap(find.text('Look in the bin'));
       await settle(t);
       expect(find.text('/history'), findsOneWidget);
     });

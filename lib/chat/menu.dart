@@ -84,6 +84,15 @@ class MenuPage extends ConsumerWidget {
             onTap: () => go('/devices'),
           ),
           YfRow(
+            icon: Ph.floppyDisk,
+            title: 'Backup',
+            detail: sayBackup(
+              ref.watch(askProvider(const Ask('backup'))).value,
+              ref.now((s) => s.backup),
+            ),
+            onTap: () => go('/backup'),
+          ),
+          YfRow(
             icon: Ph.hardDrives,
             title: 'Space',
             detail: 'What stays on this $here',
@@ -109,8 +118,8 @@ class MenuPage extends ConsumerWidget {
           ),
           YfRow(
             icon: Ph.clockCounterClockwise,
-            title: 'Removed and older versions',
-            detail: 'Kept for 30 days',
+            title: 'Recycle bin',
+            detail: 'What you removed, and past edits',
             onTap: () => go('/history'),
           ),
           YfRow(icon: Ph.gearSix, title: 'Settings', onTap: () => go('/settings')),

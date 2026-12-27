@@ -11,7 +11,7 @@ import '../support/shots.dart';
 import '../support/stand_ins.dart';
 import '../support/told.dart';
 
-/// Older versions cannot be read.
+/// Past edits cannot be read.
 class NoVersions extends ToldCore {
   bool works = false;
   @override
@@ -60,7 +60,7 @@ void main() {
       behind(const HistoryPage()),
       core: core,
       dark: false,
-      before: () => tapText(t, 'Older versions'),
+      before: () => tapText(t, 'Past edits'),
     );
     await shoot(
       t,
@@ -112,13 +112,13 @@ void main() {
     await tapText(t, 'Empty now');
     await tapText(t, 'Remove for good');
     expect(core.last<EmptyRemoved>(), isNotNull);
-    expect(find.text('Nothing was removed'), findsOneWidget);
+    expect(find.text('The bin is empty'), findsOneWidget);
     expect(find.text('Empty now'), findsNothing);
   });
 
   testWidgets('see, compare and bring back an older note', (t) async {
     await open(t);
-    await tapText(t, 'Older versions');
+    await tapText(t, 'Past edits');
     await tapIn(t, 'Cabin weekend', 'See');
     expect(find.byType(VersionsSheet), findsOneWidget);
     await t.tap(find.byIcon(Ph.caretDown).at(3));
@@ -150,13 +150,13 @@ void main() {
   testWidgets('nothing there, and a core that cannot say', (t) async {
     core = ToldCore(empty: true);
     await open(t);
-    expect(find.text('Nothing was removed'), findsOneWidget);
-    await tapText(t, 'Older versions');
+    expect(find.text('The bin is empty'), findsOneWidget);
+    await tapText(t, 'Past edits');
     expect(find.text('Nothing changed yet'), findsOneWidget);
     final broken = NoVersions();
     core = broken;
     await open(t);
-    await tapText(t, 'Older versions');
+    await tapText(t, 'Past edits');
     expect(find.text('They could not be read'), findsOneWidget);
     broken.works = true;
     await tapText(t, 'Try again');

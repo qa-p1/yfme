@@ -10,11 +10,11 @@ import '../ui/say.dart';
 import '../ui/waiting.dart';
 import 'versions.dart';
 
-/// What was removed, with the days it has left, and the older versions of what changed.
+/// What was removed, with the days it has left, and the past edits of what changed.
 class HistoryPage extends ConsumerStatefulWidget {
   const HistoryPage({super.key, this.thing});
 
-  /// Whose older versions show at once.
+  /// Whose past edits show at once.
   final String? thing;
 
   @override
@@ -36,11 +36,11 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   @override
   Widget build(BuildContext context) => YfPage(
-    title: _versions ? 'Older versions' : 'Removed',
+    title: _versions ? 'Past edits' : 'Recycle bin',
     children: [
       YfSegmented<bool>(
         values: const [false, true],
-        labels: const ['Removed', 'Older versions'],
+        labels: const ['Recycle bin', 'Past edits'],
         value: _versions,
         onChanged: (v) => setState(() => _versions = v),
       ),
@@ -90,7 +90,7 @@ class _Removed extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: YfSpace.xxl),
         child: YfEmpty(
           icon: Ph.trash,
-          title: 'Nothing was removed',
+          title: 'The bin is empty',
           detail: 'What you remove waits here for 30 days.',
         ),
       );

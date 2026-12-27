@@ -375,7 +375,7 @@ class _KeepSheet extends StatelessWidget {
           icon: Ph.clockCounterClockwise,
           onTap: () => Navigator.of(context).pop(true),
         ),
-        const PanelText('The old one stays under Older versions.'),
+        const PanelText('The old one stays under Past edits.'),
       ],
     ],
   );

@@ -14,9 +14,9 @@ class NoThing extends StatelessWidget {
   Widget build(BuildContext context) => YfEmpty(
     icon: problem == null ? Ph.trash : Ph.warning,
     title: problem == null ? 'It is not there any more' : 'It could not be read',
-    detail: problem ?? 'It may lie in Removed, where things stay for 30 days.',
+    detail: problem ?? 'It may lie in the Recycle bin, where things stay for 30 days.',
     action: YfQuietButton(
-      label: problem == null ? 'Look in Removed' : 'Try again',
+      label: problem == null ? 'Look in the bin' : 'Try again',
       onPage: true,
       expand: false,
       onTap: problem == null ? onRemoved : onAgain,

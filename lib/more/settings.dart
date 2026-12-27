@@ -279,6 +279,8 @@ class JobRow extends ConsumerWidget {
           ? AppFailure(problem).text
           : all.any((j) => j.getting)
           ? 'Getting it, ${sayPart(size == 0 ? 0 : here / size)} of ${sizeText(size)}'
+          : on && size > here && all.every((j) => j.usable)
+          ? 'Off and on again gets a better one, ${sizeText(size - here)}'
           : detail ?? 'Downloads ${sizeText(size)} once',
       value: on,
       onChanged: (v) async {

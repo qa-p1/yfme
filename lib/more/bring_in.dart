@@ -209,7 +209,10 @@ class _Came extends ConsumerWidget {
                       if (n == null) return;
                       ref.read(BringIn._work.notifier).clear();
                       if (context.mounted) {
-                        showYfToast(context, 'Taken back. It waits under Removed for 30 days.');
+                        showYfToast(
+                          context,
+                          'Taken back. It waits in the Recycle bin for 30 days.',
+                        );
                       }
                     },
                   ),

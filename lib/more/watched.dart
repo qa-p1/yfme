@@ -124,7 +124,7 @@ IconData _iconOf(String path) => switch (lastOf(path)) {
 String watchedText(Map<String, Object?> w, String? to) => !yes(w['there'])
     ? 'This folder is not there now'
     : yes(w['versions'])
-    ? 'Changes go to ${to ?? 'your devices'}, older versions kept'
+    ? 'Changes go to ${to ?? 'your devices'}, past edits kept'
     : to != null
     ? 'New files go to $to'
     : _shots(lastOf(str(w['path'])))
@@ -188,7 +188,7 @@ class _FolderSheet extends ConsumerWidget {
         ],
         YfSwitchRow(
           icon: Ph.clockCounterClockwise,
-          title: 'Keep older versions',
+          title: 'Keep past edits',
           detail: 'All of it with its folders, and what a file was before each change',
           value: yes(w['versions']),
           onChanged: (v) => _change(ref, path, {'versions': v}),

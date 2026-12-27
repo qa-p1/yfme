@@ -244,7 +244,7 @@ Future<T?> _act<T extends Object>(BuildContext context, Future<T> work) async {
   }
 }
 
-/// Lets an old thing go that was brought back. It waits under Removed like all others.
+/// Lets an old thing go that was brought back. It waits in the Recycle bin like all others.
 Future<void> letGoOld(BuildContext context, WidgetRef ref, Thing t) async {
   if (await ref.run(Remove([t.id])) == null || !context.mounted) return;
   showYfToast(

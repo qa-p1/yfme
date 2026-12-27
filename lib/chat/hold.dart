@@ -393,7 +393,7 @@ class _Rows extends ConsumerWidget {
       if (versions > 0)
         YfRow(
           icon: Ph.clockCounterClockwise,
-          title: 'Older versions',
+          title: 'Past edits',
           detail: sayCount(versions, 'version'),
           onTap: () => context.push('/history?thing=${t.id}').ignore(),
         ),

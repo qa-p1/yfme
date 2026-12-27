@@ -362,7 +362,7 @@ class UntilSheet extends ConsumerWidget {
       const _Title('Remove it by itself'),
       Text(
         now == null
-            ? 'It goes from all your devices then, and is not kept in Removed.'
+            ? 'It goes from all your devices then, and is not kept in the Recycle bin.'
             : 'It goes ${sayWhen(now!)}.',
         style: YfType.body.copyWith(color: context.yf.inkSoft),
       ),

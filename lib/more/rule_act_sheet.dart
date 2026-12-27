@@ -149,7 +149,7 @@ class _HowSheetState extends ConsumerState<_HowSheet> {
           onChanged: (ms) => _give({'do': 'remove', 'ms': ms}),
         ),
         Text(
-          'After that it waits under Removed for 30 days, like everything else.',
+          'After that it waits in the Recycle bin for 30 days, like everything else.',
           style: YfType.caption.copyWith(color: p.inkSoft),
         ),
       ],

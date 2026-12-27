@@ -17,17 +17,11 @@ class FirstPage extends StatelessWidget {
   Widget build(BuildContext context) => const ChatPage();
 }
 
-/// The ways to begin that were not tried yet. After the third thing nobody needs them.
+/// The ways to begin that were not tried yet. With the first thing in the chat nobody needs them any more.
 Set<String> waysLeft(CoreState s) {
-  if (s.counts.things >= 3) return const {};
+  if (s.counts.things > 0) return const {};
   final did = listOf(s.settings['first_done'], str).toSet();
-  return {
-    if (s.counts.of('reel') + s.counts.of('video') + s.counts.of('link') == 0) 'reel',
-    if (s.counts.of('photo') == 0) 'photos',
-    if (s.counts.of('note') + s.counts.of('text') == 0) 'note',
-    'bring',
-    if (s.devices.isEmpty) 'computer',
-  }.difference(did);
+  return {'reel', 'photos', 'note', 'bring', if (s.devices.isEmpty) 'computer'}.difference(did);
 }
 
 /// The headline of the empty chat with its ways to begin.

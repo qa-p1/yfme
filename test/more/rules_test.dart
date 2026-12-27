@@ -319,7 +319,7 @@ void main() {
   testWidgets('watched folders: on and off, to whom, versions, away, and a new one', (t) async {
     core = ToldCore(on: 'pc');
     await open(t, size: const Size(1280, 1400));
-    expect(find.text('Changes go to Home server, older versions kept'), findsOneWidget);
+    expect(find.text('Changes go to Home server, past edits kept'), findsOneWidget);
     List<Map<String, Object?>> now() => listOf(core.last<Setting>().value, object);
     await tap(
       t,
@@ -335,7 +335,7 @@ void main() {
     await tap(t, find.text('Screenshots'));
     await tap(t, find.text('iPad').last);
     expect(now()[1]['to'], 'ipad');
-    await tap(t, find.text('Keep older versions'));
+    await tap(t, find.text('Keep past edits'));
     expect(now()[1]['versions'], isTrue);
     await tap(t, find.text('Stop watching it'));
     expect(now(), hasLength(2));

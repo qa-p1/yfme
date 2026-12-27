@@ -9,7 +9,7 @@ import '../ui/amounts.dart';
 import '../ui/say.dart';
 import '../ui/thing_picture.dart';
 
-/// The older versions of one thing: see, compare, bring back.
+/// The past edits of one thing: see, compare, bring back.
 Future<void> showVersions(BuildContext context, String thing) =>
     showYfSheet<void>(context, builder: (_) => VersionsSheet(thing: thing));
 
@@ -70,11 +70,11 @@ class _VersionsSheetState extends ConsumerState<VersionsSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: YfSpace.m,
       children: [
-        Text(t?.name ?? 'Older versions', style: YfType.heading.copyWith(color: p.ink)),
+        Text(t?.name ?? 'Past edits', style: YfType.heading.copyWith(color: p.ink)),
         if (answer.hasError)
           Text(failureOf(answer.error!).text, style: YfType.body.copyWith(color: p.warn))
         else if (answer.hasValue && all.isEmpty)
-          Text('There is no older version of it.', style: YfType.body.copyWith(color: p.inkSoft)),
+          Text('It has no past edits.', style: YfType.body.copyWith(color: p.inkSoft)),
         for (final (i, v) in all.indexed) _version(context, t, v, i),
       ],
     );

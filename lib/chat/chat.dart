@@ -379,7 +379,6 @@ class ChatThings extends ConsumerWidget {
       gap: short ? YfSpace.m : YfSpace.blocks,
       padding: EdgeInsets.symmetric(horizontal: short ? 0 : YfSpace.xl),
       onMore: () => ref.read(pageProvider(query).notifier).more().ignore(),
-      top: const FirstWays(),
       copies: all && copies
           ? (context, newest, n) => CopiesCard(
               newest,
