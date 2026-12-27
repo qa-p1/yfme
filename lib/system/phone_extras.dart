@@ -60,6 +60,9 @@ import 'widgets.dart';
 //     write its own files there without being asked. iPhones: `{folder}` of the folder the person picked, `{gone: true}` when it
 //     cannot be reached any more, null when none was picked. `pick` lets the person pick it. `forget` lets go of it.
 //
+// `recorded {}` → null
+//     iPhones: gives the sound back after the microphone was used.
+//
 // `secure {on: bool}` → null
 //     `FLAG_SECURE` on Android; on iPhones a blurred view over the app while it is not in front.
 //
@@ -252,11 +255,30 @@ class PhoneChannel implements PhoneExtras {
   /// Opens a file in the app that this Android phone has for it: `done`, `gone` or `no_app`.
   Future<String?> view(String path) => _ask<String>('view', {'path': path});
 
-  /// The folder outside of the app: `at`, or on an iPhone `pick` and `forget`.
+  /// The folder outside of the app: `at`, or on an iPhone `pick`, `folder`, `enter` and `forget`.
   Future<Map<String, Object?>?> outside(String what) async {
     final got = await _ask<Map<Object?, Object?>>('outside', {'what': what});
     return got == null ? null : object(got);
   }
+
+  /// Lets an iPhone's person pick a folder: for the copy of the chat, or for everything else. Null when they picked none. Throws
+  /// `folder_held` when nothing was picked where "Open" may do nothing, and `folder_failed` when the iPhone does not let yfme in.
+  Future<String?> pickFolder({bool copy = false}) async {
+    final got = await outside(copy ? 'pick' : 'folder');
+    if (yes(got?['held'])) throw const AppFailure('folder_held');
+    if (yes(got?['failed'])) throw const AppFailure('folder_failed');
+    final folder = str(got?['folder']);
+    return folder.isEmpty ? null : folder;
+  }
+
+  /// Lets yfme into the picked folders again. Those that have another path since then: before and now.
+  Future<Map<String, String>> enterFolders() async => {
+    for (final MapEntry(:key, :value) in (await outside('enter') ?? const {}).entries)
+      key: str(value),
+  };
+
+  /// A recording is over: an iPhone may play as before, and other apps go on.
+  Future<void> recorded() => _ask<void>('recorded');
 
   /// The files of the keyboard changed.
   Future<void> lists() => _ask<void>('lists');

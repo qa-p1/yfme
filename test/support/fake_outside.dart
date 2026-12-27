@@ -28,6 +28,9 @@ class FakeOutside implements Outside {
 
   @override
   Future<List<String>> found() async => chats;
+  Map<String, String> moved = const {};
+  @override
+  Future<Map<String, String>> enter() async => moved;
   @override
   Future<void> forget() async => forgot++;
 }

@@ -191,8 +191,13 @@ extension _Runs on FakeCore {
 
       case Backup(:final folder, :final password):
         return _backUp(folder, password);
-      case BackupSet(:final nightly, :final written):
-        story.backup = {...story.backup, 'nightly': ?nightly, 'written': ?written};
+      case BackupSet(:final nightly, :final written, :final folder):
+        story.backup = {
+          ...story.backup,
+          'nightly': ?nightly,
+          'written': ?written,
+          'folder': ?folder,
+        };
         _tell();
       case RestoreBackup(:final folder, :final password, :final words, :final here):
         if (!story.before.containsKey(folder)) _openBackup(password ?? '', words ?? '');

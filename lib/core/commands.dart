@@ -499,16 +499,23 @@ final class Backup extends Command {
 
 @immutable
 final class BackupSet extends Command {
-  const BackupSet({this.nightly, this.written});
-  factory BackupSet.fromJson(Map<String, Object?> j) =>
-      BackupSet(nightly: j['nightly'] as bool?, written: j['written'] as bool?);
+  const BackupSet({this.nightly, this.written, this.folder});
+  factory BackupSet.fromJson(Map<String, Object?> j) => BackupSet(
+    nightly: j['nightly'] as bool?,
+    written: j['written'] as bool?,
+    folder: j['folder'] as String?,
+  );
   final bool? nightly;
   final bool? written;
+
+  /// Where the same backup is now. A folder without it changes nothing.
+  final String? folder;
   @override
   Map<String, Object?> toJson() => {
     't': 'backup.set',
     if (nightly != null) 'nightly': nightly,
     if (written != null) 'written': written,
+    if (folder != null) 'folder': folder,
   };
 }
 

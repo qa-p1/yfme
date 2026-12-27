@@ -33,6 +33,38 @@ void main() {
   setUp(() => core = ToldCore()..still());
   tearDown(Clock.reset);
 
+  group('a folder on an iPhone', () {
+    Object? answer;
+    final asked = <Object?>[];
+    setUp(() {
+      asked.clear();
+      messenger.setMockMethodCallHandler(PhoneChannel.channel, (c) async {
+        asked.add((c.arguments as Map)['what']);
+        return answer;
+      });
+    });
+    tearDown(() => messenger.setMockMethodCallHandler(PhoneChannel.channel, null));
+
+    test('is picked for the copy or for something else', () async {
+      final phone = PhoneChannel(can: true);
+      answer = {'folder': '/stick'};
+      expect(await phone.pickFolder(), '/stick');
+      expect(await phone.pickFolder(copy: true), '/stick');
+      expect(asked, ['folder', 'pick']);
+      answer = null;
+      expect(await phone.pickFolder(), isNull);
+    });
+
+    test('says what to do when nothing came of it', () async {
+      final phone = PhoneChannel(can: true);
+      for (final (key, code) in [('held', 'folder_held'), ('failed', 'folder_failed')]) {
+        answer = {key: true};
+        await expectLater(phone.pickFolder(), throwsA(AppFailure(code)));
+        expect(AppFailure(code).text, isNot(const AppFailure('unknown').text));
+      }
+    });
+  });
+
   group('copies from other devices', () {
     var n = 0;
     void copied(String by, String text) {

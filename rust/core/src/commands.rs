@@ -154,6 +154,9 @@ pub enum Command {
         /// The recovery words were written down.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         written: Option<bool>,
+        /// Where the same backup is now. A folder without it changes nothing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        folder: Option<String>,
     },
     #[serde(rename = "backup.restore")]
     BackupRestore {

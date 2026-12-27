@@ -1644,7 +1644,11 @@ impl Engine {
             }
             Command::ClipKeys => return self.set_shortcuts(),
             Command::BackupRun { folder, password } => return self.backup_run(&folder, password.as_deref()),
-            Command::BackupSet { nightly, written } => self.backup_set(nightly, written)?,
+            Command::BackupSet {
+                nightly,
+                written,
+                folder,
+            } => self.backup_set(nightly, written, folder.as_deref())?,
             Command::CopyOn {
                 folder,
                 files,

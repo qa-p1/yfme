@@ -65,6 +65,18 @@ void main() {
       await c.dispose();
     });
 
+    test('a backup goes on where an iPhone has its folder now', () async {
+      final was = str((await core.ask(const Ask('backup')))['folder']);
+      outside
+        ..picks = true
+        ..moved = {was: '/new/disk', '/other': '/else'};
+      final c = CopyOutside(core, outside);
+      await c.start();
+      await pumpEventQueue();
+      expect(core.last<BackupSet>().folder, '/new/disk');
+      await c.dispose();
+    });
+
     test('not when it was turned off, and not where yfme may not write', () async {
       core.story.copy = {'on': false, 'off': true};
       await CopyOutside(core, outside).start();

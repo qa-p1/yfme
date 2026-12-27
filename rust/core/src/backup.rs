@@ -810,10 +810,19 @@ impl Engine {
         }))
     }
 
-    pub fn backup_set(&self, nightly: Option<bool>, written: Option<bool>) -> Result<()> {
+    pub fn backup_set(
+        &self,
+        nightly: Option<bool>,
+        written: Option<bool>,
+        folder: Option<&str>,
+    ) -> Result<()> {
         let mut o = self.own_backup();
         o.nightly = nightly.unwrap_or(o.nightly);
         o.written = written.unwrap_or(o.written);
+        if let Some(at) = folder {
+            open_with_key(Path::new(at), &o.key)?;
+            o.folder = at.into();
+        }
         self.keep_own(&o)
     }
 

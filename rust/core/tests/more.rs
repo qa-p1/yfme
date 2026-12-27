@@ -778,6 +778,17 @@ async fn a_backup_brings_back_the_chat_on_a_new_device() {
         s["at"].is_u64() && s["problem"].is_null() && s["fresh"] == 0,
         "{s}"
     );
+    // The same folder under another path, as an iPhone gives it: only one with this backup in it is taken.
+    let moved = tempfile::tempdir().unwrap();
+    let to = |p: &std::path::Path| json!({ "t": "backup.set", "folder": p });
+    assert!(a.run(to(moved.path())).await.is_err());
+    assert_eq!(a.ask("backup", json!({})).await["folder"], json!(disk.path()));
+    let now = moved.path().join("disk");
+    std::fs::rename(disk.path(), &now).unwrap();
+    a.run(to(&now)).await.unwrap();
+    let s = a.ask("backup", json!({})).await;
+    assert_eq!((&s["folder"], &s["there"]), (&json!(now), &json!(true)));
+    std::fs::rename(&now, disk.path()).unwrap();
     let n = app("New phone").await;
     let look = n
         .ask(

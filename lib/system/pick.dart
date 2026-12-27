@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/core_api.dart';
 import '../core/log.dart';
+import 'phone_extras.dart';
 
 /// Somebody from the address book.
 class Person {
@@ -138,6 +139,11 @@ class SystemPicker implements Picker {
 
   @override
   Future<DropFile?> folder() async {
+    // yfme's own way there keeps the right to the folder, which an iPhone takes back otherwise before anything was read.
+    if (Platform.isIOS) {
+      final at = await PhoneChannel().pickFolder();
+      return at == null ? null : DropFile(path: at, folder: true);
+    }
     final at = await FilePicker.pickDirectory();
     if (at == null) return null;
     return at.scheme == 'file'

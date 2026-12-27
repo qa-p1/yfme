@@ -43,6 +43,9 @@ abstract interface class Outside {
 
   /// Lets go of a picked folder.
   Future<void> forget();
+
+  /// Opens the other folders that were picked, as for a backup. Those with a new path: before and now.
+  Future<Map<String, String>> enter();
 }
 
 final outsideProvider = Provider<Outside>((ref) => SystemOutside());
@@ -66,8 +69,8 @@ class SystemOutside implements Outside {
   @override
   Future<OutsidePlace?> ask() async {
     if (picks) {
-      final a = await _phone.outside('pick');
-      return a == null ? null : placeOf(a, android: false);
+      final folder = await _phone.pickFolder(copy: true);
+      return folder == null ? null : OutsidePlace(folder);
     }
     // The right to all files is new in Android 11. Before that it is the one for the storage.
     for (final p in [Permission.manageExternalStorage, Permission.storage]) {
@@ -87,6 +90,9 @@ class SystemOutside implements Outside {
   Future<void> forget() async {
     if (picks) await _phone.outside('forget');
   }
+
+  @override
+  Future<Map<String, String>> enter() async => picks ? await _phone.enterFolders() : const {};
 }
 
 /// What the phone said, as a place. The folder of an iPhone is the one that was picked, Android's gets one of its own in Documents.
@@ -130,8 +136,21 @@ class CopyOutside {
 
   Future<void> start() async {
     if (!_outside.can) return;
+    if (_outside.picks) _follow().ignore();
     _sub = _core.states.listen((s) => _look(s).ignore());
     await _look(_core.now);
+  }
+
+  /// The backup goes on where its folder is now.
+  Future<void> _follow() async {
+    try {
+      final moved = await _outside.enter();
+      if (moved.isEmpty) return;
+      final now = moved[str((await _core.ask(const Ask('backup')))['folder'])];
+      if (now != null) await _core.run(BackupSet(folder: now));
+    } on Object catch (e) {
+      Log.error('outside: a folder could not be opened', e);
+    }
   }
 
   Future<void> _look(CoreState s) async {

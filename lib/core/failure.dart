@@ -49,6 +49,9 @@ const _texts = {
   'wrong_password': 'That password is wrong.',
   'locked': 'It is locked. Unlock it first.',
   'offline': 'There is no internet now.',
+  'folder_held': 'Did “Open” do nothing? Hold yfme in LiveContainer, open its settings, turn on “Fix File Picker” and try again.',
+  'folder_failed':
+      'yfme cannot get into that folder. Pick another one, like a new one under On My iPhone.',
   'unknown': 'That did not work. Try again.',
 };
 

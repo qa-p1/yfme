@@ -1,4 +1,5 @@
 import Flutter
+import AVFoundation
 import UIKit
 import UniformTypeIdentifiers
 
@@ -92,12 +93,20 @@ final class Phone: NSObject {
             }
         case "outside":
             switch a["what"] as? String {
-            case "pick": Outside.shared.pick(result)
+            case "pick": Outside.shared.pick(copy: true, result)
+            case "folder": Outside.shared.pick(copy: false, result)
+            case "enter": Outside.shared.enterAll { result($0) }
             case "forget":
                 Outside.shared.forget()
                 result(nil)
             default: result(Outside.shared.at())
             }
+        case "recorded":
+            let sound = AVAudioSession.sharedInstance()
+            try? sound.setPreferredSampleRate(48000)
+            try? sound.setCategory(.playback, mode: .default)
+            try? sound.setActive(false, options: .notifyOthersOnDeactivation)
+            result(nil)
         case "places": result(Places.shared.watch(a["places"] as? [[String: Any]] ?? []))
         default: result(FlutterMethodNotImplemented)
         }
@@ -149,36 +158,74 @@ final class Phone: NSObject {
         shield = []
         PasteOffer.shared.look()
         Drags.shared.listen()
+        Outside.shared.enterAll { _ in }
     }
 }
 
-/// The folder outside of yfme that the person picked for the copy of the chat. Everything inside an app goes when it is deleted, and
-/// an app may write into another place only where a person let it. The iPhone gives a bookmark for that, which is kept.
-final class Outside: NSObject, UIDocumentPickerDelegate {
+/// Folders outside of yfme that the person picked: the one for the copy that stays when yfme is deleted, and those for a backup,
+/// for bringing in, for taking out and for folders that are watched. An iPhone lets yfme into them again after a start only with
+/// a bookmark, and only once yfme has asked to be let in.
+final class Outside: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
     static let shared = Outside()
     private static let key = "outside.bookmark"
+    private static let others = "folders.bookmarks"
     private var open: URL?
+    /// Those that yfme is in now, by the path the core knows. Used on `line` alone.
+    private var inside: [String: URL] = [:]
+    private var moved: [String: String] = [:]
+    private let line = DispatchQueue(label: "folders")
+
     private var waits: FlutterResult?
+    private var forCopy = false
+    private weak var picker: UIDocumentPickerViewController?
 
     /// Its path, once the iPhone let yfme in again. Nil when none was picked, or when it is gone.
     func at() -> [String: Any]? {
         if let open { return ["folder": open.path] }
         guard let kept = UserDefaults.standard.data(forKey: Self.key) else { return nil }
-        var old = false
-        guard let url = try? URL(resolvingBookmarkData: kept, bookmarkDataIsStale: &old),
-              url.startAccessingSecurityScopedResource()
-        else { return ["gone": true] }
+        guard let (url, old) = Self.enter(kept) else { return ["gone": true] }
         open = url
         if old { keep(url) }
         return ["folder": url.path]
     }
 
-    func pick(_ result: @escaping FlutterResult) {
-        guard waits == nil, let top = Self.top() else { return result(nil) }
+    /// Lets yfme into all the other folders again, also into one on a disk that was plugged in just now. Those that have another
+    /// path than before come back as `[before: now]`.
+    func enterAll(_ then: @escaping ([String: String]) -> Void) {
+        line.async {
+            var kept = Self.bookmarks
+            for (path, b) in kept where self.inside[path] == nil {
+                guard let (url, old) = Self.enter(b) else { continue }
+                self.inside[url.path] = url
+                if url.path != path {
+                    self.moved[path] = url.path
+                    kept[path] = nil
+                }
+                if old || url.path != path { kept[url.path] = (try? url.bookmarkData()) ?? b }
+            }
+            Self.bookmarks = kept
+            let moved = self.moved
+            DispatchQueue.main.async { then(moved) }
+        }
+    }
+
+    /// Answers with `folder`, with nil when nothing was picked, with `held` when nothing was picked inside LiveContainer, where
+    /// "Open" may do nothing, and with `failed` when yfme was not let in.
+    func pick(copy: Bool, _ result: @escaping FlutterResult) {
+        if waits != nil {
+            // One is on the screen. One that went without a word must not hold up the next.
+            if picker?.viewIfLoaded?.window != nil { return result(nil) }
+            done(nil)
+        }
+        guard let top = Self.top() else { return result(["failed": true]) }
+        RealName.use()
         waits = result
+        forCopy = copy
         let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
         p.delegate = self
+        picker = p
         top.present(p, animated: true)
+        p.presentationController?.delegate = self
     }
 
     func forget() {
@@ -188,18 +235,30 @@ final class Outside: NSObject, UIDocumentPickerDelegate {
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard let url = urls.first, url.startAccessingSecurityScopedResource() else { return done(nil) }
-        // The one before stays open: the core may still write into it, and lets go of it by itself.
-        open = url
-        keep(url)
+        guard let url = urls.first, Self.enter(url) else { return done(["failed": true]) }
+        if forCopy {
+            // The one before stays open: the core may still write into it, and lets go of it by itself.
+            open = url
+            keep(url)
+        } else {
+            line.async {
+                self.inside[url.path] = url
+                if let b = try? url.bookmarkData() { Self.bookmarks[url.path] = b }
+            }
+        }
         done(["folder": url.path])
     }
 
-    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { done(nil) }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { away() }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { away() }
+
+    private func away() { done(RealName.isGuest ? ["held": true] : nil) }
 
     private func done(_ what: [String: Any]?) {
-        waits?(what)
+        let to = waits
         waits = nil
+        to?(what)
     }
 
     private func keep(_ url: URL) {
@@ -207,12 +266,73 @@ final class Outside: NSObject, UIDocumentPickerDelegate {
         UserDefaults.standard.set(b, forKey: Self.key)
     }
 
+    private static var bookmarks: [String: Data] {
+        get { UserDefaults.standard.dictionary(forKey: others) as? [String: Data] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: others) }
+    }
+
+    /// Some folders need no asking, and then the iPhone says no to it. What counts is whether yfme can look inside.
+    private static func enter(_ url: URL) -> Bool {
+        url.startAccessingSecurityScopedResource() || FileManager.default.isReadableFile(atPath: url.path)
+    }
+
+    private static func enter(_ kept: Data) -> (URL, Bool)? {
+        var old = false
+        guard let url = try? URL(resolvingBookmarkData: kept, bookmarkDataIsStale: &old), enter(url) else { return nil }
+        return (url, old)
+    }
+
     private static func top() -> UIViewController? {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
-        var at = scene?.windows.first { $0.isKeyWindow }?.rootViewController
-        while let next = at?.presentedViewController { at = next }
+        let all = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = all.first { $0.activationState == .foregroundActive } ?? all.first { $0.activationState == .foregroundInactive }
+        var at = (scene?.windows.first { $0.isKeyWindow } ?? scene?.windows.first)?.rootViewController
+        while let next = at?.presentedViewController, !next.isBeingDismissed { at = next }
         return at
     }
+}
+
+/// The page that picks files works for the app whose name it is told, and that name must be the one yfme was signed with. When
+/// somebody signs yfme anew under another name, or runs it inside LiveContainer, the name in its own papers is a different one,
+/// and "Open" does nothing at all. Then the page is told the signed name. Everywhere else nothing is touched.
+enum RealName {
+    /// Inside LiveContainer, which runs apps without installing them.
+    static let isGuest = getenv("LC_HOME_PATH") != nil
+        || UserDefaults.standard.responds(to: NSSelectorFromString("lcGuestAppId"))
+
+    private static var used = false
+
+    static func use() {
+        guard !used else { return }
+        used = true
+        guard let real = signed, real != Bundle.main.bundleIdentifier else { return }
+        let name = "DOCConfiguration"
+        if NSClassFromString(name) == nil {
+            _ = dlopen("/System/Library/PrivateFrameworks/DocumentManager.framework/DocumentManager", RTLD_LAZY)
+        }
+        let set = NSSelectorFromString("setHostIdentifier:")
+        guard let page = NSClassFromString(name), let m = class_getInstanceMethod(page, set) else { return }
+        typealias Setter = @convention(c) (AnyObject, Selector, NSString?) -> Void
+        let before = unsafeBitCast(method_getImplementation(m), to: Setter.self)
+        let instead: @convention(block) (AnyObject, NSString?) -> Void = { me, told in
+            before(me, set, told == nil ? nil : real as NSString)
+        }
+        method_setImplementation(m, imp_implementationWithBlock(instead))
+    }
+
+    /// The name in the signature, without the ten letters of the team before it.
+    private static let signed: String? = {
+        typealias Make = @convention(c) (CFAllocator?) -> Unmanaged<CFTypeRef>?
+        typealias Read = @convention(c) (CFTypeRef, CFString, UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Unmanaged<CFTypeRef>?
+        let all = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let make = dlsym(all, "SecTaskCreateFromSelf"), let read = dlsym(all, "SecTaskCopyValueForEntitlement"),
+              let me = unsafeBitCast(make, to: Make.self)(nil)?.takeRetainedValue(),
+              let full = unsafeBitCast(read, to: Read.self)(me, "application-identifier" as CFString, nil)?
+              .takeRetainedValue() as? String,
+              let dot = full.firstIndex(of: ".")
+        else { return nil }
+        let name = String(full[full.index(after: dot)...])
+        return name.isEmpty || name.contains("*") ? nil : name
+    }()
 }
 
 /// The iPhone's clipboard.
