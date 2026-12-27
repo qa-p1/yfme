@@ -51,6 +51,9 @@ class SoundNow {
   );
 }
 
+/// Whether a sound stands still that should play. It may complain and play all the same.
+bool standsStill(SoundNow was, SoundNow now) => now.thing == was.thing && now.at <= was.at;
+
 /// Plays voice notes and songs, one at a time in all of yfme: a second one stops the first.
 abstract class SoundPlayer {
   final now = ValueNotifier(const SoundNow());
@@ -75,8 +78,10 @@ abstract class SoundPlayer {
 }
 
 final soundProvider = Provider<SoundPlayer>((ref) {
-  final player = MediaSound();
   final core = ref.watch(coreProvider);
+  final player = MediaSound(
+    file: (thing) async => (await core.ask(Ask('lies', {'thing': thing})))['path'] as String?,
+  );
   // While something plays the core does no heavy work.
   var was = false;
   void tell() {
@@ -93,7 +98,17 @@ final soundProvider = Provider<SoundPlayer>((ref) {
 
 /// The real one, on all five systems.
 class MediaSound extends SoundPlayer {
+  MediaSound({this.file});
+
+  /// Where the sound of a thing lies on this device.
+  final Future<String?> Function(String thing)? file;
+
   mk.Player? _player;
+  Timer? _look;
+
+  /// It is played from its file already.
+  bool _second = false;
+  bool _closed = false;
   final _subs = <StreamSubscription<Object?>>[];
 
   mk.Player _open() {
@@ -116,20 +131,55 @@ class MediaSound extends SoundPlayer {
       s.completed.listen((x) {
         if (x) now.value = now.value.copyWith(playing: false, at: Duration.zero);
       }),
-      s.error.listen((_) {
-        Log.warn('a sound could not be played');
-        now.value = now.value.copyWith(playing: false, failed: true);
+      s.error.listen((why) {
+        // What it says can hold the name of the file.
+        Log.warn('a sound: ${why.contains('audio device') ? 'no way out for it' : 'a complaint'}');
+        if (!(_look?.isActive ?? false)) _watch(const Duration(milliseconds: 1500));
       }),
     ]);
     return player;
   }
 
+  /// Looks in a while whether it plays. Without a [complaint] it may only wait for what comes from another device.
+  void _watch(Duration after, {bool complaint = true}) {
+    final was = now.value;
+    _look?.cancel();
+    _look = Timer(after, () {
+      if (!_closed && standsStill(was, now.value)) _again(was, complaint: complaint).ignore();
+    });
+  }
+
+  /// Once more, straight from the file, before it is given up.
+  Future<void> _again(SoundNow was, {required bool complaint}) async {
+    String? path;
+    try {
+      path = _second ? null : await file?.call(was.thing);
+    } on Object {
+      // It is not here as a whole.
+    }
+    if (_closed || !standsStill(was, now.value)) return;
+    if (path == null) {
+      if (!complaint) return;
+      Log.warn('a sound could not be played');
+      now.value = now.value.copyWith(playing: false, failed: true);
+      return;
+    }
+    _second = true;
+    final from = was.at;
+    await _open().open(mk.Media('${Uri.file(path)}', start: from > Duration.zero ? from : null));
+    await _open().setRate(now.value.speed);
+    _watch(const Duration(seconds: 3));
+  }
+
   @override
   Future<void> play(String thing, Uri address, {Duration from = Duration.zero}) async {
     final player = _open();
+    _look?.cancel();
+    _second = false;
     now.value = SoundNow(thing: thing, at: from, speed: now.value.speed);
     await player.open(mk.Media('$address', start: from > Duration.zero ? from : null));
     await player.setRate(now.value.speed);
+    if (!(_look?.isActive ?? false)) _watch(const Duration(seconds: 3), complaint: false);
   }
 
   @override
@@ -142,7 +192,10 @@ class MediaSound extends SoundPlayer {
   }
 
   @override
-  Future<void> pause() async => _player?.pause();
+  Future<void> pause() async {
+    _look?.cancel();
+    await _player?.pause();
+  }
 
   @override
   Future<void> seek(Duration to) async {
@@ -158,6 +211,8 @@ class MediaSound extends SoundPlayer {
 
   @override
   void dispose() {
+    _closed = true;
+    _look?.cancel();
     for (final s in _subs) {
       s.cancel().ignore();
     }

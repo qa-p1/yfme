@@ -688,13 +688,12 @@ impl Files {
             if !k.stays && self.away() {
                 return Err(Self::away_error());
             }
-            if k.stays {
-                // It may be on a stick that comes back.
-                self.log.set_local(
-                    &format!("was/{root}"),
-                    &serde_json::json!(k.path.to_string_lossy()),
-                )?;
-            }
+            // It may be on a stick that comes back. In yfme's own folder it may be all there is, see `mend.rs`.
+            let what = if k.stays { "was" } else { "changed" };
+            self.log.set_local(
+                &format!("{what}/{root}"),
+                &serde_json::json!(k.path.to_string_lossy()),
+            )?;
         }
         let db = self.log.lock();
         db.execute("DELETE FROM pieces WHERE root=?1", [root])?;

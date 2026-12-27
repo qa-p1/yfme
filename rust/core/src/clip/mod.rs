@@ -363,6 +363,9 @@ impl Engine {
         let mut paths = vec![];
         for f in &files {
             let Some(k) = self.files.known(&f.root)?.filter(|k| k.whole) else {
+                if self.mend_files(Some(&f.root))? > 0 {
+                    return self.copy_of(id, plain);
+                }
                 keep::tap(&self.files, id, None, false)?;
                 self.mover.poke();
                 return Err(CoreError::Missing);

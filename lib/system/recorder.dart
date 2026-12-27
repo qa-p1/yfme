@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:record/record.dart';
 import '../core/clock.dart';
 import '../core/failure.dart';
 import '../core/log.dart';
+import 'phone_extras.dart';
 
 /// Records the microphone into a file, one recording at a time.
 abstract interface class Recorder {
@@ -39,6 +41,53 @@ void forgetSound(String? file) {
     File(file).deleteSync();
   } on FileSystemException {
     // It is gone already, or the system clears it with the other temporary files.
+  }
+}
+
+/// Whether everything of a recording is in its file: a WAV says how long its sound is, and an M4A has its list of contents only at the
+/// end. What cannot be read is not whole yet.
+bool isWritten(File file) {
+  try {
+    final f = file.openSync();
+    try {
+      final all = f.lengthSync();
+      final head = f.readSync(12);
+      if (head.length < 12) return false;
+      final b = ByteData.sublistView(head);
+      final wav = String.fromCharCodes(head.sublist(0, 4)) == 'RIFF';
+      var at = wav ? 12 : 0;
+      var list = false;
+      while (at + 8 <= all) {
+        f.setPositionSync(at);
+        final h = f.readSync(16);
+        final (x, name) = (
+          ByteData.sublistView(h),
+          String.fromCharCodes(h.sublist(wav ? 0 : 4, wav ? 4 : 8)),
+        );
+        var size = wav ? x.getUint32(4, Endian.little) + 8 : x.getUint32(0);
+        if (!wav && size == 1 && h.length == 16) size = x.getUint64(8);
+        if (size < 8 || at + size > all) return false;
+        if (wav && name == 'data') {
+          return size > 8 && b.getUint32(4, Endian.little) + 8 >= at + size;
+        }
+        list = list || name == 'moov';
+        at += size + (wav ? size % 2 : 0);
+      }
+      return !wav && list && at == all;
+    } finally {
+      f.closeSync();
+    }
+  } on Object {
+    return false;
+  }
+}
+
+/// The recorder of Apple says that it is done a moment before the end is written. A file that is taken into the chat then changes after
+/// yfme has written down what is in it, and is held for damaged.
+Future<void> written(File file, {Duration most = const Duration(seconds: 3)}) async {
+  final watch = Stopwatch()..start();
+  while (!isWritten(file) && watch.elapsed < most) {
+    await Future<void>.delayed(const Duration(milliseconds: 40));
   }
 }
 
@@ -144,9 +193,11 @@ class MicRecorder implements Recorder {
   Future<String?> stop() async {
     await _quiet();
     try {
-      return await _audio?.stop();
+      final file = await _audio?.stop();
+      if (file != null && (Platform.isIOS || Platform.isMacOS)) await written(File(file));
+      return file;
     } finally {
-      await _hold(on: false);
+      await _over();
     }
   }
 
@@ -156,8 +207,14 @@ class MicRecorder implements Recorder {
     try {
       await _audio?.cancel();
     } finally {
-      await _hold(on: false);
+      await _over();
     }
+  }
+
+  /// An iPhone would go on playing everything as low as the words were recorded.
+  Future<void> _over() async {
+    await _hold(on: false);
+    if (Platform.isIOS) await PhoneChannel().recorded();
   }
 
   Future<void> _quiet() async {

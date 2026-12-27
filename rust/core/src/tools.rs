@@ -36,6 +36,13 @@ impl Engine {
     }
 
     pub(crate) async fn looking_after(self) {
+        let me = self.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            if let Err(e) = me.mend_files(None) {
+                log::warn!("core: mending: {}", e.code());
+            }
+        })
+        .await;
         loop {
             self.after.notified().await;
             if self.is_stopping() {
@@ -371,6 +378,10 @@ impl Engine {
             .ok_or(CoreError::Missing)?;
         match jobs::unlock_path(self, &f) {
             Err(CoreError::Missing) => {
+                if self.mend_files(Some(&f.root))? > 0 {
+                    let t = self.thing(&t.id)?.ok_or(CoreError::Missing)?;
+                    return self.open_file(&t, n);
+                }
                 keep::tap(&self.files, &t.id, None, false)?;
                 self.mover.poke();
                 Err(CoreError::Missing)
@@ -530,9 +541,19 @@ impl Engine {
                 self,
                 Path::new(&s("path")),
                 n("from").unwrap_or(0),
-                &jobs::speech::Expect::of(&s("lang"), &s("hint")),
+                &jobs::speech::Expect::of(&s("lang"), &s("hint")).with(
+                    a.get("phrases")
+                        .and_then(Value::as_array)
+                        .map(|p| p.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                        .unwrap_or_default(),
+                ),
             )?,
             "copy" => json!(self.copy_of(&s("thing"), a.get("plain") == Some(&json!(true)))?),
+            // Where the first file of a thing lies here, for a player that got nothing from the server.
+            "lies" => {
+                let t = self.thing(&s("thing"))?.ok_or(CoreError::Missing)?;
+                json!({ "path": self.open_file(&t, 0)?.0 })
+            }
             "boxes" => self.boxes_of(&s("thing"))?,
             "may_paste" => json!({ "may": self.may_paste(a.get("ask") == Some(&json!(true))) }),
             // For the app, which hands it to the system's own reader.

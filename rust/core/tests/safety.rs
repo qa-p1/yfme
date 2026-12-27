@@ -759,3 +759,55 @@ async fn a_removed_device_hears_and_says_nothing_more() {
         .await
         .is_err());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_changed_here_and_that_nobody_else_has_is_taken_as_it_is() {
+    let a = app("Phone").await;
+    let file = write(a.dir.path(), "in/Voice 1.wav", &[1; 5000]);
+    let id = a
+        .drop(json!({ "kind": "voice", "files": [{ "path": file, "take": true }] }))
+        .await;
+    a.until("its file is in it", &id, |t| {
+        t["f"]["files"][0]["root"].is_string()
+    })
+    .await;
+    let root = |id: &str| a.core.log.thing(id).unwrap().unwrap().files()[0].root.clone();
+    let was = root(&id);
+    let at = a.core.files.known(&was).unwrap().unwrap().path;
+    // The recorder writes the end of it only now.
+    std::fs::write(&at, [2; 5200]).unwrap();
+    assert!(a.core.files.piece(&was, 0).is_err());
+    let got = a.ask("copy", json!({ "thing": id })).await;
+    assert_eq!(
+        std::fs::read(got["files"][0].as_str().unwrap()).unwrap(),
+        [2; 5200]
+    );
+    assert_ne!(root(&id), was);
+    assert_eq!(a.core.files.piece(&root(&id), 0).unwrap(), [2; 5200]);
+    assert!(
+        a.core.files.known(&was).unwrap().is_none(),
+        "nothing is left of what it was"
+    );
+
+    // An earlier yfme did not write down where it was. It is found by its name when yfme starts.
+    let was = root(&id);
+    std::fs::write(&at, [3; 5300]).unwrap();
+    assert!(a.core.files.piece(&was, 0).is_err());
+    a.core
+        .log
+        .set_local(&format!("changed/{was}"), &Value::Null)
+        .unwrap();
+    assert_eq!(a.core.mend_files(None).unwrap(), 1);
+    assert_eq!(a.core.files.piece(&root(&id), 0).unwrap(), [3; 5300]);
+
+    // Another device has it right: then it comes from there.
+    let was = root(&id);
+    a.core
+        .log
+        .set(&id, "on/other", json!({ "all": true, "bytes": 5300 }))
+        .unwrap();
+    std::fs::write(&at, [4; 5300]).unwrap();
+    assert!(a.core.files.piece(&was, 0).is_err());
+    assert_eq!(a.core.mend_files(None).unwrap(), 0);
+    assert_eq!(root(&id), was);
+}

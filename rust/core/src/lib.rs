@@ -19,6 +19,7 @@ pub mod keep;
 pub mod local;
 pub mod lock;
 pub mod log;
+pub mod mend;
 pub mod moves;
 pub mod near;
 pub mod node;
