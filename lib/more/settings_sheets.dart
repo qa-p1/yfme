@@ -5,6 +5,9 @@ import 'package:yf_kit/yf_kit.dart';
 
 import '../core/core_api.dart';
 import '../core/live.dart';
+import '../ui/amounts.dart';
+import '../ui/ask_sheet.dart';
+import '../ui/ear_choice.dart';
 import '../ui/say.dart';
 import 'ignore_sheet.dart';
 
@@ -74,6 +77,58 @@ Future<void> chooseLockAfter(BuildContext context, WidgetRef ref) => _choose<int
   value: whole(ref.read(coreProvider).now.settings['lock_after']),
   onPick: (v) => ref.run(Setting('lock_after', v)),
 );
+
+/// Which model hears, and how far the large one is when it is still on its way.
+String earText(bool large, JobState small, JobState better) => !large
+    ? 'Small, ${sizeText(small.size)}'
+    : better.problem != null && !better.ready
+    ? 'The small one. ${AppFailure(better.problem!).text}'
+    : better.ready
+    ? 'Large, ${sizeText(better.size)}'
+    : 'The small one, until the large one is here: ${sayPart(better.part)}';
+
+Future<void> chooseEar(BuildContext context) =>
+    showYfSheet<void>(context, builder: (_) => const _EarSheet());
+
+class _EarSheet extends ConsumerStatefulWidget {
+  const _EarSheet();
+
+  @override
+  ConsumerState<_EarSheet> createState() => _EarSheetState();
+}
+
+class _EarSheetState extends ConsumerState<_EarSheet> {
+  late bool _large = ref.read(coreProvider).now.on('ear');
+
+  @override
+  Widget build(BuildContext context) {
+    final (on, small, better) = ref.now((s) => (s.on('ear'), s.job('speech'), s.job('ear')));
+    return AskSheet(
+      title: 'How well yfme hears',
+      text: 'For the microphone in the chat, voice notes and videos. What yfme can do for you is the same with both.',
+      children: [
+        EarChoice(
+          large: _large,
+          small: small,
+          better: better,
+          onChanged: (v) => setState(() => _large = v),
+        ),
+        if (_large == on)
+          YfPrimaryButton(label: 'Keep it so', onTap: () => Navigator.of(context).pop())
+        else
+          YfPrimaryButton(
+            label: _large ? 'Download it' : 'Use the small one',
+            trailing: _large ? null : 'frees ${sizeText(better.here)}',
+            onTap: () async {
+              if (await ref.run(JobOn('ear', on: _large)) != null && context.mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+          ),
+      ],
+    );
+  }
+}
 
 Future<void> chooseWeek(BuildContext context, WidgetRef ref) => _choose<String>(
   context,

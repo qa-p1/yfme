@@ -97,7 +97,7 @@ class _VoicePlayState extends ConsumerState<VoicePlay> {
     final at = its ? now.at : Duration(milliseconds: whole(t.f['played']));
     final began = at > Duration.zero;
     final said = t.said;
-    final (hears, ready, me) = ref.now((s) => (s.on('speech'), s.job('speech').usable, s.me));
+    final (hears, ready, me) = ref.now((s) => (s.on('speech'), s.job('speech').ready, s.me));
     final playing = its && now.playing;
     final speed = now.speed;
 

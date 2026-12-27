@@ -103,6 +103,7 @@ impl Settings {
             "save_video",
             "words",
             "speech",
+            "ear",
             "meaning",
             "picture",
             "lock",

@@ -194,10 +194,14 @@ void main() {
     await show(t);
     await t.tap(button);
     await settle(t);
-    expect(find.textContaining('697 MB once'), findsOneWidget);
+    expect(find.text('Small, 57 MB'), findsOneWidget);
+    expect(find.text('Large, 641 MB'), findsOneWidget);
+    await t.tap(find.text('Large, 641 MB'));
+    await settle(t);
+    expect(find.textContaining('when you mumble'), findsOneWidget);
     await t.tap(find.text('Download it'));
     await settle(t);
-    expect(core.now.on('speech'), isTrue);
+    expect((core.now.on('speech'), core.now.on('ear')), (true, true));
     await toastGoes(t);
     await t.tap(button);
     await settle(t);

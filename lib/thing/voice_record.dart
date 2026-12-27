@@ -117,7 +117,7 @@ class _VoiceRecordState extends ConsumerState<VoiceRecord> {
     if (_file != null) _ear = Timer.periodic(const Duration(seconds: 3), (_) => _hear().ignore());
   }
 
-  static bool _words(CoreState s) => s.on('speech') && s.job('speech').usable;
+  static bool _words(CoreState s) => s.on('speech') && s.job('speech').ready;
 
   /// Reads the words that came since the last look. The newest sentence is read again until another one follows it.
   Future<void> _hear() async {

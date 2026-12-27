@@ -33,7 +33,10 @@ const FIRST: u64 = 2 * 60_000;
 /// Longer sound than this leaves a phone, unless it is charging.
 const LONG: u64 = 3 * 60_000;
 
-pub const ALL: &[&str] = &["words", "speech", "meaning", "picture"];
+/// What goes through the things of the chat.
+const WORK: &[&str] = &["words", "speech", "meaning", "picture"];
+/// What a person switches on and off. `ear` is the better model for `speech`.
+pub const ALL: &[&str] = &["words", "speech", "ear", "meaning", "picture"];
 
 #[derive(Default)]
 struct Kept {
@@ -102,7 +105,7 @@ impl Jobs {
     }
 
     fn is_on(&self, core: &Engine, job: &str) -> bool {
-        core.settings.on(&core.log, job) && (job == "words" || self.models.works(job))
+        core.settings.on(&core.log, job) && (job == "words" || self.models.has(job))
     }
 
     /// For the screens: what is on, what it needs, what goes on.
@@ -114,7 +117,7 @@ impl Jobs {
             out.insert(
                 j.to_string(),
                 json!({
-                    "on": core.settings.on(&core.log, j), "size": s.all, "here": s.here, "works": self.models.works(j), "getting": held(&self.getting).contains_key(*j),
+                    "on": core.settings.on(&core.log, j), "size": s.all, "here": s.here, "getting": held(&self.getting).contains_key(*j),
                     "busy": now.as_ref().is_some_and(|n| n.0 == *j), "problem": held(&self.failed).get(*j),
                 }),
             );
@@ -152,10 +155,18 @@ impl Jobs {
             if job != "words" {
                 self.models.remove(job)?;
             }
+            if job == "speech" {
+                // Nobody hears with it then, and it is large.
+                if let Some(s) = held(&self.getting).remove("ear") {
+                    s.store(true, Ordering::SeqCst);
+                }
+                core.settings.set(&core.log, "ear", json!(false))?;
+                self.models.remove("ear")?;
+            }
             core.refresh();
             return Ok(());
         }
-        if job == "speech" && !speech::can_hear() {
+        if matches!(job, "speech" | "ear") && !speech::can_hear() {
             return Err(CoreError::NotSupported("processor"));
         }
         if ALL.contains(&job) {
@@ -208,6 +219,14 @@ impl Jobs {
 
     /// Works through what is waiting, until yfme stops.
     pub async fn run(core: Engine) {
+        // For a while there was no choice, and the better ear came with the first one. Who has it keeps it.
+        let ear = &core.jobs.models;
+        if core.settings.get(&core.log, "ear").is_null() && (ear.has("ear") || ear.begun("ear")) {
+            let on = core.settings.on(&core.log, "speech");
+            if let Err(e) = core.settings.set(&core.log, "ear", json!(on)) {
+                log::warn!("jobs: {}", e.code());
+            }
+        }
         // A large download seldom comes in one go on a phone.
         for j in ALL {
             if core.settings.on(&core.log, j) && core.jobs.models.begun(j) {
@@ -301,7 +320,7 @@ impl Jobs {
             return Err(CoreError::NoModel);
         }
         let (pcm, until) = speech::so_far(path, from)?;
-        let mut ways = self.ear()?.hear_ways(&pcm, expect, &self.stop)?.into_iter();
+        let mut ways = self.ear(core)?.hear_ways(&pcm, expect, &self.stop)?.into_iter();
         let mut said = ways.next().unwrap_or_default();
         let text = |w: Vec<speech::Said>| w.into_iter().map(|s| s.text).collect::<Vec<_>>().join(" ");
         let others: Vec<String> = ways.map(text).filter(|t| !t.is_empty()).collect();
@@ -311,14 +330,15 @@ impl Jobs {
         Ok(json!({ "said": said, "until": until, "or": others }))
     }
 
-    fn ear(&self) -> Result<Arc<speech::Ear>> {
+    fn ear(&self, core: &Engine) -> Result<Arc<speech::Ear>> {
         let mut kept = held(&self.kept);
         kept.used = Some(Instant::now());
         if let Some(e) = &kept.ear {
             return Ok(e.clone());
         }
         // What cannot be opened is no reason to hear nothing: the small one still does.
-        let quick = self.models.quick().then(|| quick::Quick::new(&self.models.dir));
+        let better = core.settings.on(&core.log, "ear") && self.models.has("ear");
+        let quick = better.then(|| quick::Quick::new(&self.models.dir));
         let quick = quick.and_then(|q| q.inspect_err(|e| log::warn!("jobs: quick: {}", e.code())).ok());
         let e = Arc::new(speech::Ear::new(&self.models.path("speech.bin")?)?.with(quick));
         kept.ear = Some(e.clone());
@@ -328,7 +348,7 @@ impl Jobs {
     /// The newest thing that waits for a job which is on here.
     fn next(&self, core: &Engine) -> Result<Option<(String, String)>> {
         let now = core.log.now();
-        for job in ALL.iter().filter(|j| self.is_on(core, j)) {
+        for job in WORK.iter().filter(|j| self.is_on(core, j)) {
             let kinds = match *job {
                 "words" => "('photo','scan','file','drawing','reel','video')",
                 "speech" => "('voice','sound','video','reel')",
@@ -482,7 +502,7 @@ impl Jobs {
 
     /// Another device asks: "will you read this for me?"
     pub fn asked(&self, core: &Engine, thing: &str, job: &str) -> bool {
-        let yes = ALL.contains(&job) && self.is_on(core, job) && !phone(core.node.kind());
+        let yes = WORK.contains(&job) && self.is_on(core, job) && !phone(core.node.kind());
         if yes {
             let _ = crate::keep::tap(&core.files, thing, None, false);
             core.mover.poke();
@@ -530,7 +550,7 @@ impl Jobs {
             "speech" => {
                 let f = self.file_for(core, job, &t).ok_or(CoreError::Missing)?;
                 let k = core.files.known(&f.root)?.ok_or(CoreError::Missing)?;
-                let said = self.ear()?.hear(&k.path, &self.stop, |_| {})?;
+                let said = self.ear(core)?.hear(&k.path, &self.stop, |_| {})?;
                 if said.is_empty() {
                     return done(vec![]);
                 }

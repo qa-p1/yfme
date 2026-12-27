@@ -223,6 +223,30 @@ void main() {
       expect(find.text(const AppFailure('offline').text), findsOneWidget);
     });
 
+    testWidgets('the small model or the large one', (t) async {
+      core.become(
+        (s) => s.copyWith(
+          settings: {...s.settings, 'speech': true, 'ear': false},
+          jobs: {
+            ...s.jobs,
+            'ear': const JobState(size: 641 * 1024 * 1024),
+          },
+        ),
+      );
+      await open(t);
+      expect(find.text('Small, 57 MB'), findsOneWidget);
+      await tapText(t, 'How well it hears');
+      expect(find.text('Keep it so'), findsOneWidget);
+      await tapText(t, 'Large, 641 MB');
+      await tapText(t, 'Download it');
+      expect(core.last<JobOn>().toJson(), {'t': 'job.on', 'job': 'ear', 'on': true});
+      expect(find.textContaining('until the large one is here'), findsOneWidget);
+      await tapText(t, 'How well it hears');
+      await tapText(t, 'Small, 57 MB');
+      await tapText(t, 'Use the small one');
+      expect(core.now.on('ear'), isFalse);
+    });
+
     testWidgets('videos', (t) async {
       await open(t);
       await tapText(t, 'How videos are saved');

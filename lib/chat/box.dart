@@ -212,7 +212,7 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
     if (_recording != null) return;
     final s = ref.read(coreProvider).now;
     final job = s.job('speech');
-    if (!s.on('speech') || !job.usable) {
+    if (!s.on('speech') || !job.ready) {
       // Its processor cannot do it. A voice note it still can.
       if (job.problem == 'not_supported') return context.push('/voice').ignore();
       return _first();
@@ -226,11 +226,6 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
         text: 'yfme uses the microphone only while it listens. What you say is understood on this device and not kept.',
       );
       if (!go || !mounted) return;
-    }
-    if (!job.ready && !job.getting && !listOf(s.settings['first_done'], str).contains('ear')) {
-      if (!mounted) return;
-      await _better(s);
-      if (!mounted) return;
     }
     if (_listening != null) return;
     final english = PlatformDispatcher.instance.locale.languageCode == 'en';
@@ -256,23 +251,15 @@ class _ChatBoxState extends ConsumerState<ChatBox> {
     if (got != null) await _heard(got);
   }
 
-  /// Once, where the smaller one is here that yfme had before.
-  Future<void> _better(CoreState s) async {
-    final what = await showYfSheet<FirstWords>(
-      context,
-      builder: (_) => const FirstWordsSheet(better: true),
-    );
-    final done = [...listOf(s.settings['first_done'], str), 'ear'];
-    if (!mounted || await ref.run(Setting('first_done', done)) == null) return;
-    if (what == FirstWords.get) await ref.run(const JobOn('speech'));
-  }
-
   /// Before the words can be understood.
   Future<void> _first() async {
     final what = await showYfSheet<FirstWords>(context, builder: (_) => const FirstWordsSheet());
     if (!mounted) return;
     if (what == FirstWords.record) context.push('/voice').ignore();
-    if (what != FirstWords.get || await ref.run(const JobOn('speech')) == null || !mounted) return;
+    if (what != FirstWords.small && what != FirstWords.large) return;
+    if (await ref.run(const JobOn('speech')) == null) return;
+    if (what == FirstWords.large) await ref.run(const JobOn('ear'));
+    if (!mounted) return;
     showYfToast(context, 'It is on its way. Tap the microphone again in a while.');
   }
 

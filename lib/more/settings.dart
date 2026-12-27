@@ -232,6 +232,13 @@ List<Widget> arriveRows(BuildContext context, WidgetRef ref) {
       detail: 'On this device',
     ),
     const JobRow(icon: Ph.waveform, title: 'Turn speech into words', jobs: ['speech']),
+    if (ref.now((s) => s.on('speech')))
+      YfRow(
+        icon: Ph.microphone,
+        title: 'How well it hears',
+        detail: ref.now((s) => earText(s.on('ear'), s.job('speech'), s.job('ear'))),
+        onTap: () => chooseEar(context),
+      ),
     const JobRow(
       icon: Ph.sparkle,
       title: 'Find things by what they mean',
@@ -279,8 +286,6 @@ class JobRow extends ConsumerWidget {
           ? AppFailure(problem).text
           : all.any((j) => j.getting)
           ? 'Getting it, ${sayPart(size == 0 ? 0 : here / size)} of ${sizeText(size)}'
-          : on && size > here && all.every((j) => j.usable)
-          ? 'Off and on again gets a better one, ${sizeText(size - here)}'
           : detail ?? 'Downloads ${sizeText(size)} once',
       value: on,
       onChanged: (v) async {

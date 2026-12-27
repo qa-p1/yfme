@@ -119,6 +119,7 @@ const firstSettings = <String, Object?>{
   'save_video': true,
   'words': true,
   'speech': false,
+  'ear': false,
   'meaning': false,
   'picture': false,
   'lock': false,
@@ -172,7 +173,8 @@ Map<String, JobState> _jobs({required bool on}) {
   JobState job(int size) => JobState(on: on, size: size, here: on ? size : 0);
   return {
     'words': const JobState(on: true, size: 12 * mb, here: 12 * mb),
-    'speech': job(697 * mb),
+    'speech': job(57 * mb),
+    'ear': job(641 * mb),
     'meaning': job(118 * mb),
     'picture': job(153 * mb),
   };
@@ -304,6 +306,7 @@ CoreState _state(String on) {
       ...firstSettings,
       'set_up': true,
       'speech': true,
+      'ear': true,
       'meaning': true,
       'picture': true,
       'bubble': true,

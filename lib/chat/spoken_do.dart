@@ -9,6 +9,7 @@ import '../system/next_drop.dart';
 import '../system/screen_recorder.dart';
 import '../ui/amounts.dart';
 import '../ui/ask_sheet.dart';
+import '../ui/ear_choice.dart';
 import '../ui/kind.dart';
 import '../ui/say.dart';
 import '../ui/thing_words.dart';
@@ -182,51 +183,47 @@ class SayingsSheet extends StatelessWidget {
 }
 
 /// What somebody chooses who taps the microphone before yfme can understand words.
-enum FirstWords { get, record }
+enum FirstWords { small, large, record }
 
-/// Offers to get what words are understood with, once. [job] tells how far that is.
-class FirstWordsSheet extends ConsumerWidget {
-  const FirstWordsSheet({super.key, this.better = false});
-
-  /// It hears already, and could hear much better.
-  final bool better;
+/// Offers to get what words are understood with, once, and says how far that is.
+class FirstWordsSheet extends ConsumerStatefulWidget {
+  const FirstWordsSheet({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final (on, job) = ref.now((s) => (s.on('speech'), s.job('speech')));
-    if (better) {
-      return AskSheet(
-        title: 'yfme can hear better now',
-        text:
-            'Also when you mumble, or when it is loud around you. For that it downloads '
-            '${sizeText(job.size - job.here)} once, best on Wi-Fi. Until it is here, it hears as before.',
-        children: [
-          YfPrimaryButton(
-            label: 'Download it',
-            onTap: () => Navigator.of(context).pop(FirstWords.get),
-          ),
-          YfQuietButton(label: 'Not now', onTap: () => Navigator.of(context).pop()),
-        ],
-      );
-    }
-    final comes = on && job.problem == null;
+  ConsumerState<FirstWordsSheet> createState() => _FirstWordsSheetState();
+}
+
+class _FirstWordsSheetState extends ConsumerState<FirstWordsSheet> {
+  bool _large = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final (on, small, better) = ref.now((s) => (s.on('speech'), s.job('speech'), s.job('ear')));
+    final comes = on && small.problem == null;
     return AskSheet(
       title: 'Tell yfme what to do',
       text: comes
-          ? 'What it understands words with is on its way: ${sayPart(job.part)} of ${sizeText(job.size)}. '
+          ? 'What it understands words with is on its way: ${sayPart(small.part)} of ${sizeText(small.size)}. '
                 'Tap the microphone again when it is here.'
-          : 'Say “Save my current location as home” or “Set a reminder”, and it is done. For that it downloads '
-                '${sizeText(job.size)} once, best on Wi-Fi. Your voice stays on this device. Voice notes and videos are turned into words with it, too.',
+          : 'Say “Save my current location as home” or “Set a reminder”, and it is done. For that it downloads a model '
+                'once. Your voice stays on this device. Voice notes and videos are turned into words with it, too.',
       children: [
-        if (job.problem case final code?)
+        if (small.problem case final code?)
           Text(AppFailure(code).text, style: YfType.body.copyWith(color: context.yf.warn)),
         if (comes)
           YfPrimaryButton(label: 'All right', onTap: () => Navigator.of(context).pop())
-        else
+        else ...[
+          EarChoice(
+            large: _large,
+            small: small,
+            better: better,
+            onChanged: (v) => setState(() => _large = v),
+          ),
           YfPrimaryButton(
             label: 'Download it',
-            onTap: () => Navigator.of(context).pop(FirstWords.get),
+            onTap: () => Navigator.of(context).pop(_large ? FirstWords.large : FirstWords.small),
           ),
+        ],
         YfQuietButton(
           label: 'Record a voice note',
           icon: Ph.microphone,

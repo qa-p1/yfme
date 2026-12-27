@@ -106,7 +106,7 @@ fn ears(m: &Models) -> [Ear; 2] {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the models for speech, 697 MB"]
 async fn words_come_with_their_times() {
-    let m = models(&["speech"]).await;
+    let m = models(&["speech", "ear"]).await;
     let voice = samples(Path::new(
         &std::env::var("YFME_SAMPLE").expect("YFME_SAMPLE names a recording"),
     ));
@@ -161,7 +161,7 @@ async fn words_come_with_their_times() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the models for speech, 697 MB"]
 async fn commands_are_heard_soon() {
-    let m = models(&["speech"]).await;
+    let m = models(&["speech", "ear"]).await;
     let dir = std::env::var("YFME_COMMANDS").expect("YFME_COMMANDS names a folder");
     let stop = Arc::new(AtomicBool::new(false));
     let phrases = include_str!("commands/phrases.txt").lines().map(str::to_string);

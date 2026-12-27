@@ -451,7 +451,6 @@ class JobState extends Json {
     this.on = false,
     this.size = 0,
     this.here = 0,
-    this.works = false,
     this.getting = false,
     this.busy = false,
     this.problem,
@@ -460,7 +459,6 @@ class JobState extends Json {
     on: yes(j['on']),
     size: whole(j['size']),
     here: whole(j['here']),
-    works: yes(j['works']),
     getting: yes(j['getting']),
     busy: yes(j['busy']),
     problem: j['problem'] as String?,
@@ -468,21 +466,16 @@ class JobState extends Json {
   final bool on;
   final int size;
   final int here;
-
-  /// It can be used already, while something better for it is not here yet.
-  final bool works;
   final bool getting;
   final bool busy;
   final String? problem;
   bool get ready => size == 0 || here >= size;
-  bool get usable => ready || works;
   double get part => size == 0 ? 1 : (here / size).clamp(0, 1).toDouble();
   @override
   Map<String, Object?> toJson() => {
     'on': on,
     'size': size,
     'here': here,
-    if (works) 'works': true,
     'getting': getting,
     'busy': busy,
     if (problem != null) 'problem': problem,
@@ -491,7 +484,6 @@ class JobState extends Json {
     bool? on,
     int? size,
     int? here,
-    bool? works,
     bool? getting,
     bool? busy,
     Object? problem = _same,
@@ -499,7 +491,6 @@ class JobState extends Json {
     on: on ?? this.on,
     size: size ?? this.size,
     here: here ?? this.here,
-    works: works ?? this.works,
     getting: getting ?? this.getting,
     busy: busy ?? this.busy,
     problem: identical(problem, _same) ? this.problem : problem as String?,

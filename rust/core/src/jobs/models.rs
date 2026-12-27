@@ -39,16 +39,18 @@ pub struct Pair {
     pub words: (u64, &'static str),
 }
 
-/// The first one hears every language. With it alone the words are read already, while the others come.
-pub const SPEECH: &[File] = &[
-    File {
-        name: "speech.bin",
-        repo: "ggerganov/whisper.cpp",
-        rev: "5359861c739e955e79d9a303bcbc70fb988958b1",
-        path: "ggml-base-q5_1.bin",
-        size: 59_707_625,
-        sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
-    },
+/// Hears every language, and finds out which one it is.
+pub const SPEECH: &[File] = &[File {
+    name: "speech.bin",
+    repo: "ggerganov/whisper.cpp",
+    rev: "5359861c739e955e79d9a303bcbc70fb988958b1",
+    path: "ggml-base-q5_1.bin",
+    size: 59_707_625,
+    sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+}];
+
+/// The better ear, for who wants to give it the room. It hears European languages, and leaves the others to the first one.
+pub const EAR: &[File] = &[
     File {
         name: "quick-words.txt",
         repo: QUICK,
@@ -209,7 +211,7 @@ impl Models {
         }
     }
 
-    /// `speech`, `meaning`, `picture`, `translate:de-en`.
+    /// `speech`, `ear`, `meaning`, `picture`, `translate:de-en`.
     pub fn needs(name: &str) -> Vec<Need> {
         let list = |f: &[File]| {
             f.iter()
@@ -225,6 +227,7 @@ impl Models {
         };
         match name {
             "speech" => list(SPEECH),
+            "ear" => list(EAR),
             "meaning" => list(MEANING),
             "picture" => list(PICTURE),
             n => n
@@ -259,24 +262,13 @@ impl Models {
                 .all(|(n, _, size, _)| self.dir.join(n).metadata().is_ok_and(|m| m.len() == *size))
     }
 
-    /// Whether a feature can be used, also while a better model for it is still on its way.
-    pub fn works(&self, name: &str) -> bool {
-        self.has(name) || name == "speech" && self.dir.join(SPEECH[0].name).exists()
-    }
-
     /// Somebody asked for it, and yfme was closed before all of it came.
     pub fn begun(&self, name: &str) -> bool {
         let here = |f: String| self.dir.join(f).exists();
         !self.has(name)
-            && Self::needs(name).into_iter().enumerate().any(|(i, (n, ..))| {
-                // The first one for speech may be from an earlier yfme, which had no more. The rest is only fetched when somebody says so.
-                here(format!("{n}.part")) || here(n) && (name != "speech" || i > 0)
-            })
-    }
-
-    /// The better ear, once all of it is here.
-    pub fn quick(&self) -> bool {
-        self.has("speech")
+            && Self::needs(name)
+                .into_iter()
+                .any(|(n, ..)| here(format!("{n}.part")) || here(n))
     }
 
     pub fn path(&self, file: &str) -> Result<PathBuf> {
